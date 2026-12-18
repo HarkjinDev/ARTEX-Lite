@@ -19,3 +19,21 @@ bench/.env
 bench/scheduler.py
 bench/entrypoint_v2.sh
 bench/seed_v2.sh
+
+# ARTEX Lite local records, offline image bundles, and sensitive files
+development_record.md
+AGENTS.md
+docs/rc13/
+**/.env*
+**/*.key
+**/*.pem
+**/*.tar
+**/*.tar.gz
+**/*.tgz
+**/*.zip
+**/*.log
+**/*.jsonl
+**/pgdata/
+**/postgres-data/
+**/.DS_Store
+**/tmp/

@@ -66,3 +66,22 @@ posture-runs/
 
 # benchmark runner output (one dir per run)
 benchmark-results/
+
+# ARTEX Lite local records, offline image bundles, and sensitive files
+/development_record.md
+/docs/rc13/
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+*.log
+*.jsonl
+pgdata/
+postgres-data/
+tmp/
