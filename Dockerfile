@@ -31,7 +31,7 @@ RUN go mod download
 COPY . .
 # Reuse the frontend built above; build.sh skips its own frontend step.
 COPY --from=web /src/web/out ./server/webui/dist
-ARG ARTEX_VERSION=dev
+ARG ARTEX_VERSION=lite-v2
 ARG TARGETOS
 ARG TARGETARCH
 # Same flags as the release binaries job (ARTEX_COMPRESS=0, -trimpath,
@@ -189,8 +189,14 @@ COPY --from=build /out/artex /app/artex
 COPY start.sh /app/start.sh
 RUN chmod +x /app/artex /app/start.sh && mkdir -p /app/keys
 COPY skills/ /app/skills/
-# persistence points: data/ (traffic index, task files, transcripts) and keys/ (jwt.key, secret.key, via ARTEX_JWT_KEY_DIR)
+# ARTEX Lite v2 defaults: loopback-only single-user container mode, offline-safe (no external update check).
+ENV ARTEX_DOCKER_LOOPBACK_ONLY=1 \
+    ARTEX_UPDATE_CHECK=0 \
+    ARTEX_UNTRUSTED_BOUNDARY=1
+# persistence points: data/ (traffic index, task files, transcripts) and keys/ (secret.key, via ARTEX_JWT_KEY_DIR)
 VOLUME ["/app/data", "/app/keys"]
 EXPOSE 8787 8788
+HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=6 \
+  CMD curl -fsS http://127.0.0.1:8787/api/health >/dev/null || exit 1
 ENTRYPOINT ["/app/start.sh"]
 CMD ["-addr", ":8787", "-proxy", ":8788"]

@@ -37,3 +37,5 @@ docs/rc13/
 **/postgres-data/
 **/.DS_Store
 **/tmp/
+dist
+**/*.sha256
