@@ -2243,7 +2243,7 @@ func (s *Server) pgLLMPoolReset(w http.ResponseWriter, r *http.Request) {
 // the OpenAI path, it falls back to the OpenAI endpoint at the stripped root.
 func (s *Server) pgListModels(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Provider  string `json:"provider"` // "openai" | "anthropic" | "ollama"
+		Provider  string `json:"provider"` // "openai" | "anthropic" | "ollama" | "openrouter"
 		BaseURL   string `json:"base_url"`
 		APIKey    string `json:"api_key"`
 		Proxy     string `json:"proxy"`
@@ -2316,6 +2316,12 @@ func (s *Server) pgListModels(w http.ResponseWriter, r *http.Request) {
 			baseURL = "https://api.openai.com/v1"
 		}
 		b := strings.TrimRight(strings.TrimSuffix(strings.TrimSuffix(baseURL, "/chat/completions"), "/responses"), "/")
+		candidates = append(candidates, candidate{b + "/models", bearerHdr()})
+	case "openrouter":
+		if baseURL == "" {
+			baseURL = agent.DefaultOpenRouterBaseURL
+		}
+		b := strings.TrimRight(strings.TrimSuffix(baseURL, "/chat/completions"), "/")
 		candidates = append(candidates, candidate{b + "/models", bearerHdr()})
 	case "ollama":
 		// OpenAI-compatible list at {base}/v1/models. Tolerate base URLs with or

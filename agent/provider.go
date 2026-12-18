@@ -141,6 +141,22 @@ const (
 // OpenAI's public endpoint).
 const FormatOllama llm.Format = "ollama"
 
+// FormatOpenRouter marks an OpenRouter profile. OpenRouter speaks OpenAI Chat
+// Completions (/chat/completions) at https://openrouter.ai/api/v1 and requires
+// an API key.
+const FormatOpenRouter llm.Format = "openrouter"
+
+// DefaultOpenRouterBaseURL is OpenRouter's OpenAI-compatible API root.
+const DefaultOpenRouterBaseURL = "https://openrouter.ai/api/v1"
+
+func normalizeOpenRouterBaseURL(raw string) string {
+	b := strings.TrimRight(strings.TrimSuffix(strings.TrimSpace(raw), "/chat/completions"), "/")
+	if b == "" {
+		return DefaultOpenRouterBaseURL
+	}
+	return b
+}
+
 // DefaultOllamaBaseURL is the base of Ollama's OpenAI-compatible endpoint the
 // provider appends /chat/completions to. Must never end up empty: with an
 // empty BaseURL, the SDK would fall back to OpenAI's public endpoint.
@@ -218,17 +234,18 @@ func compactionConfig(windowTokens int) *compaction.Config {
 
 // FromEnv resolves the LLM provider config:
 //
-//	ARTEX_LLM_PROVIDER = anthropic|openai|openai-responses|ollama (default: inferred from keys)
+//	ARTEX_LLM_PROVIDER = anthropic|openai|openai-responses|ollama|openrouter (default: inferred from keys)
 //	ARTEX_LLM_MODEL    = model id        (default: per provider)
-//	ARTEX_LLM_BASE_URL = endpoint        (optional; ollama defaults to localhost:11434/v1)
+//	ARTEX_LLM_BASE_URL = endpoint        (optional; ollama defaults to localhost:11434/v1, openrouter to https://openrouter.ai/api/v1)
 //	ARTEX_LLM_PROXY    = proxy URL        (optional; http/https/socks5)
-//	ANTHROPIC_API_KEY / OPENAI_API_KEY         = credentials (unused for ollama)
+//	ANTHROPIC_API_KEY / OPENAI_API_KEY / OPENROUTER_API_KEY = credentials (unused for ollama)
 func FromEnv() (Config, bool) {
 	// Case- and space-insensitive: "Ollama" used to miss every case below and
 	// fall through to anthropic, sending ANTHROPIC_API_KEY to the Ollama base URL.
 	prov := strings.ToLower(strings.TrimSpace(os.Getenv("ARTEX_LLM_PROVIDER")))
 	anthKey := os.Getenv("ANTHROPIC_API_KEY")
 	oaiKey := os.Getenv("OPENAI_API_KEY")
+	orKey := os.Getenv("OPENROUTER_API_KEY")
 
 	if prov == "" {
 		switch {
@@ -236,6 +253,8 @@ func FromEnv() (Config, bool) {
 			prov = "anthropic"
 		case oaiKey != "":
 			prov = "openai"
+		case orKey != "":
+			prov = "openrouter"
 		default:
 			return Config{}, false
 		}
@@ -261,6 +280,16 @@ func FromEnv() (Config, bool) {
 		c.APIKey = oaiKey
 		if c.Model == "" {
 			c.Model = "gpt-5"
+		}
+	case "openrouter":
+		c.Format = FormatOpenRouter
+		c.APIKey = orKey
+		if c.APIKey == "" {
+			c.APIKey = oaiKey
+		}
+		c.BaseURL = normalizeOpenRouterBaseURL(c.BaseURL)
+		if c.Model == "" {
+			c.Model = "anthropic/claude-sonnet-4"
 		}
 	case "ollama":
 		c.Format = FormatOllama
@@ -313,6 +342,12 @@ func ConfigFrom(provider, model, baseURL, apiKey, proxy string) Config {
 		if c.Model == "" {
 			c.Model = "gpt-5"
 		}
+	case "openrouter":
+		c.Format = FormatOpenRouter
+		c.BaseURL = normalizeOpenRouterBaseURL(c.BaseURL)
+		if c.Model == "" {
+			c.Model = "anthropic/claude-sonnet-4"
+		}
 	case "ollama":
 		c.Format = FormatOllama
 		// Ollama's OpenAI-compatible endpoint lives at /v1 and the provider
@@ -345,7 +380,7 @@ func isFalsy(s string) bool {
 }
 
 // Provider returns the short provider name
-// ("anthropic"/"openai"/"openai-responses"/"ollama").
+// ("anthropic"/"openai"/"openai-responses"/"ollama"/"openrouter").
 func (c Config) Provider() string {
 	switch c.Format {
 	case llm.FormatOpenAI:
@@ -354,6 +389,8 @@ func (c Config) Provider() string {
 		return "openai-responses"
 	case FormatOllama:
 		return "ollama"
+	case FormatOpenRouter:
+		return "openrouter"
 	}
 	return "anthropic"
 }
@@ -382,6 +419,9 @@ func (c Config) NewProvider() (llm.Provider, error) {
 		if strings.TrimSpace(apiKey) == "" {
 			apiKey = ollamaPlaceholderKey
 		}
+	} else if wireFormat == FormatOpenRouter {
+		wireFormat = llm.FormatOpenAI
+		baseURL = normalizeOpenRouterBaseURL(baseURL)
 	}
 	lc := llm.Config{
 		Format:     wireFormat,

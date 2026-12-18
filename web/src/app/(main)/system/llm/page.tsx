@@ -57,11 +57,14 @@ const MAX_TOKENS_FIELD_HINTS: Record<string, string> = {
   anthropic: "Only selectable for the openai format. Anthropic's field name is fixed as max_tokens.",
   "openai-responses": "Only selectable for the openai format. The Responses API's field name is fixed as max_output_tokens.",
   ollama: "Only selectable for the openai format. Ollama's field name is fixed as max_tokens.",
+  openrouter: "Only selectable for the openai format. OpenRouter's field name is fixed as max_tokens.",
 };
 // LLM profile formats. The default in the create form is "anthropic"; "ollama" is the
-// keyless local-server format (base URL defaults to http://127.0.0.1:11434/v1).
-type ProfileFormat = "anthropic" | "openai" | "openai-responses" | "ollama";
+// keyless local-server format (base URL defaults to http://127.0.0.1:11434/v1);
+// "openrouter" routes via OpenRouter's OpenAI-compatible gateway (https://openrouter.ai/api/v1).
+type ProfileFormat = "anthropic" | "openai" | "openai-responses" | "ollama" | "openrouter";
 const OLLAMA_DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1";
+const OPENROUTER_DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
 const EFFORT_LEVELS: { value: string; label: string }[] = [
   { value: NONE, label: "Not sent (default)" },
   { value: "low", label: "low" },
@@ -354,7 +357,10 @@ function ProfileSheet({
     const ollamaPreset = !profile && initialPreset === "ollama";
     setName(profile?.name ?? (ollamaPreset ? "Local Ollama" : ""));
     setFormat(
-      profile?.format === "openai" || profile?.format === "openai-responses" || profile?.format === "ollama"
+      profile?.format === "openai" ||
+        profile?.format === "openai-responses" ||
+        profile?.format === "ollama" ||
+        profile?.format === "openrouter"
         ? profile.format
         : ollamaPreset
           ? "ollama"
@@ -489,7 +495,7 @@ function ProfileSheet({
     }
   }
 
-  let keyPlaceholder = "sk-…";
+  let keyPlaceholder = format === "openrouter" ? "sk-or-v1-…" : "sk-…";
   if (format === "ollama") {
     keyPlaceholder = "optional — a local Ollama server runs keyless";
   } else if (keyHint) {
@@ -539,6 +545,7 @@ function ProfileSheet({
                   <SelectItem value="anthropic">Anthropic</SelectItem>
                   <SelectItem value="openai">OpenAI (Chat Completions)</SelectItem>
                   <SelectItem value="openai-responses">OpenAI (Responses API)</SelectItem>
+                  <SelectItem value="openrouter">OpenRouter</SelectItem>
                   <SelectItem value="ollama">Ollama (local, no key needed)</SelectItem>
                 </SelectContent>
               </Select>
@@ -551,7 +558,13 @@ function ProfileSheet({
               <Input
                 id="p-model"
                 className="font-mono"
-                placeholder={format === "ollama" ? "llama3.2" : "claude-opus-4-8"}
+                placeholder={
+                  format === "ollama"
+                    ? "llama3.2"
+                    : format === "openrouter"
+                      ? "anthropic/claude-sonnet-4"
+                      : "claude-opus-4-8"
+                }
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
               />
@@ -623,7 +636,13 @@ function ProfileSheet({
             <Input
               id="p-base-url"
               className="font-mono"
-              placeholder={format === "ollama" ? OLLAMA_DEFAULT_BASE_URL : "https://api.openai.com/v1"}
+              placeholder={
+                format === "ollama"
+                  ? OLLAMA_DEFAULT_BASE_URL
+                  : format === "openrouter"
+                    ? OPENROUTER_DEFAULT_BASE_URL
+                    : "https://api.openai.com/v1"
+              }
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
             />
