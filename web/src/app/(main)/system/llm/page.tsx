@@ -308,11 +308,13 @@ function PoolSheet({
 
 function ProfileSheet({
   profile,
+  initialPreset,
   open,
   onOpenChange,
   onSaved,
 }: {
   profile: LLMProfile | null; // null = create
+  initialPreset?: "ollama" | null;
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onSaved: (id: string) => void;
@@ -349,14 +351,17 @@ function ProfileSheet({
   // the drawer is a clean start, leaving no leftovers from the previous profile.
   React.useEffect(() => {
     if (!open) return;
-    setName(profile?.name ?? "");
+    const ollamaPreset = !profile && initialPreset === "ollama";
+    setName(profile?.name ?? (ollamaPreset ? "Local Ollama" : ""));
     setFormat(
       profile?.format === "openai" || profile?.format === "openai-responses" || profile?.format === "ollama"
         ? profile.format
-        : "anthropic",
+        : ollamaPreset
+          ? "ollama"
+          : "anthropic",
     );
     setModel(profile?.model ?? "");
-    setBaseUrl(profile?.base_url ?? "");
+    setBaseUrl(profile?.base_url ?? (ollamaPreset ? "http://host.docker.internal:11434/v1" : ""));
     setProxy(profile?.proxy ?? "");
     setRps(String(profile?.rate_per_second ?? 0));
     setRpm(String(profile?.rate_per_minute ?? 0));
@@ -376,7 +381,7 @@ function ProfileSheet({
     setModels([]);
     setModelsOpen(false);
     setModelQuery("");
-  }, [open, profile]);
+  }, [open, profile, initialPreset]);
 
   const profileId = profile ? Number(profile.id) : undefined;
 
@@ -878,8 +883,10 @@ export default function LLMPage() {
   // from "Edit X" to "New". editing = null means create.
   const [editOpen, setEditOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<LLMProfile | null>(null);
-  const openEditor = React.useCallback((p: LLMProfile | null) => {
+  const [preset, setPreset] = React.useState<"ollama" | null>(null);
+  const openEditor = React.useCallback((p: LLMProfile | null, nextPreset: "ollama" | null = null) => {
     setEditing(p);
+    setPreset(nextPreset);
     setEditOpen(true);
   }, []);
 
@@ -946,7 +953,7 @@ export default function LLMPage() {
             Format / model / rate-limit settings shared by all agents. Click a card to edit it; the starred card is the active profile.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" onClick={() => setPoolOpen(true)}>
             <ZapIcon /> Pool settings
             {poolOn && (
@@ -955,10 +962,21 @@ export default function LLMPage() {
               </Badge>
             )}
           </Button>
-          <Button size="sm" variant="outline" onClick={() => openEditor(null)}>
+          <Button size="sm" variant="secondary" onClick={() => openEditor(null, "ollama")}>
+            <PlusIcon /> Add Ollama (Local)
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => openEditor(null, null)}>
             <PlusIcon /> Create
           </Button>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+        <span>
+          <strong className="text-foreground">로컬 LLM(Ollama) 권장:</strong> API 키 없이 연결할 수 있습니다. Docker 실행 시{" "}
+          <code className="rounded bg-muted px-1 py-0.5 font-mono">http://host.docker.internal:11434/v1</code>, 호스트 직접 실행 시{" "}
+          <code className="rounded bg-muted px-1 py-0.5 font-mono">http://127.0.0.1:11434/v1</code>를 사용하세요.
+        </span>
       </div>
 
       <Tabs defaultValue="profiles" className="flex-1">
@@ -1068,7 +1086,7 @@ export default function LLMPage() {
         </TabsContent>
       </Tabs>
 
-      <ProfileSheet profile={editing} open={editOpen} onOpenChange={setEditOpen} onSaved={() => void load()} />
+      <ProfileSheet profile={editing} initialPreset={preset} open={editOpen} onOpenChange={setEditOpen} onSaved={() => void load()} />
       <PoolSheet open={poolOpen} onOpenChange={setPoolOpen} pool={pool} onReload={loadPool} />
     </div>
   );

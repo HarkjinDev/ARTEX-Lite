@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArchiveIcon, ArrowLeftIcon, BrainIcon, CheckIcon, CircleAlertIcon, PauseIcon, PlayIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { GuardrailAuditTable } from "@/components/guardrail-audit-table";
 import { StatusBadge } from "@/components/status-badge";
 import { TaskLLMProfileChain } from "@/components/task-llm-profile-chain";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -63,6 +64,7 @@ const TABS = [
   { value: "credentials", label: "Credentials" },
   { value: "coverage", label: "Asset coverage" },
   { value: "intercept", label: "Interception approval" },
+  { value: "guardrail", label: "Guardrail Audit" },
   { value: "report", label: "Report" },
 ];
 
@@ -456,6 +458,9 @@ function TaskDetailInner() {
         </TabsContent>
         <TabsContent value="intercept" className="mt-0">
           <InterceptTab taskId={id} />
+        </TabsContent>
+        <TabsContent value="guardrail" className="mt-0">
+          <GuardrailAuditTable fixedTaskId={id} />
         </TabsContent>
         <TabsContent value="report" className="mt-0">
           <ReportTab taskId={id} />

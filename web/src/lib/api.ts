@@ -49,6 +49,9 @@ import type {
   FindingsPage,
   FindingTraffic,
   FindingTrafficDetail,
+  GuardrailAuditPage,
+  GuardrailPolicy,
+  GuardrailPolicyResponse,
   IntentAsset,
   InterceptApprovalFilter,
   InterceptApprovalRow,
@@ -142,14 +145,6 @@ export async function http<T>(path: string, init?: RequestInit): Promise<T> {
       ...(init?.headers as Record<string, string> | undefined),
     },
   });
-  if (r.status === 401) {
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("artex_token");
-      document.cookie = "artex_token=; path=/; max-age=0";
-      window.location.href = "/login";
-    }
-    throw new Error("Unauthorized");
-  }
   if (!r.ok) {
     const fallback = `${init?.method ?? "GET"} ${path}: ${r.status}`;
     let message = fallback;
@@ -1393,4 +1388,28 @@ export const api = {
   // ledger, exact per call, covering per-agent bindings / pooling / interrupted spend).
   tokensByModel: (task: string) =>
     get<{ models: ModelTokenStat[] }>(`/llm/records/by-model?task=${encodeURIComponent(task)}`),
+
+  // ---- ARTEX Lite v2 Guardrail Policy & Audit ----
+  guardrailPolicy: () => get<GuardrailPolicyResponse>("/guardrail/policy"),
+  saveGuardrailPolicy: (policy: GuardrailPolicy) => put<GuardrailPolicyResponse>("/guardrail/policy", policy),
+  guardrailAudit: (params?: {
+    task_id?: string | number;
+    category?: string;
+    action?: string;
+    q?: string;
+    limit?: number;
+    offset?: number;
+  }) => {
+    const sp = new URLSearchParams();
+    if (params?.task_id !== undefined && params.task_id !== "" && params.task_id !== "all") {
+      sp.set("task_id", String(params.task_id));
+    }
+    if (params?.category && params.category !== "all") sp.set("category", params.category);
+    if (params?.action && params.action !== "all") sp.set("action", params.action);
+    if (params?.q?.trim()) sp.set("q", params.q.trim());
+    if (params?.limit) sp.set("limit", String(params.limit));
+    if (params?.offset) sp.set("offset", String(params.offset));
+    const qs = sp.toString();
+    return get<GuardrailAuditPage>(`/guardrail/audit${qs ? `?${qs}` : ""}`);
+  },
 };

@@ -1177,7 +1177,7 @@ export default function DashboardPage() {
                 {pending.slice(0, 3).map((p) => (
                   <Link
                     key={p.id}
-                    href="/system/intercept/approvals"
+                    href="/system/guardrail-audit"
                     className="flex items-center justify-between rounded-lg border border-amber-500/20 bg-amber-500/5 px-2.5 py-2 hover:bg-amber-500/10"
                   >
                     <div className="min-w-0">
@@ -1189,7 +1189,7 @@ export default function DashboardPage() {
                 ))}
                 {pendingCount > 3 && (
                   <Link
-                    href="/system/intercept/approvals"
+                    href="/system/guardrail-audit"
                     className="text-center text-[10px] text-muted-foreground hover:text-foreground"
                   >
                     {pendingCount - 3} more…

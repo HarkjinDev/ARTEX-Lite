@@ -1715,3 +1715,54 @@ export interface InterceptExecution {
   seq: number;
   items: Activity[];
 }
+
+// ARTEX Lite v2 Guardrail Policy & Audit Ledger types.
+export interface GuardrailPolicy {
+  enforce_task_scope: boolean;
+  block_destructive_commands: boolean;
+  audit_all_events: boolean;
+  global_allowed_domains: string[];
+  global_allowed_cidrs: string[];
+  global_allowed_ports: number[];
+  default_max_task_duration_sec: number;
+  default_task_budget_tokens: number;
+  default_task_budget_turns: number;
+  blocked_tools: string[];
+  blocked_mcp_servers: string[];
+}
+
+export interface GuardrailHardBoundary {
+  id: string;
+  title: string;
+  description: string;
+  immutable: boolean;
+}
+
+export interface GuardrailPolicyResponse {
+  mode: string;
+  policy: GuardrailPolicy;
+  hard_boundaries: GuardrailHardBoundary[];
+  disabled_external_modules: string[];
+}
+
+export interface GuardrailAuditEntry {
+  id: number;
+  ts: string;
+  task_id: number;
+  agent_lane: string;
+  category: "tool" | "skill" | "mcp" | "budget" | "scope" | "policy" | string;
+  action: "allow" | "block" | "event" | string;
+  rule_id: string;
+  tool_name: string;
+  target: string;
+  reason: string;
+  detail?: Record<string, unknown>;
+}
+
+export interface GuardrailAuditPage {
+  items: GuardrailAuditEntry[];
+  total: number;
+  allow_count: number;
+  block_count: number;
+  event_count: number;
+}
