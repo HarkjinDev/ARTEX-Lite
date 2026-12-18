@@ -31,6 +31,12 @@ type AuditEntry struct {
 	Command string `json:"command,omitempty"`
 }
 
+// LiteEvaluator enforces ARTEX Lite v2 scope/destructive guardrails and writes
+// immutable audit rows before any tool call executes.
+type LiteEvaluator interface {
+	EvaluateToolCall(ctx context.Context, toolName string, input []byte) (blocked bool, reason string)
+}
+
 // Guard enforces the side-effect policy via agent-core hooks.
 type Guard struct {
 	mu          sync.Mutex
@@ -40,6 +46,17 @@ type Guard struct {
 	interceptor *intercept.Interceptor // optional; nil disables user-configured rules
 	targetOnly  bool                   // planner / main agent: built-in deny rules and target gate only, no user rules, no judge, no audit ring
 	gate        targetGate             // the target gate; nil without an interceptor
+	lite        LiteEvaluator          // optional ARTEX Lite v2 harness
+}
+
+// SetLiteEvaluator attaches the ARTEX Lite v2 harness evaluator to this guard.
+func (g *Guard) SetLiteEvaluator(e LiteEvaluator) {
+	if g == nil {
+		return
+	}
+	g.mu.Lock()
+	g.lite = e
+	g.mu.Unlock()
 }
 
 // New creates a Guard without user-configured intercept rules (used for pentest
@@ -82,6 +99,14 @@ func (g *Guard) setGate(ic *intercept.Interceptor) {
 func (g *Guard) Hooks() *hook.Registry { return g.reg }
 
 func (g *Guard) preToolUse(ctx context.Context, ev hook.Event) hook.Result {
+	g.mu.Lock()
+	lite := g.lite
+	g.mu.Unlock()
+	if lite != nil {
+		if blocked, reason := lite.EvaluateToolCall(ctx, ev.ToolName, ev.Input); blocked {
+			return g.block(ev.ToolName, reason, "")
+		}
+	}
 	if g.targetOnly {
 		// Not recorded: the audit ring is for the gated worker and chat calls.
 		return g.applyIntercept(ctx, ev)

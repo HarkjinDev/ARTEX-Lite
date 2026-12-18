@@ -8,11 +8,13 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -54,6 +56,17 @@ func run() int {
 		proxy   = flag.String("proxy", "127.0.0.1:8788", "traffic recording proxy address (empty to disable)")
 	)
 	flag.Parse()
+
+	if err := validateLoopbackAddr(*addr, os.Getenv("ARTEX_DOCKER_LOOPBACK_ONLY") == "1"); err != nil {
+		log.Printf("[config] invalid -addr %q: %v", *addr, err)
+		return 1
+	}
+	if strings.TrimSpace(*proxy) != "" {
+		if err := validateLoopbackAddr(*proxy, os.Getenv("ARTEX_DOCKER_LOOPBACK_ONLY") == "1"); err != nil {
+			log.Printf("[config] invalid -proxy %q: %v", *proxy, err)
+			return 1
+		}
+	}
 
 	// hand the build version to the server package so GET /api/health can report it
 	// to the frontend top bar.
@@ -154,6 +167,28 @@ func run() int {
 		return 1
 	}
 	return 0
+}
+
+// validateLoopbackAddr enforces ARTEX Lite's loopback-only single-local-user
+// boundary. Non-loopback bindings are rejected unless allowContainerBind is set
+// explicitly for Docker Compose containers whose published port is bound to
+// 127.0.0.1 on the host.
+func validateLoopbackAddr(addr string, allowContainerBind bool) error {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(addr))
+	if err != nil {
+		return fmt.Errorf("expected host:port: %w", err)
+	}
+	h := strings.ToLower(strings.TrimSpace(host))
+	if h == "localhost" || h == "127.0.0.1" || h == "::1" {
+		return nil
+	}
+	if ip := net.ParseIP(h); ip != nil && ip.IsLoopback() {
+		return nil
+	}
+	if allowContainerBind && (h == "" || h == "0.0.0.0" || h == "::") {
+		return nil
+	}
+	return fmt.Errorf("ARTEX Lite only allows loopback listen addresses (127.0.0.1 / localhost / ::1); got %q", host)
 }
 
 // shutdownContext deliberately does not derive from signalCtx. If it did, the

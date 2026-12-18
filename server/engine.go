@@ -14,6 +14,7 @@ import (
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/liteguard"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -598,6 +599,9 @@ type steerHooks struct {
 	// budget meters this intent's run (nil = no budget). Once exhausted, every tool
 	// but the write-back ones is refused with the wrap-up instruction.
 	budget *agent.IntentMeter
+	// auditStore records budget-exhaustion blocks to guardrail_audit.
+	auditStore liteguard.Store
+	taskID     int64
 }
 
 // Default number of reruns for idle turns (thinking only, neither body text nor tool
@@ -640,6 +644,7 @@ func (h steerHooks) PreToolUse(ctx context.Context, name string, input []byte) (
 			"\n(This is the planner's immediate instruction for this intent; the tool call was not executed — adjust your next step accordingly. If it conflicts with your current plan, this takes precedence.)", nil
 	}
 	if h.budget != nil && agent.BudgetWrapupBlocks(name) && h.budget.Exhausted() {
+		liteguard.RecordBudgetExceeded(h.auditStore, h.taskID, "worker", name, agent.WorkerBudgetWrapup)
 		return true, agent.WorkerBudgetWrapup, nil
 	}
 	if h.inner != nil {
@@ -1223,15 +1228,21 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	workCtx, meter := e.budgetIntent(workCtx, t.ID)
 	// nudges deliberately sits outside the model_error rerun loop: the idle-turn rerun
 	// cap is a per-intent total, and one rerun round must not reset it back to zero.
-	hooks := steerHooks{
-		inner:  t.Guard.Hooks(),
-		drain:  func() (string, bool) { return e.drainSteer(iid) },
-		nudges: &atomic.Int64{},
-		limit:  e.emptyTurnNudgeLimit(),
-		label:  label,
-		budget: meter,
-	}
 	wTaskID, _ := strconv.ParseInt(t.ID, 10, 64)
+	var auditStore liteguard.Store
+	if e.m != nil && e.m.pg != nil {
+		auditStore = liteguard.NewDBStore(e.m.pg)
+	}
+	hooks := steerHooks{
+		inner:      t.Guard.Hooks(),
+		drain:      func() (string, bool) { return e.drainSteer(iid) },
+		nudges:     &atomic.Int64{},
+		limit:      e.emptyTurnNudgeLimit(),
+		label:      label,
+		budget:     meter,
+		auditStore: auditStore,
+		taskID:     wTaskID,
+	}
 	e.BeginLLMCall(t.ID)
 	var reason harness.TerminalReason
 	var wrote agent.WriteCounts

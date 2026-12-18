@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,11 +17,9 @@ import (
 const updateCheckURL = "https://api.github.com/repos/BaaRai/ARTEX/releases/latest"
 const updateCheckInterval = 24 * time.Hour
 
+// ARTEX Lite disables external update checks permanently so the backend never
+// calls GitHub or external APIs in offline/air-gapped environments.
 func updateCheckEnabled() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("ARTEX_UPDATE_CHECK"))) {
-	case "1", "true", "on", "yes":
-		return true
-	}
 	return false
 }
 
@@ -38,24 +35,8 @@ type updateCheck struct {
 
 var updates = &updateCheck{enabled: updateCheckEnabled(), fetch: fetchLatestRelease}
 
-// newerVersion returns the latest release tag when it is newer than current,
-// fetching it at most once per updateCheckInterval; "" otherwise.
-func (u *updateCheck) newerVersion(ctx context.Context, now time.Time, current string) string {
-	if !u.enabled {
-		return ""
-	}
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	if u.checkedAt.IsZero() || now.Sub(u.checkedAt) >= updateCheckInterval {
-		u.checkedAt = now
-		u.tag = ""
-		if tag, err := u.fetch(ctx); err == nil {
-			u.tag = tag
-		}
-	}
-	if u.tag != "" && versionLess(current, u.tag) {
-		return u.tag
-	}
+// newerVersion always returns "" in ARTEX Lite (offline-safe).
+func (u *updateCheck) newerVersion(_ context.Context, _ time.Time, _ string) string {
 	return ""
 }
 

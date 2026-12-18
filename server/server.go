@@ -897,13 +897,13 @@ func (s *Server) Handler() http.Handler {
 	// REST endpoints instead of being stuffed into the flat /api/settings key-value store.
 	mux.HandleFunc("GET /api/notify/meta", s.notifyMeta)
 	mux.HandleFunc("GET /api/notify/channels", s.notifyListChannels)
-	mux.HandleFunc("POST /api/notify/channels", s.notifyCreateChannel)
-	mux.HandleFunc("PATCH /api/notify/channels/{id}", s.notifyUpdateChannel)
+	mux.HandleFunc("POST /api/notify/channels", s.disabledExternalFeature("External notification channels"))
+	mux.HandleFunc("PATCH /api/notify/channels/{id}", s.disabledExternalFeature("External notification channels"))
 	mux.HandleFunc("DELETE /api/notify/channels/{id}", s.notifyDeleteChannel)
-	mux.HandleFunc("POST /api/notify/channels/{id}/test", s.notifyTestChannel)
+	mux.HandleFunc("POST /api/notify/channels/{id}/test", s.disabledExternalFeature("External notification channels"))
 	mux.HandleFunc("GET /api/notify/deliveries", s.notifyListDeliveries)
-	mux.HandleFunc("POST /api/notify/deliveries/{id}/retry", s.notifyRetryDelivery)
-	mux.HandleFunc("POST /api/settings/web-search/test", s.testWebSearch)
+	mux.HandleFunc("POST /api/notify/deliveries/{id}/retry", s.disabledExternalFeature("External notification channels"))
+	mux.HandleFunc("POST /api/settings/web-search/test", s.disabledExternalFeature("External web search"))
 	mux.HandleFunc("GET /api/report", s.getReport)
 	mux.HandleFunc("GET /api/chat/mentions", s.searchChatMentions)
 	mux.HandleFunc("POST /api/chat", s.chat)
@@ -964,12 +964,17 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/mcp/{id}", s.pgDeleteMCP)
 	mux.HandleFunc("GET /api/mcp/{id}/tools", s.pgMCPTools)
 	mux.HandleFunc("POST /api/mcp/{id}/refresh", s.pgRefreshMCP)
-	// asset sync — ScopeSentry data source
-	mux.HandleFunc("GET /api/sync/scopesentry/status", s.syncSSStatus)
-	mux.HandleFunc("POST /api/sync/scopesentry/datasource", s.syncSSDatasource)
-	mux.HandleFunc("GET /api/sync/scopesentry/projects", s.syncSSProjects)
-	mux.HandleFunc("GET /api/sync/scopesentry/tasks", s.syncSSTasks)
-	mux.HandleFunc("POST /api/sync/scopesentry/sync", s.syncSSRun)
+	// asset sync — disabled in ARTEX Lite (external asset system sync excluded)
+	mux.HandleFunc("GET /api/sync/scopesentry/status", s.disabledExternalFeature("Asset Sync"))
+	mux.HandleFunc("POST /api/sync/scopesentry/datasource", s.disabledExternalFeature("Asset Sync"))
+	mux.HandleFunc("GET /api/sync/scopesentry/projects", s.disabledExternalFeature("Asset Sync"))
+	mux.HandleFunc("GET /api/sync/scopesentry/tasks", s.disabledExternalFeature("Asset Sync"))
+	mux.HandleFunc("POST /api/sync/scopesentry/sync", s.disabledExternalFeature("Asset Sync"))
+
+	// ARTEX Lite v2 Guardrail Policy & Audit APIs
+	mux.HandleFunc("GET /api/guardrail/policy", s.getGuardrailPolicy)
+	mux.HandleFunc("PUT /api/guardrail/policy", s.saveGuardrailPolicy)
+	mux.HandleFunc("GET /api/guardrail/audit", s.listGuardrailAudit)
 	// Skill CRUD (filesystem)
 	mux.HandleFunc("GET /api/skills", s.fsListSkills)
 	mux.HandleFunc("POST /api/skills", s.fsCreateSkill)
@@ -1052,20 +1057,20 @@ func (s *Server) Handler() http.Handler {
 
 // --- handlers ---
 
-// health answers without a token (requireAuth exempts it), but only a caller
-// with a valid token gets the service name and version; the web UI's top bar
-// reads the version, and sends its token.
-func (s *Server) health(w http.ResponseWriter, r *http.Request) {
-	if !s.sessionOK(extractToken(r)) {
-		writeJSON(w, 200, map[string]any{"ok": true})
-		return
+// health reports service readiness in ARTEX Lite loopback-only mode (no update check).
+func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, 200, map[string]any{
+		"ok":      true,
+		"service": "artex-lite",
+		"version": BuildVersion,
+		"mode":    "lite-local",
+	})
+}
+
+func (s *Server) disabledExternalFeature(feature string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		writeErr(w, 403, fmt.Sprintf("%s is disabled in ARTEX Lite (offline-safe local mode)", feature))
 	}
-	out := map[string]any{"ok": true, "service": "artex", "version": BuildVersion}
-	// Opt-in only (ARTEX_UPDATE_CHECK); off, this returns "" without any request.
-	if latest := updates.newerVersion(r.Context(), time.Now(), BuildVersion); latest != "" {
-		out["latest_version"] = latest
-	}
-	writeJSON(w, 200, out)
 }
 
 func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
@@ -3917,6 +3922,14 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, err.Error())
+		return
+	}
+	if req.WebSearchEnabled != nil && *req.WebSearchEnabled {
+		writeErr(w, 403, "External web search is disabled in ARTEX Lite (offline-safe local mode)")
+		return
+	}
+	if req.NotifyEnabled != nil && *req.NotifyEnabled {
+		writeErr(w, 403, "External notification channels are disabled in ARTEX Lite (offline-safe local mode)")
 		return
 	}
 	// Validated before any other field is written, so a bad value changes nothing.

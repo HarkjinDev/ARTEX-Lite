@@ -10,6 +10,7 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/liteguard"
 	"github.com/Autumn-27/artex/traffic"
 	"github.com/Autumn-27/norma/skill"
 	actool "github.com/Autumn-27/norma/tool"
@@ -137,8 +138,10 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]actool.Cor
 		// Skill meta-tool: on load, unlock the skill's MCPs and reveal their names
 		// (the ones not already in the global block).
 		if reg != nil {
+			runInfo := agent.RunInfoFrom(ctx)
 			reg.OnInvoke = func(s skill.Skill) string {
 				unlockSkill(s.Name)
+				liteguard.RecordSkillLoad(liteguard.NewDBStore(pg), runInfo.TaskID, a.Key, s.Name, s.MCPs)
 				var reveal []string
 				for _, srv := range s.MCPs {
 					for _, n := range serverTools[srv] {
@@ -153,7 +156,7 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]actool.Cor
 			// so the run's task/session ids ride in on the ctx (agent.RunInfo). Read it
 			// once here — this closure is rebuilt per run, so the captured value always
 			// belongs to this run.
-			extra = append(extra, meterSkillTool(reg.Tool(), pg, reg, a.Key, agent.RunInfoFrom(ctx)))
+			extra = append(extra, meterSkillTool(reg.Tool(), pg, reg, a.Key, runInfo))
 		}
 
 		// host tools (traffic / orchestration / custom) — added to every agent's base;

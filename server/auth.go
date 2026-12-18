@@ -3,10 +3,10 @@ package server
 import (
 	"crypto/rand"
 	"crypto/subtle"
-	"encoding/hex"
 	"fmt"
 	"log"
 	"math/big"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -258,14 +258,10 @@ func jwtSubject(tokenStr string, key []byte) string {
 	return claims.Subject
 }
 
-// approver is who a human decision is recorded for: the subject of the
-// request's session token.
-func (s *Server) approver(r *http.Request) string {
-	tok := extractToken(r)
-	if !s.sessionOK(tok) {
-		return ""
-	}
-	return jwtSubject(tok, s.jwtKey)
+// approver is who a human decision is recorded for: ARTEX Lite operates in
+// loopback-only single-local-user mode without login/JWT sessions.
+func (s *Server) approver(_ *http.Request) string {
+	return "local-user"
 }
 
 // extractToken reads the JWT from Authorization: Bearer header,
@@ -280,82 +276,62 @@ func extractToken(r *http.Request) string {
 	return r.URL.Query().Get("token")
 }
 
-// requireAuth wraps h with JWT validation.
-// /api/auth/* and /api/health are exempt.
+func isLoopbackHostHeader(hostHeader string) bool {
+	h := strings.TrimSpace(hostHeader)
+	if h == "" {
+		return true
+	}
+	if host, _, err := net.SplitHostPort(h); err == nil {
+		h = host
+	}
+	h = strings.ToLower(strings.Trim(h, "[]"))
+	if h == "localhost" || h == "127.0.0.1" || h == "::1" {
+		return true
+	}
+	if ip := net.ParseIP(h); ip != nil && ip.IsLoopback() {
+		return true
+	}
+	return false
+}
+
+func isLoopbackRemoteAddr(remoteAddr string) bool {
+	if strings.TrimSpace(remoteAddr) == "" {
+		return true
+	}
+	host := remoteAddr
+	if h, _, err := net.SplitHostPort(remoteAddr); err == nil {
+		host = h
+	}
+	host = strings.Trim(host, "[]")
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// requireAuth enforces ARTEX Lite's loopback-only single-local-user boundary
+// without login or JWT authentication.
 func (s *Server) requireAuth(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p := r.URL.Path
-		if strings.HasPrefix(p, "/api/auth/") || p == "/api/health" {
-			h.ServeHTTP(w, r)
-			return
-		}
-		tok := extractToken(r)
-		if tok == "" {
-			writeErr(w, 401, "Unauthorized")
-			return
-		}
-		if !s.sessionOK(tok) {
-			writeErr(w, 401, "token is invalid or expired")
+		if !isLoopbackHostHeader(r.Host) && !isLoopbackRemoteAddr(r.RemoteAddr) {
+			writeErr(w, 403, "ARTEX Lite is restricted to loopback (127.0.0.1 / localhost) access")
 			return
 		}
 		h.ServeHTTP(w, r)
 	})
 }
 
-// GET /api/auth/status — reports whether the admin password has been initialised.
-// A read failure must answer 503, not initialized:false: on initialized:false the
-// frontend ships the user to /setup to set a password (login/page.tsx); wrapping a
-// database outage in a 200 pushes the user toward overwriting the existing password.
-func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {
-	pg := s.pg(w)
-	if pg == nil {
-		return
-	}
-	hash, _, err := pg.GetSetting(s.passwordHashKey())
-	if err != nil {
-		writeErr(w, 503, errDataSourceUnavailable)
-		return
-	}
-	writeJSON(w, 200, map[string]any{"initialized": hash != ""})
+// GET /api/auth/status — ARTEX Lite runs as a loopback-only single local user with login disabled.
+func (s *Server) authStatus(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, 200, map[string]any{
+		"initialized":   true,
+		"authenticated": true,
+		"auth_disabled": true,
+		"user":          "local-user",
+		"mode":          "lite-local",
+	})
 }
 
-// initSetupToken generates the one-time setup token when no admin password is set
-// and writes it to the server log. Without it, anyone who can reach the port
-// before the operator could claim the instance through POST /api/auth/init.
-func (s *Server) initSetupToken() {
-	if s.m == nil || s.m.pg == nil {
-		return
-	}
-	var hash string
-	var err error
-	for attempt := 1; attempt <= 3; attempt++ {
-		var ok bool
-		hash, ok, err = s.m.pg.GetSetting(s.passwordHashKey())
-		if err == nil {
-			if ok && hash != "" {
-				return
-			}
-			break
-		}
-		log.Printf("[auth] password lookup attempt %d/3: %v", attempt, err)
-		if attempt < 3 {
-			time.Sleep(time.Duration(attempt) * 100 * time.Millisecond)
-		}
-	}
-	if err != nil {
-		log.Printf("[auth] password lookup failed; not issuing a setup token: %v", err)
-		return
-	}
-	buf := make([]byte, 16)
-	if _, err := rand.Read(buf); err != nil {
-		log.Fatalf("[auth] generate setup token: %v", err)
-	}
-	token := hex.EncodeToString(buf)
-	s.setupMu.Lock()
-	s.setupToken = token
-	s.setupMu.Unlock()
-	log.Printf("[auth] no admin password is set. Setup token for the /setup page: %s", token)
-}
+// initSetupToken is a no-op in ARTEX Lite because login/password auth is removed.
+func (s *Server) initSetupToken() {}
 
 // loadPasswordVersion reads auth.password_version. A missing key leaves the
 // version at zero, which accepts every valid token. A read that still fails
@@ -405,132 +381,19 @@ func (s *Server) checkSetupToken(got string) bool {
 	return s.setupToken != "" && subtle.ConstantTimeCompare([]byte(got), []byte(s.setupToken)) == 1
 }
 
-// POST /api/auth/init — sets the password for the first time; rejected if already set.
-// Requires the setup token from the server log.
-func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
-	pg := s.pg(w)
-	if pg == nil {
-		return
-	}
-	existing, _, err := pg.GetSetting(s.passwordHashKey())
-	if err != nil {
-		writeErr(w, 503, errDataSourceUnavailable)
-		return
-	}
-	if existing != "" {
-		writeErr(w, 403, "Password is already set")
-		return
-	}
-	var req struct {
-		Password   string `json:"password"`
-		SetupToken string `json:"setup_token"`
-	}
-	if err := decode(w, r, &req); err != nil || req.Password == "" {
-		writeErr(w, 400, "Password cannot be empty")
-		return
-	}
-	// 403, not 401: the frontend treats any 401 as an expired session and redirects to /login.
-	if !s.checkSetupToken(req.SetupToken) {
-		writeErr(w, 403, "Invalid setup token. The server log prints it at startup while no password is set")
-		return
-	}
-	if msg := validatePassword(req.Password); msg != "" {
-		writeErr(w, 400, msg)
-		return
-	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
-	if err != nil {
-		writeErr(w, 500, "Password encryption failed")
-		return
-	}
-	// The hash and version commit in one transaction. ON CONFLICT DO NOTHING on the
-	// hash keeps the first password: the GetSetting above is only a fast-fail path.
-	// bcrypt runs tens of milliseconds, another request may set the password meanwhile, and the read check itself can fail under an outage.
-	version, inserted, err := pg.InsertPassword(s.passwordHashKey(), string(hash), s.passwordVersionKey())
-	if err != nil {
-		writeErr(w, 500, "Save failed: "+err.Error())
-		return
-	}
-	if !inserted {
-		writeErr(w, 403, "Password is already set")
-		return
-	}
-	s.setupMu.Lock()
-	s.setupToken = ""
-	s.setupMu.Unlock()
-	s.applyPasswordVersion(version)
-	tok, err := signJWTVersion(s.jwtKey, version)
-	if err != nil {
-		writeErr(w, 500, "token generation failed")
-		return
-	}
-	writeJSON(w, 200, map[string]any{"token": tok})
+// POST /api/auth/init — disabled in ARTEX Lite.
+func (s *Server) authInit(w http.ResponseWriter, _ *http.Request) {
+	writeErr(w, 410, "Authentication is disabled in ARTEX Lite (loopback-only single local user)")
 }
 
-// POST /api/auth/change-password — changes the admin password. Requires a valid
-// token (this route is under /api/auth/* which requireAuth exempts, so the token
-// is validated here) AND the current password.
-func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
-	pg := s.pg(w)
-	if pg == nil {
-		return
-	}
-	if !s.sessionOK(extractToken(r)) {
-		writeErr(w, 401, "Unauthorized")
-		return
-	}
-	var req struct {
-		OldPassword string `json:"old_password"`
-		NewPassword string `json:"new_password"`
-	}
-	if err := decode(w, r, &req); err != nil {
-		writeErr(w, 400, "Invalid request format")
-		return
-	}
-	if req.NewPassword == "" {
-		writeErr(w, 400, "New password cannot be empty")
-		return
-	}
-	if msg := validatePassword(req.NewPassword); msg != "" {
-		writeErr(w, 400, msg)
-		return
-	}
-	hash, ok, err := pg.GetSetting(s.passwordHashKey())
-	if err != nil {
-		writeErr(w, 503, errDataSourceUnavailable)
-		return
-	}
-	if !ok || hash == "" {
-		writeErr(w, 403, "Password not initialized; set a password first")
-		return
-	}
-	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.OldPassword)); err != nil {
-		writeErr(w, 401, "Current password is wrong")
-		return
-	}
-	newHash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
-	if err != nil {
-		writeErr(w, 500, "Password encryption failed")
-		return
-	}
-	// Hash and version commit together. A failed write returns 500 and leaves
-	// the previous session valid. This response has no replacement token.
-	version, err := pg.RotatePassword(s.passwordHashKey(), string(newHash), s.passwordVersionKey())
-	if err != nil {
-		writeErr(w, 500, "Save failed: "+err.Error())
-		return
-	}
-	s.applyPasswordVersion(version)
-	writeJSON(w, 200, map[string]any{"ok": true})
+// POST /api/auth/change-password — disabled in ARTEX Lite.
+func (s *Server) authChangePassword(w http.ResponseWriter, _ *http.Request) {
+	writeErr(w, 410, "Authentication is disabled in ARTEX Lite (loopback-only single local user)")
 }
 
-// POST /api/auth/login — validates username/password and returns a JWT.
-func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
-	pg := s.pg(w)
-	if pg == nil {
-		return
-	}
-	s.login(w, r, pg.GetSetting)
+// POST /api/auth/login — disabled in ARTEX Lite.
+func (s *Server) authLogin(w http.ResponseWriter, _ *http.Request) {
+	writeErr(w, 410, "Authentication is disabled in ARTEX Lite (loopback-only single local user)")
 }
 
 // login is authLogin past the data-source check; getSetting is pg.GetSetting,
