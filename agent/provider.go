@@ -23,10 +23,8 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/llmrec"
-	"github.com/Autumn-27/norma/agentcore"
 	"github.com/Autumn-27/norma/compaction"
 	"github.com/Autumn-27/norma/llm"
-	acperm "github.com/Autumn-27/norma/permission"
 	"github.com/Autumn-27/norma/transcript"
 )
 
@@ -327,7 +325,7 @@ func ConfigFrom(provider, model, baseURL, apiKey, proxy string) Config {
 		Proxy:   strings.TrimSpace(proxy),
 		Stream:  true, // streaming by default; the caller overrides per profile
 	}
-	switch strings.TrimSpace(provider) {
+	switch strings.ToLower(strings.TrimSpace(provider)) {
 	case "openai":
 		c.Format = llm.FormatOpenAI
 		// provider appends "/chat/completions"; tolerate a full endpoint URL.
@@ -659,7 +657,12 @@ func TestConnection(ctx context.Context, c Config) (time.Duration, string, error
 	if err != nil {
 		return 0, "", err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	timeout := 30 * time.Second
+	if c.Format == FormatOllama {
+		// Local models can take >30s on initial cold load into GPU memory.
+		timeout = 60 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	// Capture the raw wire messages: what a connection test most needs to see is
 	// exactly what the gateway returned (status code + response body), which is gone
@@ -677,26 +680,38 @@ func TestConnection(ctx context.Context, c Config) (time.Duration, string, error
 	// effects.
 	ctx = transcript.WithSessionID(ctx, "conntest-"+transcript.NewSessionID())
 	start := time.Now()
-	// MaxTokens must be generous: reasoning models (e.g. deepseek-v4-pro) emit a long
-	// stretch of thinking before answering (measured ~2900 tokens even for a one-word
-	// "ping"). Given only 32, the model stays stuck "thinking" until it hits the
-	// output cap (finish=length) and gets truncated — the connection test still passes
-	// (err=nil) but shows as a messy "interrupted/length/resume". Give it enough
-	// budget to emit OK cleanly (finish=stop).
-	// EscalateMaxTokens stays false: don't raise the cap and retry on truncation, to
-	// avoid burning tokens in a resume loop.
-	reply, err := agentcore.Run(ctx, agentcore.Options{
-		Provider:       prov,
-		SystemPrompt:   []string{"You are a connection test. Just output the two characters OK — no thinking, no explanation, nothing else."},
-		PermissionMode: acperm.ModeBypass,
-		MaxTurns:       1,
-		MaxTokens:      8192,
-		NonStreaming:   !c.Stream, // use this profile's real send/receive mode for the connection test
-	}, "ping")
-	lat := time.Since(start)
-	if err != nil {
-		return lat, "", err
+	// Invoke the provider directly with NO tools attached: previously agentcore.Run
+	// sent default shell/file tool schemas (~2,500 tokens) with ModeBypass, causing
+	// small local models (e.g. Ollama gemma4) to invoke Bash("ping") on turn 1 and
+	// return empty text, while also risking unintended shell execution during a test.
+	// MaxTokens remains generous (8192) so reasoning models have room to finish
+	// thinking and still emit visible text.
+	req := llm.CompletionRequest{
+		System:    []string{"You are a connection test. Reply with OK."},
+		Messages:  []llm.Message{llm.UserText("Reply with OK.")},
+		MaxTokens: 8192,
 	}
+	var reply string
+	if !c.Stream {
+		msg, _, _, err := prov.Complete(ctx, req)
+		lat := time.Since(start)
+		if err != nil {
+			return lat, "", err
+		}
+		reply = msg.Text()
+	} else {
+		var sb strings.Builder
+		for ev, err := range prov.Stream(ctx, req) {
+			if err != nil {
+				return time.Since(start), "", err
+			}
+			if ev.Type == llm.SETextDelta {
+				sb.WriteString(ev.Text)
+			}
+		}
+		reply = sb.String()
+	}
+	lat := time.Since(start)
 	// err==nil is not enough: requests that go through while the model emits nothing
 	// at all really happen (thinking burned the whole budget, the body got swallowed
 	// by a safety policy, a compatibility layer dropped the content). Such a config

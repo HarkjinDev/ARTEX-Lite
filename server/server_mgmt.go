@@ -2274,7 +2274,7 @@ func (s *Server) pgListModels(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	provider := strings.TrimSpace(req.Provider)
+	provider := strings.ToLower(strings.TrimSpace(req.Provider))
 	// Ollama serves its model list keyless on the local server: no key gate.
 	if apiKey == "" && provider != "ollama" {
 		msg := "no API Key provided"

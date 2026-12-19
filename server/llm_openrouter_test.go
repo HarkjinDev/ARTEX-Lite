@@ -94,3 +94,39 @@ func TestOpenRouterListModels(t *testing.T) {
 		t.Fatalf("unexpected response: %+v", resp)
 	}
 }
+
+func TestConnectionSendsNoTools(t *testing.T) {
+	var sawTools bool
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if tools, ok := body["tools"]; ok && tools != nil {
+			sawTools = true
+		}
+		if stream, _ := body["stream"].(bool); stream {
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = w.Write([]byte("data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"OK\"},\"finish_reason\":null}]}\n\n"))
+			_, _ = w.Write([]byte("data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n"))
+			_, _ = w.Write([]byte("data: [DONE]\n\n"))
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"c1","object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":"OK"},"finish_reason":"stop"}]}`))
+	}))
+	defer fake.Close()
+
+	for _, stream := range []bool{true, false} {
+		cfg := agent.ConfigFrom("ollama", "gemma4:e2b", fake.URL+"/v1", "", "")
+		cfg.Stream = stream
+		_, reply, err := agent.TestConnection(t.Context(), cfg)
+		if err != nil {
+			t.Fatalf("stream=%v TestConnection failed: %v", stream, err)
+		}
+		if reply != "OK" {
+			t.Fatalf("stream=%v reply=%q want OK", stream, reply)
+		}
+	}
+	if sawTools {
+		t.Fatalf("TestConnection must not send tool definitions on the wire")
+	}
+}
