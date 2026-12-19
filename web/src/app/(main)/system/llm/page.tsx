@@ -60,7 +60,7 @@ const MAX_TOKENS_FIELD_HINTS: Record<string, string> = {
 };
 
 type ProfileFormat = "anthropic" | "openai" | "openai-responses" | "ollama" | "openrouter";
-const OLLAMA_DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1";
+const OLLAMA_DOCKER_BASE_URL = "http://host.docker.internal:11434/v1";
 const OPENROUTER_DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
 
 const EFFORT_LEVELS: { value: string; label: string }[] = [
@@ -110,13 +110,11 @@ function healthOf(p: LLMProfile, m?: LLMPoolMember): Health {
 
 function ProfileSheet({
   profile,
-  initialPreset,
   open,
   onOpenChange,
   onSaved,
 }: {
   profile: LLMProfile | null; // null = create
-  initialPreset?: "ollama" | null;
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onSaved: (id: string) => void;
@@ -155,20 +153,17 @@ function ProfileSheet({
 
   React.useEffect(() => {
     if (!open) return;
-    const ollamaPreset = !profile && initialPreset === "ollama";
-    setName(profile?.name ?? (ollamaPreset ? "Local Ollama" : ""));
+    setName(profile?.name ?? "");
     setFormat(
       profile?.format === "openai" ||
         profile?.format === "openai-responses" ||
         profile?.format === "ollama" ||
         profile?.format === "openrouter"
         ? profile.format
-        : ollamaPreset
-          ? "ollama"
-          : "anthropic",
+        : "anthropic",
     );
     setModel(profile?.model ?? "");
-    setBaseUrl(profile?.base_url ?? (ollamaPreset ? "http://host.docker.internal:11434/v1" : ""));
+    setBaseUrl(profile?.base_url ?? "");
     setCw(String(profile?.context_window_k ?? 0));
     setApiKey("");
     setKeyHint(profile?.api_key_hint ?? "");
@@ -191,7 +186,17 @@ function ProfileSheet({
     setModels([]);
     setModelsOpen(false);
     setModelQuery("");
-  }, [open, profile, initialPreset]);
+  }, [open, profile]);
+
+  function handleFormatChange(next: ProfileFormat) {
+    setFormat(next);
+    if (!isNew) return;
+    if (next === "ollama" && !baseUrl.trim()) {
+      setBaseUrl(OLLAMA_DOCKER_BASE_URL);
+    } else if (next !== "ollama" && baseUrl.trim() === OLLAMA_DOCKER_BASE_URL) {
+      setBaseUrl("");
+    }
+  }
 
   const profileId = profile ? Number(profile.id) : undefined;
 
@@ -335,7 +340,7 @@ function ProfileSheet({
             </div>
             <div className="grid gap-2">
               <Label>Format</Label>
-              <Select value={format} onValueChange={(v) => setFormat(v as ProfileFormat)}>
+              <Select value={format} onValueChange={(v) => handleFormatChange(v as ProfileFormat)}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select a format" />
                 </SelectTrigger>
@@ -434,7 +439,7 @@ function ProfileSheet({
               className="font-mono"
               placeholder={
                 format === "ollama"
-                  ? OLLAMA_DEFAULT_BASE_URL
+                  ? OLLAMA_DOCKER_BASE_URL
                   : format === "openrouter"
                     ? OPENROUTER_DEFAULT_BASE_URL
                     : "https://api.openai.com/v1"
@@ -688,11 +693,9 @@ export default function LLMPage() {
   const [poolBusy, setPoolBusy] = React.useState(false);
   const [editOpen, setEditOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<LLMProfile | null>(null);
-  const [preset, setPreset] = React.useState<"ollama" | null>(null);
 
-  const openEditor = React.useCallback((p: LLMProfile | null, nextPreset: "ollama" | null = null) => {
+  const openEditor = React.useCallback((p: LLMProfile | null) => {
     setEditing(p);
-    setPreset(nextPreset);
     setEditOpen(true);
   }, []);
 
@@ -804,10 +807,7 @@ export default function LLMPage() {
               {poolOn ? "On" : "Off"}
             </Badge>
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => openEditor(null, "ollama")}>
-            <PlusIcon /> Add Ollama (Local)
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => openEditor(null, null)}>
+          <Button size="sm" variant="outline" onClick={() => openEditor(null)}>
             <PlusIcon /> Create
           </Button>
         </div>
@@ -906,7 +906,7 @@ export default function LLMPage() {
         )}
       </div>
 
-      <ProfileSheet profile={editing} initialPreset={preset} open={editOpen} onOpenChange={setEditOpen} onSaved={() => void load()} />
+      <ProfileSheet profile={editing} open={editOpen} onOpenChange={setEditOpen} onSaved={() => void load()} />
     </div>
   );
 }
