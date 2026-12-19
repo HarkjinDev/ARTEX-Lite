@@ -45,7 +45,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { AssetInterceptRulesEditor } from "@/components/asset-intercept-rules-editor";
 import { StatusBadge } from "@/components/status-badge";
 import { TablePagination } from "@/components/table-pagination";
 import { TaskLLMProfileChain } from "@/components/task-llm-profile-chain";
@@ -124,10 +123,8 @@ import { api } from "@/lib/api";
 import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
 import { type SortDirection, useStoredSortPreference } from "@/lib/sort-preference";
 import type {
-  AssetInterceptRuleInput,
   TaskCredentialInput,
   ChatAttachment,
-  Company,
   DeleteTaskOptions,
   DeleteTaskResult,
   LLMProfile,
@@ -1070,88 +1067,117 @@ function SortableTaskHead({
 }
 
 function ConcurrencySettingsDialog() {
-  const [open, setOpen] = React.useState(false);
   const [enabled, setEnabled] = React.useState(false);
   const [limit, setLimit] = React.useState("5");
-  const [loading, setLoading] = React.useState(false);
-  const [saving, setSaving] = React.useState(false);
+  const [savedLimit, setSavedLimit] = React.useState(5);
+  const [busy, setBusy] = React.useState(false);
 
   React.useEffect(() => {
-    if (!open) return;
-    setLoading(true);
     api
       .settings()
       .then((settings) => {
+        const lim = Math.max(1, Math.floor(Number(settings.task_concurrency_limit) || 5));
         setEnabled(!!settings.task_concurrency_enabled);
-        setLimit(String(settings.task_concurrency_limit ?? 5));
+        setLimit(String(lim));
+        setSavedLimit(lim);
       })
       .catch(() => {
-        // Keep the dialog usable with defaults; reopening retries the request.
-      })
-      .finally(() => setLoading(false));
-  }, [open]);
+        /* ignore */
+      });
+  }, []);
 
-  async function save() {
-    const nextLimit = Math.max(1, Math.floor(Number(limit) || 5));
-    setSaving(true);
+  async function toggleEnabled() {
+    if (busy) return;
+    const nextEnabled = !enabled;
+    const nextLimit = Math.max(1, Math.floor(Number(limit) || savedLimit || 5));
+    setBusy(true);
     try {
-      await api.setSettings({ task_concurrency_enabled: enabled, task_concurrency_limit: nextLimit });
-      toast.success(enabled ? `Concurrency limit enabled: at most ${nextLimit} tasks can run simultaneously` : "Task concurrency limit disabled");
-      setOpen(false);
+      await api.setSettings({ task_concurrency_enabled: nextEnabled, task_concurrency_limit: nextLimit });
+      setEnabled(nextEnabled);
+      setLimit(String(nextLimit));
+      setSavedLimit(nextLimit);
+      toast.success(nextEnabled ? `Concurrency: On (max ${nextLimit} tasks)` : "Concurrency: Off");
     } catch (error) {
+      toast.error(`Failed to update concurrency: ${(error as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function commitLimit() {
+    if (busy || !enabled) return;
+    const nextLimit = Math.max(1, Math.floor(Number(limit) || savedLimit || 5));
+    setLimit(String(nextLimit));
+    if (nextLimit === savedLimit) return;
+    setBusy(true);
+    try {
+      await api.setSettings({ task_concurrency_enabled: true, task_concurrency_limit: nextLimit });
+      setSavedLimit(nextLimit);
+      toast.success(`Max concurrent tasks set to ${nextLimit}`);
+    } catch (error) {
+      setLimit(String(savedLimit));
       toast.error(`Save failed: ${(error as Error).message}`);
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm" variant="outline" className="ml-auto" aria-label="Task concurrency settings">
-          <SlidersHorizontalIcon /> Concurrency
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Task concurrency limit</DialogTitle>
-          <DialogDescription>
-            Limit how many tasks can run simultaneously. Once the limit is reached, new tasks queue in creation order and start automatically as slots free up.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-5 py-2">
-          <div className="flex items-center justify-between gap-4">
-            <div className="grid gap-1">
-              <Label htmlFor="task-concurrency-enabled">Enable task concurrency limit</Label>
-              <span className="text-muted-foreground text-xs">Off by default</span>
-            </div>
-            <Switch id="task-concurrency-enabled" checked={enabled} onCheckedChange={setEnabled} disabled={loading} />
-          </div>
-          {enabled && (
-            <div className="grid gap-2">
-              <Label htmlFor="task-concurrency-limit">Max concurrent tasks</Label>
-              <Input
-                id="task-concurrency-limit"
-                type="number"
-                min={1}
-                className="w-32"
-                value={limit}
-                onChange={(event) => setLimit(event.target.value)}
-                disabled={loading}
-              />
-            </div>
+    <div className="ml-auto flex items-center gap-1.5">
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={busy}
+        aria-pressed={enabled}
+        aria-label="Toggle task concurrency limit"
+        onClick={() => void toggleEnabled()}
+        className={cn(
+          "transition-colors",
+          !enabled && "border-muted-foreground/25 bg-muted/70 text-muted-foreground hover:bg-muted",
+        )}
+      >
+        {busy ? (
+          <Loader2Icon className="animate-spin" />
+        ) : (
+          <SlidersHorizontalIcon className={cn(!enabled && "text-muted-foreground/70")} />
+        )}
+        Concurrency
+        <Badge
+          variant="outline"
+          className={cn(
+            "ml-1",
+            enabled
+              ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+              : "border-muted-foreground/30 bg-background/60 text-muted-foreground",
           )}
+        >
+          {enabled ? "On" : "Off"}
+        </Badge>
+      </Button>
+      {enabled && (
+        <div className="flex items-center gap-1">
+          <Label htmlFor="task-concurrency-limit" className="text-muted-foreground text-xs">
+            Max
+          </Label>
+          <Input
+            id="task-concurrency-limit"
+            type="number"
+            min={1}
+            className="h-8 w-16 text-xs tabular-nums"
+            value={limit}
+            disabled={busy}
+            onChange={(event) => setLimit(event.target.value)}
+            onBlur={() => void commitLimit()}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void commitLimit();
+              }
+            }}
+          />
         </div>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
-          </DialogClose>
-          <Button onClick={save} disabled={loading || saving}>
-            {saving && <Loader2Icon className="animate-spin" />} Save
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      )}
+    </div>
   );
 }
 
@@ -2560,90 +2586,6 @@ function CategoryPicker({
   );
 }
 
-const COMPANY_SCOPE_LABELS: Record<string, string> = {
-  domain: "Domain",
-  ip: "IP",
-  cidr: "CIDR",
-  icp: "ICP",
-  keyword: "Keyword",
-};
-
-function companyScopeSummary(company: Company): string {
-  const rows = company.scope ?? [];
-  if (rows.length === 0) return "No asset scope configured";
-  const preview = rows.slice(0, 3).map((row) => {
-    const value = row.raw || row.value || row.domain || row.net || "";
-    return `${COMPANY_SCOPE_LABELS[row.kind] ?? row.kind}: ${value}`;
-  });
-  return `${preview.join(" · ")}${rows.length > preview.length ? ` · ${rows.length - preview.length} more` : ""}`;
-}
-
-function CompanyPicker({
-  companies,
-  value,
-  onValueChange,
-  portalContainer,
-}: {
-  companies: Company[];
-  value: number[];
-  onValueChange: (value: number[]) => void;
-  portalContainer?: React.RefObject<HTMLElement | null>;
-}) {
-  const companiesByID = React.useMemo(
-    () => new Map(companies.map((company) => [String(company.id), company])),
-    [companies],
-  );
-  const companyIDs = React.useMemo(() => companies.map((company) => String(company.id)), [companies]);
-  const selectedIDs = React.useMemo(() => value.map(String), [value]);
-
-  return (
-    <Combobox
-      items={companyIDs}
-      itemToStringValue={(companyID) => {
-        const company = companiesByID.get(companyID);
-        return company ? `${company.name} ${companyScopeSummary(company)}` : companyID;
-      }}
-      multiple
-      value={selectedIDs}
-      onValueChange={(next) => onValueChange(next.map(Number).filter(Number.isFinite))}
-    >
-      <ComboboxChips>
-        <ComboboxValue>
-          {selectedIDs.map((companyID) => (
-            <ComboboxChip key={companyID}>{companiesByID.get(companyID)?.name ?? `Company #${companyID}`}</ComboboxChip>
-          ))}
-        </ComboboxValue>
-        <ComboboxChipsInput id="task-companies" placeholder="Search company name or asset scope" />
-      </ComboboxChips>
-      <ComboboxContent portalContainer={portalContainer}>
-        <ComboboxEmpty>No matching companies</ComboboxEmpty>
-        <ComboboxList>
-          {(companyID) => {
-            const company = companiesByID.get(companyID);
-            return (
-              <ComboboxItem key={companyID} value={companyID}>
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate font-medium">{company?.name ?? `Company #${companyID}`}</span>
-                    <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                      {company?.asset_count ?? 0} assets
-                    </span>
-                  </div>
-                  {company && (
-                    <span className="text-muted-foreground truncate text-xs" title={companyScopeSummary(company)}>
-                      {companyScopeSummary(company)}
-                    </span>
-                  )}
-                </div>
-              </ComboboxItem>
-            );
-          }}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
-  );
-}
-
 type CategoryManagementView = number | "uncategorized" | "new";
 
 function CategoryDropTarget({
@@ -3081,17 +3023,13 @@ function CreateTaskSheet({
   const [goal, setGoal] = React.useState("");
   const [selectedTemplateID, setSelectedTemplateID] = React.useState<number | null>(null);
   const [profiles, setProfiles] = React.useState<LLMProfile[]>([]);
-  const [companies, setCompanies] = React.useState<Company[]>([]);
   const [sourceTaskIDs, setSourceTaskIDs] = React.useState<string[]>([]);
-  const [companyIDs, setCompanyIDs] = React.useState<number[]>([]);
   const [llmProfileIDs, setLLMProfileIDs] = React.useState<string[]>([]);
   const [llmRotate, setLLMRotate] = React.useState(false);
   const [creating, setCreating] = React.useState(false);
   const [timeoutMin, setTimeoutMin] = React.useState(""); // task-level timeout (minutes); empty/0 = no limit
   const [heartbeatMin, setHeartbeatMin] = React.useState("10"); // planner heartbeat (minutes); default 10, minimum 10 (matching the backend)
   const [seedFirstIntent, setSeedFirstIntent] = React.useState(false); // dispatch a seed intent at creation so the worker starts without waiting for the first planner round; off by default, standard plan-then-execute
-  const [coverageEnabled, setCoverageEnabled] = React.useState(true); // asset coverage feature; on by default. Off = no coverage computed/displayed, no scope accumulation, scope-related tools hidden (company links unaffected)
-  const [interceptRules, setInterceptRules] = React.useState<AssetInterceptRuleInput[]>([]); // task-level asset intercept rules (this task only, never entering the global table)
   const [credentials, setCredentials] = React.useState<TaskCredentialInput[]>([]); // test accounts declared at creation (#3); an empty password = the agent registers that account and records it
   // Method 1, file upload: files are staged under drafts/<draftId>/uploads/ before the task is created, and their absolute paths are appended to the description.
   const [uploading, setUploading] = React.useState(false);
@@ -3106,10 +3044,6 @@ function CreateTaskSheet({
       .llmProfiles()
       .then(setProfiles)
       .catch(() => setProfiles([]));
-    api
-      .companies()
-      .then(setCompanies)
-      .catch(() => setCompanies([]));
   }, []);
 
   // pickFiles uploads the chosen files into this draft's staging dir and appends their
@@ -3155,14 +3089,12 @@ function CreateTaskSheet({
         llmProfileIds: llmProfileIDs.map(Number),
         llmRotate,
         sourceTaskIds: sourceTaskIDs,
-        companyIds: companyIDs,
+        companyIds: [],
         timeoutSeconds: timeoutSec,
         seedFirstIntent,
         planHeartbeatSeconds: heartbeatSec,
-        coverageEnabled,
-        interceptRules: interceptRules
-          .map((r) => ({ ...r, pattern: r.pattern.trim() }))
-          .filter((r) => r.pattern !== ""),
+        coverageEnabled: true,
+        interceptRules: [],
         credentials: credentials
           .map((c) => ({ domain: c.domain.trim(), username: c.username.trim(), password: c.password, note: c.note?.trim() ?? "" }))
           .filter((c) => c.domain !== "" && c.username !== ""),
@@ -3174,14 +3106,12 @@ function CreateTaskSheet({
       setGoal("");
       setSelectedTemplateID(null);
       setSourceTaskIDs([]);
-      setCompanyIDs([]);
       setLLMProfileIDs([]);
       setLLMRotate(false);
       setTimeoutMin("");
       setHeartbeatMin("10");
       setSeedFirstIntent(false);
-      setCoverageEnabled(true);
-      setInterceptRules([]);
+      setCredentials([]);
       setUploadCount(0);
       draftIdRef.current = "";
       setOpen(false);
@@ -3218,14 +3148,13 @@ function CreateTaskSheet({
               description={description}
               goal={goal}
               categoryID={categoryID}
-              interceptRules={interceptRules}
+              interceptRules={[]}
               selectedTemplateID={selectedTemplateID}
               onSelectedTemplateIDChange={setSelectedTemplateID}
               onApply={(template) => {
                 setDescription(template.description);
                 setGoal(template.goal);
                 setCategoryID(template.category_id ?? undefined);
-                setInterceptRules(template.intercept_rules ?? []);
                 setUploadCount(0);
               }}
               portalContainer={sheetContentRef}
@@ -3296,52 +3225,6 @@ function CreateTaskSheet({
               />
             </div>
             <Field>
-              <FieldLabel htmlFor="source-tasks">Linked tasks</FieldLabel>
-              <SourceTaskPicker
-                tasks={tasks}
-                value={sourceTaskIDs}
-                onValueChange={setSourceTaskIDs}
-                portalContainer={sheetContentRef}
-              />
-              <FieldDescription>
-                Link up to {MAX_SOURCE_TASKS}{" "}
-                tasks. Live, read-only inheritance of the selected tasks' persistent blackboards, asset scope, and related traffic; the new task writes to its own blackboard.
-              </FieldDescription>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="task-companies">Linked company asset scope</FieldLabel>
-              <CompanyPicker
-                companies={companies}
-                value={companyIDs}
-                onValueChange={setCompanyIDs}
-                portalContainer={sheetContentRef}
-              />
-              <FieldDescription>
-                On task creation, the selected companies' current assets are added to "Test assets", and their domains, IPs, CIDRs, ICPs, and company keywords are provided to the agent
-                as scope context; no intents are generated automatically and execution goals are not forced to change.
-              </FieldDescription>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="task-intercept-rules">Task-level asset intercept / allow rules (optional)</FieldLabel>
-              <AssetInterceptRulesEditor value={interceptRules} onChange={setInterceptRules} />
-              <FieldDescription>
-                Applies to this task only and is not written to global rules. Evaluation order: "Block" rules (including global ones) match first, and a hit forbids testing; with no hit and "Allow" rules configured for this task, an asset must match an allow rule to be permitted, otherwise testing is likewise forbidden; with no allow rules configured, no whitelist is active.
-              </FieldDescription>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="llm-profiles">LLM config chain</FieldLabel>
-              <TaskLLMProfileChain
-                profiles={profiles}
-                value={llmProfileIDs}
-                rotate={llmRotate}
-                onRotateChange={setLLMRotate}
-                onValueChange={setLLMProfileIDs}
-                inputId="llm-profiles"
-                portalContainer={sheetContentRef}
-              />
-              <FieldDescription>Reorder profiles to choose worker rotation order or failover priority. Saving the chain resets exhausted profiles.</FieldDescription>
-            </Field>
-            <Field>
               <FieldLabel htmlFor="task-credentials">Test accounts (optional)</FieldLabel>
               <div className="grid gap-2">
                 {credentials.map((c, i) => (
@@ -3395,14 +3278,42 @@ function CreateTaskSheet({
               </FieldDescription>
             </Field>
 
-            {/* Advanced parameters are collapsed by default: timeout/heartbeat/first intent; they take space only when expanded, keeping the common path clean. */}
+            {/* Advanced parameters are collapsed by default to keep task creation focused. */}
             <Collapsible>
               <CollapsibleTrigger className="group flex w-full items-center gap-2 border-t pt-4 text-sm font-medium">
                 <ChevronRightIcon className="text-muted-foreground size-4 transition-transform group-data-[state=open]:rotate-90" />
                 Advanced settings
-                <span className="text-muted-foreground ml-auto text-xs font-normal">Timeout · Heartbeat · First intent</span>
+                <span className="text-muted-foreground ml-auto text-xs font-normal">
+                  Linked tasks · LLM chain · Timeout · Heartbeat · First intent
+                </span>
               </CollapsibleTrigger>
               <CollapsibleContent className="grid gap-5 pt-5">
+                <Field>
+                  <FieldLabel htmlFor="source-tasks">Linked tasks</FieldLabel>
+                  <SourceTaskPicker
+                    tasks={tasks}
+                    value={sourceTaskIDs}
+                    onValueChange={setSourceTaskIDs}
+                    portalContainer={sheetContentRef}
+                  />
+                  <FieldDescription>
+                    Link up to {MAX_SOURCE_TASKS}{" "}
+                    tasks. Live, read-only inheritance of the selected tasks' persistent blackboards, asset scope, and related traffic; the new task writes to its own blackboard.
+                  </FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="llm-profiles">LLM config chain</FieldLabel>
+                  <TaskLLMProfileChain
+                    profiles={profiles}
+                    value={llmProfileIDs}
+                    rotate={llmRotate}
+                    onRotateChange={setLLMRotate}
+                    onValueChange={setLLMProfileIDs}
+                    inputId="llm-profiles"
+                    portalContainer={sheetContentRef}
+                  />
+                  <FieldDescription>Reorder profiles to choose worker rotation order or failover priority. Saving the chain resets exhausted profiles.</FieldDescription>
+                </Field>
                 <div className="grid gap-2">
                   <Label htmlFor="timeout-min">Task timeout (minutes, optional)</Label>
                   <Input
@@ -3446,20 +3357,6 @@ function CreateTaskSheet({
                   <p className="text-muted-foreground text-xs">
                     When enabled, the "description + goal" is dispatched as one intent right at creation; the worker starts without waiting for the first planning round and the planner
                     takes over afterwards to judge/follow up. Recommended for settings like CTF where one run usually solves it directly; disabled follows the standard plan-then-execute flow.
-                  </p>
-                </div>
-                <div className="grid gap-2">
-                  <label htmlFor="coverage-enabled" className="flex items-center gap-2 text-sm">
-                    <Checkbox
-                      id="coverage-enabled"
-                      checked={coverageEnabled}
-                      onCheckedChange={(v) => setCoverageEnabled(!!v)}
-                    />
-                    Asset coverage feature
-                  </label>
-                  <p className="text-muted-foreground text-xs">
-                    On by default: computes and displays test coverage, shows testing progress on the situational graph, and automatically accumulates the test scope. When off, coverage is no longer computed or displayed,
-                    the situational graph shows assets without progress, and agents no longer receive scope-related tools. Disabling does not affect "Linked company asset scope".
                   </p>
                 </div>
               </CollapsibleContent>
