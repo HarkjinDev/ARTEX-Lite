@@ -903,7 +903,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/notify/channels/{id}/test", s.disabledExternalFeature("External notification channels"))
 	mux.HandleFunc("GET /api/notify/deliveries", s.notifyListDeliveries)
 	mux.HandleFunc("POST /api/notify/deliveries/{id}/retry", s.disabledExternalFeature("External notification channels"))
-	mux.HandleFunc("POST /api/settings/web-search/test", s.disabledExternalFeature("External web search"))
+	mux.HandleFunc("POST /api/settings/web-search/test", s.testWebSearch)
 	mux.HandleFunc("GET /api/report", s.getReport)
 	mux.HandleFunc("GET /api/chat/mentions", s.searchChatMentions)
 	mux.HandleFunc("POST /api/chat", s.chat)
@@ -3922,10 +3922,6 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, err.Error())
-		return
-	}
-	if req.WebSearchEnabled != nil && *req.WebSearchEnabled {
-		writeErr(w, 403, "External web search is disabled in ARTEX Lite (offline-safe local mode)")
 		return
 	}
 	if req.NotifyEnabled != nil && *req.NotifyEnabled {

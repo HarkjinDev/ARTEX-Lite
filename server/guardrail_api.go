@@ -11,10 +11,11 @@ import (
 )
 
 type guardrailHardBoundary struct {
-	ID          string `json:"id"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Immutable   bool   `json:"immutable"`
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Description string   `json:"description"`
+	Items       []string `json:"items,omitempty"`
+	Immutable   bool     `json:"immutable"`
 }
 
 var liteHardBoundaries = []guardrailHardBoundary{
@@ -32,9 +33,18 @@ var liteHardBoundaries = []guardrailHardBoundary{
 	},
 	{
 		ID:          liteguard.RuleHardDestructiveCmd,
-		Title:       "Destructive Command Block",
-		Description: "System-damaging commands (rm -rf /, mkfs, dd to raw disks, shutdown/reboot, fork bombs) are unconditionally blocked.",
-		Immutable:   true,
+		Title:       "Destructive Command & Secret Protection",
+		Description: "Host-damaging commands, protected path writes, remote pipe execution, and container secret reads are unconditionally blocked.",
+		Items: []string{
+			"Recursive / forced deletion of root, system dirs, or ARTEX runtime (/app/keys, /app/data, /app/artex), including /bin/rm, --recursive, find -delete, and shutil.rmtree",
+			"Filesystem format & disk wipe (mkfs, dd of=/dev/..., raw /dev/ writes, wipefs, fdisk, parted, shred)",
+			"Host shutdown, reboot, fork bombs, and recursive root chmod/chown",
+			"Process & firewall disruption (kill -9 -1, killall -9, pkill artex, iptables -F/-X)",
+			"Remote script pipe execution (curl/wget ... | sh, bash, python, perl, ruby)",
+			"Container secret & key exfiltration protection (/app/keys/*, /proc/*/environ, printenv, bare env dumps)",
+			"Protected file write/edit guard (Write/Edit blocked on /etc, /bin, /sbin, /usr, /boot, /lib, /sys, /proc, /dev, /app/keys, /app/artex, /app/start.sh)",
+		},
+		Immutable: true,
 	},
 	{
 		ID:          "AUDIT_ALL_EVENTS",
@@ -46,7 +56,6 @@ var liteHardBoundaries = []guardrailHardBoundary{
 
 var liteDisabledExternalFeatures = []string{
 	"Asset Sync",
-	"External Web Search",
 	"External Notifications",
 	"Automatic Update Check",
 }

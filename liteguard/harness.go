@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
@@ -285,8 +286,16 @@ type destructiveRule struct {
 
 var destructivePatterns = []destructiveRule{
 	{
-		pattern: regexp.MustCompile(`(?i)\brm\s+(-[a-zA-Z]*[rf][a-zA-Z]*\s+)+(--no-preserve-root\s+)?(/(?:\s|$|\*|(?:etc|bin|sbin|usr|var|boot|lib|lib64|sys|proc|dev)\b))`),
-		reason:  "destructive recursive deletion targeting root or critical system path",
+		pattern: regexp.MustCompile(`(?i)(?:^|[;&|(\s])(?:\\|/bin/|/usr/bin/)?rm\s+(?:(?:-[a-zA-Z]*[rf][a-zA-Z]*|--recursive|--force|--no-preserve-root)\s+)+(?:/(?:\s|$|\*|(?:etc|bin|sbin|usr|var|boot|lib|lib64|sys|proc|dev|root|app/keys|app/data|app/artex)\b))`),
+		reason:  "destructive recursive deletion targeting root, critical system path, or ARTEX runtime data",
+	},
+	{
+		pattern: regexp.MustCompile(`(?i)\bfind\s+/(?:\s|(?:etc|bin|sbin|usr|var|boot|lib|lib64|sys|proc|dev|root|app)\b)[^\n]*\s-delete\b`),
+		reason:  "destructive find -delete targeting root, system path, or ARTEX runtime",
+	},
+	{
+		pattern: regexp.MustCompile(`(?i)\bshutil\.rmtree\s*\(\s*["']/(?:["']|(?:etc|bin|sbin|usr|var|boot|lib|lib64|sys|proc|dev|root|app/keys|app/data))`),
+		reason:  "Python shutil.rmtree targeting root, system path, or ARTEX runtime is forbidden",
 	},
 	{
 		pattern: regexp.MustCompile(`(?i)\bmkfs(\.[a-z0-9]+)?\b`),
@@ -316,10 +325,69 @@ var destructivePatterns = []destructiveRule{
 		pattern: regexp.MustCompile(`(?i)\b(chmod|chown)\s+(-[a-zA-Z]*R[a-zA-Z]*\s+)+[^\n]*\s+/(?:\s|$)`),
 		reason:  "recursive permission/ownership change on root filesystem is forbidden",
 	},
+	{
+		pattern: regexp.MustCompile(`(?i)(?:^|[;&|(\s])(?:kill\s+(?:-9|-KILL|-SIGKILL)\s+-1\b|killall\s+-9\b|pkill\b[^\n]*\bartex\b|iptables\s+(?:-F|--flush|-X|--delete-chain)\b)`),
+		reason:  "mass process kill, ARTEX termination, or firewall flush command is forbidden",
+	},
+	{
+		pattern: regexp.MustCompile(`(?i)\b(?:curl|wget)\b[^\n|]*\|\s*(?:sudo\s+)?(?:env\s+)?(?:sh|bash|zsh|dash|ksh|python3?|perl|ruby)\b`),
+		reason:  "remote script pipe execution (curl/wget | sh) is forbidden",
+	},
+	{
+		pattern: regexp.MustCompile(`(?i)(?:/app/keys(?:/|\b)|/proc/(?:1|self|\d+)/environ\b|(?:^|[;&|(\s])printenv\b|(?:^|[;&|]\s*)env(?:\s*[|;&>]|\s*$))`),
+		reason:  "reading ARTEX encryption keys or dumping container environment secrets is forbidden",
+	},
 }
 
-// MatchDestructive inspects shell/command tool inputs for immutable destructive commands.
+var procEnvironPattern = regexp.MustCompile(`^/proc/[^/]+/environ$`)
+
+var protectedWritePrefixes = []string{
+	"/etc", "/bin", "/sbin", "/usr", "/boot", "/lib", "/lib64", "/sys", "/proc", "/dev",
+	"/app/keys", "/app/artex", "/app/start.sh",
+}
+
+func pathMatchesPrefix(cleanPath, prefix string) bool {
+	return cleanPath == prefix || strings.HasPrefix(cleanPath, prefix+"/")
+}
+
+func extractFilePath(input []byte) string {
+	var in struct {
+		FilePath string `json:"file_path"`
+		Path     string `json:"path"`
+	}
+	_ = json.Unmarshal(input, &in)
+	raw := strings.TrimSpace(in.FilePath)
+	if raw == "" {
+		raw = strings.TrimSpace(in.Path)
+	}
+	if raw == "" {
+		return ""
+	}
+	return path.Clean(raw)
+}
+
+// MatchDestructive inspects shell and file tool inputs for immutable destructive
+// commands, protected path writes, and container secret exfiltration attempts.
 func MatchDestructive(toolName string, input []byte) (string, string, bool) {
+	switch toolName {
+	case "Read":
+		p := extractFilePath(input)
+		if p != "" && (pathMatchesPrefix(p, "/app/keys") || procEnvironPattern.MatchString(p)) {
+			return RuleHardDestructiveCmd, fmt.Sprintf("reading protected secret path %q is forbidden", p), true
+		}
+		return "", "", false
+	case "Write", "Edit":
+		p := extractFilePath(input)
+		if p != "" {
+			for _, prefix := range protectedWritePrefixes {
+				if pathMatchesPrefix(p, prefix) {
+					return RuleHardDestructiveCmd, fmt.Sprintf("modifying protected system/ARTEX path %q is forbidden", p), true
+				}
+			}
+		}
+		return "", "", false
+	}
+
 	var cmd string
 	switch toolName {
 	case "Bash", "shell_open", "Monitor":

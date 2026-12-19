@@ -1735,6 +1735,7 @@ export interface GuardrailHardBoundary {
   id: string;
   title: string;
   description: string;
+  items?: string[];
   immutable: boolean;
 }
 

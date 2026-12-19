@@ -612,8 +612,7 @@ func (m *Manager) WebSearch() (on bool, backend, braveKey, tavilyKey, keenableKe
 	if backend == "" {
 		backend = defaultWebSearchBackend
 	}
-	// External web search is disabled in ARTEX Lite (offline/safe default).
-	return false, backend, m.braveKey, m.tavilyKey, m.keenableKey, m.webSearchProxy
+	return m.webSearchOn, backend, m.braveKey, m.tavilyKey, m.keenableKey, m.webSearchProxy
 }
 
 // WebSearchOpts returns the config as the agent-package struct the server pushes

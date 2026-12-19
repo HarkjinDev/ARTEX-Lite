@@ -81,9 +81,7 @@ func TestLiteLoopbackNoAuthAndDisabledExternalRoutes(t *testing.T) {
 		{http.MethodPost, "/api/notify/channels", `{}`},
 		{http.MethodPost, "/api/notify/channels/1/test", `{}`},
 		{http.MethodPost, "/api/notify/deliveries/1/retry", `{}`},
-		{http.MethodPut, "/api/settings", `{"web_search_enabled":true}`},
 		{http.MethodPut, "/api/settings", `{"notify_enabled":true}`},
-		{http.MethodPost, "/api/settings/web-search/test", `{}`},
 	}
 	for _, tc := range disabledCalls {
 		req = httptest.NewRequest(tc.method, "http://127.0.0.1:8787"+tc.path, strings.NewReader(tc.body))

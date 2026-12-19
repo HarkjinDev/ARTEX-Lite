@@ -703,9 +703,22 @@ export default function GuardrailPolicyPage() {
           <div className="space-y-4 border-t px-5 py-4">
             <div className="grid gap-3 md:grid-cols-2">
               {hardBoundaries.map((b) => (
-                <div key={b.id} className="space-y-1 rounded-lg border bg-muted/20 p-3">
+                <div
+                  key={b.id}
+                  className={cn(
+                    "space-y-1.5 rounded-lg border bg-muted/20 p-3",
+                    b.items && b.items.length > 0 && "md:col-span-2",
+                  )}
+                >
                   <p className="text-sm font-medium">{b.title}</p>
                   <p className="text-xs text-muted-foreground">{b.description}</p>
+                  {b.items && b.items.length > 0 && (
+                    <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+                      {b.items.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               ))}
             </div>
