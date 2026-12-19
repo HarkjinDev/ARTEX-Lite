@@ -13,6 +13,8 @@ import {
   SearchIcon,
   ServerIcon,
   ShieldAlertIcon,
+  ShieldCheckIcon,
+  WifiOffIcon,
   WrenchIcon,
   XIcon,
 } from "lucide-react";
@@ -700,37 +702,72 @@ export default function GuardrailPolicyPage() {
         </button>
 
         {defaultsOpen && (
-          <div className="space-y-4 border-t px-5 py-4">
-            <div className="grid gap-3 md:grid-cols-2">
-              {hardBoundaries.map((b) => (
-                <div
-                  key={b.id}
-                  className={cn(
-                    "space-y-1.5 rounded-lg border bg-muted/20 p-3",
-                    b.items && b.items.length > 0 && "md:col-span-2",
-                  )}
-                >
-                  <p className="text-sm font-medium">{b.title}</p>
-                  <p className="text-xs text-muted-foreground">{b.description}</p>
-                  {b.items && b.items.length > 0 && (
-                    <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted-foreground">
-                      {b.items.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ))}
-            </div>
-            {disabledModules.length > 0 && (
+          <div className="space-y-5 border-t px-5 py-4">
+            {/* Hard Rules */}
+            <div className="space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-muted-foreground">Disabled external modules:</span>
-                {disabledModules.map((item) => (
-                  <Badge key={item} variant="secondary" className="font-normal">
-                    {item}
-                  </Badge>
+                <ShieldCheckIcon className="size-4 text-muted-foreground" />
+                <h3 className="text-sm font-medium">Hard Rules</h3>
+                <Badge variant="outline" className="text-[11px] font-normal text-muted-foreground">
+                  {hardBoundaries.length}
+                </Badge>
+                <span className="text-xs text-muted-foreground">
+                  Enforced before every tool or MCP call and cannot be disabled.
+                </span>
+              </div>
+              <div className="flex flex-col gap-2.5">
+                {hardBoundaries.map((b) => (
+                  <div key={b.id} className="space-y-1.5 rounded-lg border bg-muted/20 p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-medium">{b.title}</p>
+                      <Badge variant="secondary" className="text-[10px] font-normal">
+                        Always on
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{b.description}</p>
+                    {b.items && b.items.length > 0 && (
+                      <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+                        {b.items.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 ))}
               </div>
+            </div>
+
+            {disabledModules.length > 0 && (
+              <>
+                <Separator />
+
+                {/* Offline Blocks */}
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <WifiOffIcon className="size-4 text-muted-foreground" />
+                    <h3 className="text-sm font-medium">Offline Blocks</h3>
+                    <Badge variant="outline" className="text-[11px] font-normal text-muted-foreground">
+                      {disabledModules.length}
+                    </Badge>
+                    <span className="text-xs text-muted-foreground">
+                      External network modules permanently disabled in the backend.
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-2.5">
+                    {disabledModules.map((m) => (
+                      <div key={m.id} className="space-y-1 rounded-lg border border-dashed bg-muted/15 p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-sm font-medium">{m.title}</p>
+                          <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground">
+                            Disabled
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground">{m.description}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
             )}
           </div>
         )}

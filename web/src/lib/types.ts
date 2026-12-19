@@ -1739,11 +1739,17 @@ export interface GuardrailHardBoundary {
   immutable: boolean;
 }
 
+export interface GuardrailDisabledModule {
+  id: string;
+  title: string;
+  description: string;
+}
+
 export interface GuardrailPolicyResponse {
   mode: string;
   policy: GuardrailPolicy;
   hard_boundaries: GuardrailHardBoundary[];
-  disabled_external_modules: string[];
+  disabled_external_modules: GuardrailDisabledModule[];
 }
 
 export interface GuardrailAuditEntry {

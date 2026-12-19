@@ -54,10 +54,28 @@ var liteHardBoundaries = []guardrailHardBoundary{
 	},
 }
 
-var liteDisabledExternalFeatures = []string{
-	"Asset Sync",
-	"External Notifications",
-	"Automatic Update Check",
+type guardrailDisabledModule struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+}
+
+var liteDisabledExternalFeatures = []guardrailDisabledModule{
+	{
+		ID:          "ASSET_SYNC",
+		Title:       "Asset Sync",
+		Description: "External ScopeSentry asset synchronization routes are blocked (HTTP 403) to avoid external sync credentials and third-party coupling.",
+	},
+	{
+		ID:          "EXTERNAL_NOTIFICATIONS",
+		Title:       "External Notifications",
+		Description: "External notification channels (Webhook, Email, DingTalk) are blocked (HTTP 403) to prevent findings or internal target data from leaving the host.",
+	},
+	{
+		ID:          "AUTOMATIC_UPDATE_CHECK",
+		Title:       "Automatic Update Check",
+		Description: "Background GitHub Releases API polling is permanently disabled so ARTEX Lite never sends unprompted outbound update checks.",
+	},
 }
 
 // GET /api/guardrail/policy
