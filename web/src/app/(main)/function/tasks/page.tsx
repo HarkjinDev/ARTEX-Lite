@@ -1123,17 +1123,25 @@ function ConcurrencySettingsDialog() {
   }
 
   return (
-    <div className="ml-auto flex items-center gap-1.5">
-      <Button
-        size="sm"
-        variant="outline"
+    <div
+      className={cn(
+        "ml-auto inline-flex h-7 shrink-0 items-center overflow-hidden rounded-[min(var(--radius-md),12px)] border bg-clip-padding text-[0.8rem] font-medium transition-colors",
+        enabled
+          ? "border-border bg-background dark:border-input dark:bg-input/30"
+          : "border-muted-foreground/25 bg-muted/70 text-muted-foreground",
+      )}
+    >
+      <button
+        type="button"
         disabled={busy}
         aria-pressed={enabled}
         aria-label="Toggle task concurrency limit"
         onClick={() => void toggleEnabled()}
         className={cn(
-          "transition-colors",
-          !enabled && "border-muted-foreground/25 bg-muted/70 text-muted-foreground hover:bg-muted",
+          "inline-flex h-full items-center gap-1 px-2.5 whitespace-nowrap outline-none transition-colors select-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0",
+          enabled
+            ? "hover:bg-muted hover:text-foreground dark:hover:bg-input/50"
+            : "hover:bg-muted",
         )}
       >
         {busy ? (
@@ -1153,17 +1161,21 @@ function ConcurrencySettingsDialog() {
         >
           {enabled ? "On" : "Off"}
         </Badge>
-      </Button>
+      </button>
       {enabled && (
-        <div className="flex items-center gap-1">
-          <Label htmlFor="task-concurrency-limit" className="text-muted-foreground text-xs">
+        <div className="border-border/80 bg-muted/30 flex h-full items-center gap-1 border-l pr-1.5 pl-2">
+          <label
+            htmlFor="task-concurrency-limit"
+            className="text-muted-foreground cursor-pointer text-xs font-normal select-none"
+          >
             Max
-          </Label>
-          <Input
+          </label>
+          <input
             id="task-concurrency-limit"
             type="number"
             min={1}
-            className="h-8 w-16 text-xs tabular-nums"
+            aria-label="Max concurrent tasks"
+            className="border-border/70 bg-background text-foreground focus-visible:border-ring focus-visible:ring-ring/40 h-5 w-12 rounded border px-1 text-center text-xs font-medium tabular-nums outline-none transition-colors focus-visible:ring-2 disabled:opacity-50"
             value={limit}
             disabled={busy}
             onChange={(event) => setLimit(event.target.value)}
