@@ -17,7 +17,7 @@ const PAGE_SIZE = 50;
 function formatTimestamp(ts: string): string {
   const d = new Date(ts);
   if (Number.isNaN(d.getTime())) return ts;
-  return d.toLocaleString("ko-KR", { hour12: false });
+  return d.toLocaleString("sv-SE", { hour12: false });
 }
 
 function actionBadgeVariant(action: string): "destructive" | "outline" | "secondary" {
@@ -70,25 +70,25 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
       <div className="grid gap-3 sm:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>전체 감사 이벤트</CardDescription>
+            <CardDescription>Total events</CardDescription>
             <CardTitle className="text-2xl tabular-nums">{data?.total ?? 0}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>차단 (Block)</CardDescription>
+            <CardDescription>Blocked</CardDescription>
             <CardTitle className="text-2xl tabular-nums text-destructive">{data?.block_count ?? 0}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>허용 (Allow)</CardDescription>
+            <CardDescription>Allowed</CardDescription>
             <CardTitle className="text-2xl tabular-nums">{data?.allow_count ?? 0}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>스킬·정책 이벤트 (Event)</CardDescription>
+            <CardDescription>Lifecycle & policy events</CardDescription>
             <CardTitle className="text-2xl tabular-nums">{data?.event_count ?? 0}</CardTitle>
           </CardHeader>
         </Card>
@@ -98,14 +98,14 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle>Guardrail Audit 원장</CardTitle>
+              <CardTitle>Audit Ledger</CardTitle>
               <CardDescription>
-                도구 실행, MCP 호출, 스킬 로드, TaskScope 차단, 예산 초과 및 정책 변경 이력을 최신순으로 조회합니다.
+                Latest tool executions, MCP calls, skill loads, scope blocks, budget limits, and policy changes.
               </CardDescription>
             </div>
             <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}>
               <RefreshCwIcon className={loading ? "animate-spin" : undefined} />
-              새로고침
+              Refresh
             </Button>
           </div>
         </CardHeader>
@@ -114,7 +114,7 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
             {!fixedTaskId && (
               <Input
                 className="w-36 font-mono text-xs"
-                placeholder="Task ID (전체)"
+                placeholder="Task ID (all)"
                 value={taskIdInput}
                 onChange={(e) => {
                   setTaskIdInput(e.target.value);
@@ -163,7 +163,7 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
               <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 className="pl-8"
-                placeholder="Tool / Rule / Target / Reason 검색"
+                placeholder="Search tool, rule, target, or reason…"
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);
@@ -175,7 +175,7 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
 
           {error && (
             <p role="alert" className="text-xs text-destructive">
-              감사 원장 조회 실패: {error}
+              Failed to load audit log: {error}
             </p>
           )}
 
@@ -198,7 +198,7 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
                 {!data || data.items.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={fixedTaskId ? 8 : 9} className="py-10 text-center text-sm text-muted-foreground">
-                      {loading ? "감사 원장을 불러오는 중…" : "기록된 감사 이벤트가 없습니다."}
+                      {loading ? "Loading audit log…" : "No audit events recorded."}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -236,7 +236,7 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
 
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>
-              페이지 {pageIndex + 1} / {totalPages} (총 {total}건)
+              Page {pageIndex + 1} of {totalPages} ({total} total)
             </span>
             <div className="flex gap-2">
               <Button
@@ -245,7 +245,7 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
                 disabled={pageIndex === 0 || loading}
                 onClick={() => setPageIndex((p) => Math.max(0, p - 1))}
               >
-                이전
+                Previous
               </Button>
               <Button
                 size="sm"
@@ -253,7 +253,7 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
                 disabled={pageIndex + 1 >= totalPages || loading}
                 onClick={() => setPageIndex((p) => p + 1)}
               >
-                다음
+                Next
               </Button>
             </div>
           </div>
