@@ -20,35 +20,35 @@ type guardrailHardBoundary struct {
 var liteHardBoundaries = []guardrailHardBoundary{
 	{
 		ID:          liteguard.RuleHardScopeEmpty,
-		Title:       "TaskScope 필수 강제 (Fail-Closed)",
-		Description: "작업 범위(TaskScope)와 전역 허용 범위가 비어 있으면 모든 네트워크 대상 접근을 차단합니다.",
+		Title:       "Mandatory Scope Enforcement (Fail-Closed)",
+		Description: "All outbound network targets are blocked unless authorized by TaskScope or Global Scope Allowlist.",
 		Immutable:   true,
 	},
 	{
 		ID:          liteguard.RuleHardScopeViolation,
-		Title:       "범위 외 대상 차단",
-		Description: "허용된 IP/CIDR/도메인/포트 밖의 대상 접근은 도구·MCP 종류와 무관하게 차단합니다.",
+		Title:       "Out-of-Scope Target Block",
+		Description: "Requests outside authorized domains, IPs/CIDRs, or ports are blocked across all tools and MCP servers.",
 		Immutable:   true,
 	},
 	{
 		ID:          liteguard.RuleHardDestructiveCmd,
-		Title:       "파괴적 시스템 명령 차단",
-		Description: "루트 삭제(rm -rf /), 디스크 포맷(mkfs/dd), 종료·재부팅, fork bomb 등 파괴적 명령을 무조건 차단합니다.",
+		Title:       "Destructive Command Block",
+		Description: "System-damaging commands (rm -rf /, mkfs, dd to raw disks, shutdown/reboot, fork bombs) are unconditionally blocked.",
 		Immutable:   true,
 	},
 	{
 		ID:          "AUDIT_ALL_EVENTS",
-		Title:       "전 이벤트 감사 원장 기록",
-		Description: "모든 도구 실행, 스킬 로드, MCP 호출, 예산 초과, 정책 변경을 불변 감사 원장에 기록합니다.",
+		Title:       "Mandatory Audit Trail",
+		Description: "Every tool execution, MCP call, skill load, budget limit, and policy change is recorded in Guardrail Audit.",
 		Immutable:   true,
 	},
 }
 
 var liteDisabledExternalFeatures = []string{
-	"Asset Sync (ScopeSentry)",
-	"External Web Search (DDGS / Brave / Tavily / Keenable)",
-	"External Notification Channels (Webhook / Email / DingTalk)",
-	"External Update Check (GitHub Releases API)",
+	"Asset Sync",
+	"External Web Search",
+	"External Notifications",
+	"Automatic Update Check",
 }
 
 // GET /api/guardrail/policy

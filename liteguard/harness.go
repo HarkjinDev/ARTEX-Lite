@@ -134,7 +134,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 
 	// 2. Flexible policy: blocked tool or blocked MCP server.
 	for _, bt := range policy.BlockedTools {
-		if bt == effTool || bt == toolName {
+		if strings.EqualFold(bt, effTool) || strings.EqualFold(bt, toolName) {
 			reason := fmt.Sprintf("tool %q is blocked by Guardrail Policy", effTool)
 			h.audit(db.GuardrailAuditEntry{
 				TaskID: taskID, AgentLane: lane, Category: category, Action: "block",
