@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { PlusIcon, RefreshCwIcon, ServerIcon, Trash2Icon } from "lucide-react";
 
@@ -54,6 +55,7 @@ export default function MCPPage() {
   const [editing, setEditing] = React.useState<MCPServer | null>(null); // null = add mode
   const [tab, setTab] = React.useState<"config" | "tools">("config");
   const [form, setForm] = React.useState<FormState>(emptyForm);
+  const [initialAgents, setInitialAgents] = React.useState<string[]>([]);
   const [saving, setSaving] = React.useState(false);
   const [tools, setTools] = React.useState<MCPTool[]>([]);
   const [toolsLoading, setToolsLoading] = React.useState(false);
@@ -104,6 +106,7 @@ export default function MCPPage() {
   function openAdd() {
     setEditing(null);
     setForm(emptyForm);
+    setInitialAgents([]);
     setTools([]);
     setTab("config");
     setOpen(true);
@@ -172,14 +175,22 @@ export default function MCPPage() {
               env: parseEnv(form.env),
               insecure: false,
             };
-      await api.saveMcpServer({
+      const saved = await api.saveMcpServer({
         ...(editing ? { id: editing.id } : {}),
         name: form.name.trim(),
         enabled: editing ? editing.enabled : true,
         ...base,
       });
+      if (!editing && saved?.id && initialAgents.length > 0) {
+        await Promise.allSettled(
+          initialAgents.map((agentId) => api.toggleVisibility(agentId, "mcp", saved.id, true)),
+        );
+      }
       toast.success(editing ? "Saved" : "MCP server added");
-      if (!editing) setOpen(false);
+      if (!editing) {
+        setInitialAgents([]);
+        setOpen(false);
+      }
       load();
     } catch (e) {
       toast.error("Save failed: " + (e as Error).message);
@@ -223,15 +234,10 @@ export default function MCPPage() {
     }
   }
 
-  async function toggleVisibility(serverId: number, agentId: string, agentName: string) {
-    const on = (visibility[serverId] ?? []).includes(agentId);
-    try {
-      await api.toggleVisibility(agentId, "mcp", serverId, !on);
-      toast.success(`${on ? "Revoked" : "Granted"} visibility to "${agentName}"`);
-      load();
-    } catch (e) {
-      toast.error("Operation failed: " + (e as Error).message);
-    }
+  function toggleInitialAgent(agentId: string) {
+    setInitialAgents((prev) =>
+      prev.includes(agentId) ? prev.filter((id) => id !== agentId) : [...prev, agentId],
+    );
   }
 
   function renderForm() {
@@ -339,6 +345,53 @@ export default function MCPPage() {
             onChange={(e) => setF({ env: e.target.value })}
           />
         </div>
+        {!editing ? (
+          <div className="grid gap-2">
+            <Label>Initial agents (optional)</Label>
+            <p className="text-muted-foreground text-xs">
+              Selected agents will get access once created. Change later in Agent.
+            </p>
+            {agents.length === 0 ? (
+              <span className="text-muted-foreground text-xs">(no agents)</span>
+            ) : (
+              <div className="flex flex-wrap gap-x-4 gap-y-2">
+                {agents.map((a) => (
+                  <label key={a.key} className="flex cursor-pointer items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={initialAgents.includes(a.id)}
+                      onCheckedChange={() => toggleInitialAgent(a.id)}
+                    />
+                    {a.name}
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="grid gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <Label className="text-muted-foreground text-xs">Assigned agents</Label>
+              <Link
+                href="/system/agents"
+                className="text-primary text-xs underline-offset-4 hover:underline"
+              >
+                Manage in Agent →
+              </Link>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {agents
+                .filter((a) => (visibility[editing.id] ?? []).includes(a.id))
+                .map((a) => (
+                  <Badge key={a.key} variant="secondary" className="font-normal">
+                    {a.name}
+                  </Badge>
+                ))}
+              {agents.filter((a) => (visibility[editing.id] ?? []).includes(a.id)).length === 0 && (
+                <span className="text-muted-foreground text-xs">(none)</span>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -378,7 +431,7 @@ export default function MCPPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">MCP</h1>
-        <p className="text-muted-foreground text-sm">External MCP tool servers · visibility granted per agent</p>
+        <p className="text-muted-foreground text-sm">External MCP tool servers · manage agent access in Agent</p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -439,17 +492,26 @@ export default function MCPPage() {
                 {s.tools && s.tools.length > 0 ? `${s.tools.length} tools` : "No tools discovered yet"}
               </p>
               <div className="grid gap-2" onClick={(e) => e.stopPropagation()}>
-                <span className="text-muted-foreground text-xs">Visibility (granted per agent)</span>
-                <div className="flex flex-wrap gap-x-4 gap-y-2">
-                  {agents.map((a) => (
-                    <label key={a.key} className="flex items-center gap-2 text-sm">
-                      <Checkbox
-                        checked={(visibility[s.id] ?? []).includes(a.id)}
-                        onCheckedChange={() => toggleVisibility(s.id, a.id, a.name)}
-                      />
-                      {a.name}
-                    </label>
-                  ))}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground text-xs">Assigned agents</span>
+                  <Link
+                    href="/system/agents"
+                    className="text-primary text-xs underline-offset-4 hover:underline"
+                  >
+                    Manage in Agent →
+                  </Link>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {agents
+                    .filter((a) => (visibility[s.id] ?? []).includes(a.id))
+                    .map((a) => (
+                      <Badge key={a.key} variant="secondary" className="font-normal">
+                        {a.name}
+                      </Badge>
+                    ))}
+                  {agents.filter((a) => (visibility[s.id] ?? []).includes(a.id)).length === 0 && (
+                    <span className="text-muted-foreground text-xs">(none)</span>
+                  )}
                 </div>
               </div>
             </CardContent>

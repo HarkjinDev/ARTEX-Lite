@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { PlayIcon, PlusIcon, RotateCcwIcon, SaveIcon, SearchIcon, Trash2Icon } from "lucide-react";
 
@@ -157,15 +158,12 @@ function ToolEditor({
   // traffic tools can't be bound/enabled until the global traffic capture switch is on.
   const trafficGated = TRAFFIC_TOOL_KEYS.has(tool.key) && !captureOn;
   const [description, setDescription] = React.useState(tool.description);
-  const [bound, setBound] = React.useState<string[]>(tool.agents);
   const [enabled, setEnabled] = React.useState(tool.enabled);
   const [rows, setRows] = React.useState<ParamRow[]>(() => toRows(tool.schema));
   const [saving, setSaving] = React.useState(false);
 
   const setRow = (i: number, patch: Partial<ParamRow>) =>
     setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  const toggleAgent = (k: string) =>
-    setBound((b) => (b.includes(k) ? b.filter((x) => x !== k) : [...b, k]));
 
   async function save() {
     setSaving(true);
@@ -173,7 +171,7 @@ function ToolEditor({
       await api.saveTool(tool.key, {
         description,
         schema: applyRows(tool.schema, rows),
-        agents: bound,
+        agents: tool.agents,
         enabled,
       });
       toast.success(`Tool "${tool.key}" saved`);
@@ -204,26 +202,33 @@ function ToolEditor({
             This tool depends on <b>traffic capture</b>. Enable traffic capture under "System settings" first before binding it to agents and enabling it.
           </div>
         )}
-        {/* binding + switch */}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <div className="grid gap-1.5">
-            <Label className="text-muted-foreground text-xs">Bind agents (controls which agents get this tool)</Label>
-            <div className="flex flex-wrap gap-3">
-              {agents.map((ag) => (
-                <label key={ag.key} className="flex items-center gap-2 text-sm">
-                  <Checkbox
-                    checked={bound.includes(ag.key)}
-                    disabled={trafficGated}
-                    onCheckedChange={() => toggleAgent(ag.key)}
-                  />
-                  {ag.name}
-                  <span className="text-muted-foreground font-mono text-xs">{ag.key}</span>
-                </label>
-              ))}
-              {agents.length === 0 && <span className="text-muted-foreground text-xs">(no agents)</span>}
+        {/* read-only assigned agents + enable switch */}
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="grid flex-1 gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <Label className="text-muted-foreground text-xs">Assigned agents</Label>
+              <Link
+                href="/system/agents"
+                className="text-primary text-xs underline-offset-4 hover:underline"
+              >
+                Manage in Agent →
+              </Link>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {tool.agents.map((k) => {
+                const ag = agents.find((a) => a.key === k);
+                return (
+                  <Badge key={k} variant="secondary" className="font-normal">
+                    {ag ? ag.name : k}
+                  </Badge>
+                );
+              })}
+              {tool.agents.length === 0 && (
+                <span className="text-muted-foreground text-xs">(none)</span>
+              )}
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 pt-1">
             <Switch checked={enabled} onCheckedChange={setEnabled} id={`en-${tool.key}`} />
             <Label htmlFor={`en-${tool.key}`} className="text-sm">
               Enable
@@ -403,7 +408,7 @@ export default function ToolsPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Tools</h1>
-          <p className="text-muted-foreground text-sm">Descriptions/bindings for system tools, plus custom tools (command/script/http)</p>
+          <p className="text-muted-foreground text-sm">System tools & custom tools (command/script/http) · manage agent bindings in Agent</p>
         </div>
         <div className="relative w-64">
           <SearchIcon className="text-muted-foreground absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2" />
@@ -428,8 +433,8 @@ export default function ToolsPage() {
               <CardTitle>System tools</CardTitle>
               <CardDescription>
                 {query.trim()
-                  ? `${systemTools.length} / ${allSystemCount} matching; click a card to edit the description, parameter defaults and agent bindings`
-                  : `${allSystemCount} total; click a card to edit the description, parameter defaults and agent bindings`}
+                  ? `${systemTools.length} / ${allSystemCount} matching; click a card to edit description and parameter defaults`
+                  : `${allSystemCount} total; click a card to edit description and parameter defaults`}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -491,7 +496,7 @@ export default function ToolsPage() {
             <>
               <SheetHeader className="px-4">
                 <SheetTitle className="font-mono">{selected.key}</SheetTitle>
-                <SheetDescription>Edit the description, parameter defaults and agent bindings</SheetDescription>
+                <SheetDescription>Edit description and parameter defaults (manage agent bindings in Agent)</SheetDescription>
               </SheetHeader>
               <ToolEditor
                 key={selected.key}
@@ -779,17 +784,46 @@ function CustomToolDialog({
             </div>
           )}
 
-          <div className="grid gap-1.5">
-            <Label className="text-muted-foreground text-xs">Bind agents</Label>
-            <div className="flex flex-wrap gap-3">
-              {agents.map((a) => (
-                <label key={a.key} className="flex items-center gap-2 text-sm">
-                  <Checkbox checked={bound.includes(a.key)} onCheckedChange={() => toggleAgent(a.key)} />
-                  {a.name}<span className="text-muted-foreground font-mono text-xs">{a.key}</span>
-                </label>
-              ))}
+          {isNew ? (
+            <div className="grid gap-1.5">
+              <Label className="text-muted-foreground text-xs">
+                Initial agents (optional · manage later in Agent)
+              </Label>
+              <div className="flex flex-wrap gap-3">
+                {agents.map((a) => (
+                  <label key={a.key} className="flex cursor-pointer items-center gap-2 text-sm">
+                    <Checkbox checked={bound.includes(a.key)} onCheckedChange={() => toggleAgent(a.key)} />
+                    {a.name}
+                    <span className="text-muted-foreground font-mono text-xs">{a.key}</span>
+                  </label>
+                ))}
+                {agents.length === 0 && <span className="text-muted-foreground text-xs">(no agents)</span>}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="grid gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-muted-foreground text-xs">Assigned agents</Label>
+                <Link
+                  href="/system/agents"
+                  className="text-primary text-xs underline-offset-4 hover:underline"
+                >
+                  Manage in Agent →
+                </Link>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {bound.map((k) => {
+                  const ag = agents.find((a) => a.key === k);
+                  return (
+                    <Badge key={k} variant="secondary" className="font-normal">
+                      {ag ? ag.name : k}
+                    </Badge>
+                  );
+                })}
+                {bound.length === 0 && <span className="text-muted-foreground text-xs">(none)</span>}
+              </div>
+            </div>
+          )}
 
           <div className="flex items-center gap-6">
             <label className="flex items-center gap-2 text-sm">

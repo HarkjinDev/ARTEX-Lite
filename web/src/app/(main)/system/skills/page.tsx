@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import {
   ChevronRightIcon,
@@ -552,18 +553,6 @@ export default function SkillsPage() {
     }
   }
 
-  async function toggleVisibility(skillName: string, agentId: string, agentName: string) {
-    const on = (visibility[skillName] ?? []).includes(agentId);
-    try {
-      await api.toggleSkillVisibility(agentId, skillName, !on);
-      toast.success(`${on ? "Revoked" : "Granted"} visibility to "${agentName}"`);
-      const ids = await api.skillVisibility(skillName);
-      setVisibility((v) => ({ ...v, [skillName]: ids }));
-    } catch (e) {
-      toast.error("Operation failed: " + (e as Error).message);
-    }
-  }
-
   async function createNewSkill() {
     if (!newName.trim()) { toast.error("Please fill in the name"); return; }
     if (!newDesc.trim()) { toast.error("description is required"); return; }
@@ -705,7 +694,7 @@ export default function SkillsPage() {
       <div className="flex items-center gap-3 border-b px-4 py-2.5 lg:px-6">
         <div className="flex flex-col gap-0.5">
           <h1 className="text-sm font-semibold leading-tight">Skill</h1>
-          <p className="text-muted-foreground text-xs">Skill library · agentskills.io spec · visibility granted per agent</p>
+          <p className="text-muted-foreground text-xs">Skill library · agentskills.io spec · manage agent access in Agent</p>
         </div>
         {/* Gap list: skills agents invoke by name but missing from the library — direct evidence of what to add. */}
         {missing.length > 0 && (
@@ -938,19 +927,25 @@ export default function SkillsPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-xs text-muted-foreground">Visibility (granted per agent)</Label>
-                    <div className="space-y-2">
-                      {agents.map((a) => (
-                        <label key={a.key} className="flex cursor-pointer items-center gap-2 text-sm">
-                          <Checkbox
-                            checked={(visibility[selectedSkill.name] ?? []).includes(a.id)}
-                            onCheckedChange={() => toggleVisibility(selectedSkill.name, a.id, a.name)}
-                          />
-                          {a.name}
-                        </label>
-                      ))}
-                      {agents.length === 0 && (
-                        <span className="text-xs text-muted-foreground">(no agents)</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label className="text-xs text-muted-foreground">Assigned agents</Label>
+                      <Link
+                        href="/system/agents"
+                        className="text-xs text-primary underline-offset-4 hover:underline"
+                      >
+                        Manage in Agent →
+                      </Link>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {agents
+                        .filter((a) => (visibility[selectedSkill.name] ?? []).includes(a.id))
+                        .map((a) => (
+                          <Badge key={a.key} variant="secondary" className="font-normal">
+                            {a.name}
+                          </Badge>
+                        ))}
+                      {agents.filter((a) => (visibility[selectedSkill.name] ?? []).includes(a.id)).length === 0 && (
+                        <span className="text-xs text-muted-foreground">(none)</span>
                       )}
                     </div>
                   </div>
