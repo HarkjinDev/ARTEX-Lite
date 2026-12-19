@@ -70,19 +70,15 @@ export function NoiseProfileCard() {
 
   const current = profiles.find((p) => p.value === status?.profile) ?? profiles[0];
   return (
-    <Card className="mb-4 break-inside-avoid md:mb-6">
+    <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <GaugeIcon className="size-4" />
-          Target noise
+          <GaugeIcon className="size-4 text-muted-foreground" />
+          Target Noise Profile
         </CardTitle>
         <CardDescription>
-          Paces the requests ARTEX itself sends to targets (WebFetch, http custom tools, the enrich probe) and sets the
-          low-and-slow guidance in agent prompts. With traffic capture on, Bash commands that use the proxy (curl,
-          wget, python-requests…) are paced too, by rate and jitter only: the in-flight, cache and retry limits apply
-          to ARTEX's own requests. Raw scanners such as nmap, and commands that bypass the proxy, are not paced; this
-          is best effort, not a security boundary. This setting takes precedence over ARTEX_NOISE_PROFILE and applies
-          to the next request.
+          Paces ARTEX&apos;s built-in HTTP requests (WebFetch, HTTP tools) and adds low-and-slow guidance to agent
+          prompts. Does not throttle raw CLI scanners such as nmap.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
