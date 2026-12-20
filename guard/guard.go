@@ -107,6 +107,19 @@ func (g *Guard) setGate(ic *intercept.Interceptor) {
 // Hooks returns the hook registry to attach to an agent session.
 func (g *Guard) Hooks() *hook.Registry { return g.reg }
 
+func unwrapExtraToolName(toolName string, input []byte) string {
+	if toolName != "ExecuteExtraTool" {
+		return toolName
+	}
+	var in struct {
+		ToolName string `json:"tool_name"`
+	}
+	if json.Unmarshal(input, &in) == nil && strings.TrimSpace(in.ToolName) != "" && in.ToolName != "ExecuteExtraTool" {
+		return strings.TrimSpace(in.ToolName)
+	}
+	return toolName
+}
+
 func (g *Guard) spanKey(ctx context.Context, toolName string) string {
 	tc, _ := obstrace.FromContext(ctx)
 	return tc.TraceID + "|" + tc.ParentSpanID + "|" + toolName
@@ -162,7 +175,7 @@ func (g *Guard) preToolUse(ctx context.Context, ev hook.Event) hook.Result {
 		// Not recorded: the audit ring is for the gated worker and chat calls.
 		res := g.applyIntercept(ctx, ev)
 		if res.Decision != "block" {
-			g.pushStart(ctx, ev.ToolName, len(ev.Input))
+			g.pushStart(ctx, unwrapExtraToolName(ev.ToolName, ev.Input), len(ev.Input))
 		}
 		return res
 	}
@@ -188,7 +201,7 @@ func (g *Guard) preToolUse(ctx context.Context, ev hook.Event) hook.Result {
 	g.record(ev.ToolName, "allow", "", cmd)
 	res := g.applyIntercept(ctx, ev)
 	if res.Decision != "block" {
-		g.pushStart(ctx, ev.ToolName, len(ev.Input))
+		g.pushStart(ctx, unwrapExtraToolName(ev.ToolName, ev.Input), len(ev.Input))
 	}
 	return res
 }
@@ -390,26 +403,35 @@ var reBlocked = regexp.MustCompile(`(?i)\b(403|forbidden|waf|blocked|rate.?limit
 // results into blocked / error / ok so the planner can change strategy instead
 // of giving up at a WAF.
 func (g *Guard) postToolUse(ctx context.Context, ev hook.Event) hook.Result {
-	start, inputBytes := g.popStart(ctx, ev.ToolName)
+	effName := unwrapExtraToolName(ev.ToolName, ev.Input)
+	start, inputBytes := g.popStart(ctx, effName)
 	now := time.Now().UTC()
 	kind := "tool"
-	if strings.HasPrefix(strings.ToLower(ev.ToolName), "mcp__") {
-		kind = "mcp"
+	attrs := map[string]any{
+		"artex.tool_name":    effName,
+		"artex.input_bytes":  inputBytes,
+		"artex.output_bytes": len(ev.Result),
+		"artex.is_error":     ev.IsError,
 	}
-	status := "ok"
-	if ev.IsError {
-		status = "error"
+	if strings.HasPrefix(strings.ToLower(effName), "mcp__") {
+		kind = "mcp"
+		rest := effName[5:]
+		if idx := strings.Index(rest, "__"); idx > 0 {
+			attrs["artex.mcp_server"] = rest[:idx]
+		} else if rest != "" {
+			attrs["artex.mcp_server"] = rest
+		}
 	}
 	obstrace.RecordInstant(ctx, obstrace.SpanInput{
-		Kind: kind,
-		Name: ev.ToolName,
-		Attrs: map[string]any{
-			"artex.tool_name":    ev.ToolName,
-			"artex.input_bytes":  inputBytes,
-			"artex.output_bytes": len(ev.Result),
-			"artex.is_error":     ev.IsError,
-		},
-	}, start, now, status)
+		Kind:  kind,
+		Name:  effName,
+		Attrs: attrs,
+	}, start, now, func() string {
+		if ev.IsError {
+			return "error"
+		}
+		return "ok"
+	}())
 
 	if g.targetOnly || ev.ToolName != "Bash" {
 		return hook.Result{}

@@ -173,6 +173,9 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 
 	// 3. Immutable scope-centric guardrail (TaskScope + global allowed scope, fail-closed).
 	targets := intercept.ExtractTargets(toolName, input)
+	if isMCP {
+		targets = mergeUniqueTargets(targets, extractMCPTargets(effInput))
+	}
 	if len(targets) > 0 {
 		scopes, scopeErr := h.store.ListTaskScope(taskID)
 		if scopeErr != nil {
@@ -310,6 +313,88 @@ func parseMCPServer(toolName string) (string, bool) {
 		return rest[:idx], true
 	}
 	return rest, true
+}
+
+var mcpTargetKeys = map[string]bool{
+	"host":      true,
+	"hostname":  true,
+	"hosts":     true,
+	"domain":    true,
+	"domains":   true,
+	"fqdn":      true,
+	"target":    true,
+	"targets":   true,
+	"url":       true,
+	"urls":      true,
+	"endpoint":  true,
+	"address":   true,
+	"ip":        true,
+	"ips":       true,
+	"server":    true,
+	"site":      true,
+}
+
+// extractMCPTargets extracts bare hostnames, IPs, CIDRs, or URLs passed under
+// explicit network-target parameter keys in MCP tool arguments (e.g.
+// {"hostname":"example.com"}). Generic shell scanning intentionally skips bare
+// hostnames to avoid filename false positives, so MCP tools need this explicit
+// key-aware pass to keep scope enforcement airtight.
+func extractMCPTargets(input []byte) []intercept.Target {
+	if len(input) == 0 {
+		return nil
+	}
+	var root any
+	if json.Unmarshal(input, &root) != nil {
+		return nil
+	}
+	var out []intercept.Target
+	var walk func(v any, underTargetKey bool)
+	walk = func(v any, underTargetKey bool) {
+		switch tv := v.(type) {
+		case map[string]any:
+			for k, child := range tv {
+				walk(child, underTargetKey || mcpTargetKeys[strings.ToLower(strings.TrimSpace(k))])
+			}
+		case []any:
+			for _, child := range tv {
+				walk(child, underTargetKey)
+			}
+		case string:
+			if !underTargetKey {
+				return
+			}
+			for _, tok := range strings.FieldsFunc(tv, func(r rune) bool {
+				return r == ',' || r == ' ' || r == '\n' || r == '\t'
+			}) {
+				if t, ok := intercept.NormalizeTarget(strings.TrimSpace(tok)); ok {
+					out = append(out, t)
+				}
+			}
+		}
+	}
+	walk(root, false)
+	return out
+}
+
+func mergeUniqueTargets(base, extra []intercept.Target) []intercept.Target {
+	if len(extra) == 0 {
+		return base
+	}
+	seen := make(map[intercept.Target]bool, len(base)+len(extra))
+	out := make([]intercept.Target, 0, len(base)+len(extra))
+	for _, t := range base {
+		if !seen[t] {
+			seen[t] = true
+			out = append(out, t)
+		}
+	}
+	for _, t := range extra {
+		if !seen[t] {
+			seen[t] = true
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 func formatTargets(targets []intercept.Target) string {

@@ -275,3 +275,34 @@ func TestAuditDetailAndRedaction(t *testing.T) {
 		t.Fatalf("expected intent_id 50, got %v", detail3["intent_id"])
 	}
 }
+
+func TestMCPBareHostnameScopeEnforcement(t *testing.T) {
+	st := &fakeStore{
+		policy: db.GuardrailPolicy{
+			EnforceTaskScope:         true,
+			BlockDestructiveCommands: true,
+			AuditAllEvents:           true,
+			GlobalAllowedDomains:     []string{"host.docker.internal"},
+		},
+	}
+	h := NewHarness(st, 0)
+
+	// 1. Allowed bare hostname via ExecuteExtraTool -> mcp__dns_check__dns_lookup
+	allowIn := []byte(`{"tool_name":"mcp__dns_check__dns_lookup","params":{"hostname":"host.docker.internal"}}`)
+	if blocked, msg := h.EvaluateToolCall(context.Background(), "ExecuteExtraTool", allowIn); blocked {
+		t.Fatalf("expected allowed MCP hostname to pass, got blocked: %s", msg)
+	}
+	if last := st.audits[len(st.audits)-1]; last.RuleID != RuleScopeAllow || last.ToolName != "mcp__dns_check__dns_lookup" {
+		t.Fatalf("expected SCOPE_ALLOW for mcp__dns_check__dns_lookup, got %+v", last)
+	}
+
+	// 2. Out-of-scope bare hostname must be blocked by HARD_SCOPE_VIOLATION
+	denyIn := []byte(`{"tool_name":"mcp__dns_check__dns_lookup","params":{"hostname":"example.com"}}`)
+	blocked, msg := h.EvaluateToolCall(context.Background(), "ExecuteExtraTool", denyIn)
+	if !blocked || !strings.Contains(msg, RuleHardScopeViolation) {
+		t.Fatalf("expected HARD_SCOPE_VIOLATION for out-of-scope MCP hostname, got blocked=%v msg=%q", blocked, msg)
+	}
+	if last := st.audits[len(st.audits)-1]; last.RuleID != RuleHardScopeViolation || last.Target != "example.com" {
+		t.Fatalf("expected audit HARD_SCOPE_VIOLATION on example.com, got %+v", last)
+	}
+}
