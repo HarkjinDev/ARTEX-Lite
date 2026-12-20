@@ -1006,25 +1006,32 @@ export default function SkillsPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {pendingDelete?.kind === "skill" && `Delete skill "${pendingDelete.skill}"?`}
-              {pendingDelete?.kind === "dir" && `Delete folder "${pendingDelete.path}"?`}
-              {pendingDelete?.kind === "file" && `Delete file "${pendingDelete.path}"?`}
+              {pendingDelete?.kind === "skill" && tr(`Delete skill "${pendingDelete.skill}"?`, `Skill "${pendingDelete.skill}"을(를) 삭제할까요?`)}
+              {pendingDelete?.kind === "dir" && tr(`Delete folder "${pendingDelete.path}"?`, `폴더 "${pendingDelete.path}"을(를) 삭제할까요?`)}
+              {pendingDelete?.kind === "file" && tr(`Delete file "${pendingDelete.path}"?`, `파일 "${pendingDelete.path}"을(를) 삭제할까요?`)}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pendingDelete?.kind === "skill"
-                ? "This deletes all of the skill's files, MCP links and visibility config. This action cannot be undone."
+                ? tr(
+                    "This deletes all of the skill's files, MCP links and visibility config. This action cannot be undone.",
+                    "이 Skill의 모든 파일, 연결된 MCP 및 Agent 할당 설정이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
+                  )
                 : pendingDelete?.kind === "dir"
-                  ? "This also deletes all files under the folder. This action cannot be undone."
-                  : "This action cannot be undone."}
+                  ? tr(
+                      "This also deletes all files under the folder. This action cannot be undone.",
+                      "폴더 아래의 모든 파일도 함께 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
+                    )
+                  : tr("This action cannot be undone.", "이 작업은 되돌릴 수 없습니다.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting}>{tr("Cancel", "취소")}</AlertDialogCancel>
             <AlertDialogAction
+              variant="destructive"
               disabled={deleting}
               onClick={(e) => { e.preventDefault(); void runPendingDelete(); }}
             >
-              {deleting ? "Deleting…" : "Delete"}
+              {deleting ? tr("Deleting…", "삭제 중…") : tr("Delete", "삭제")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1072,28 +1079,43 @@ export default function SkillsPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="grid gap-1.5">
-                  <Label className="text-muted-foreground text-xs">license</Label>
+                  <Label className="text-muted-foreground text-xs">{tr("License", "라이선스")}</Label>
                   <Input placeholder="MIT / Proprietary" value={newLicense} onChange={(e) => setNewLicense(e.target.value)} />
                 </div>
                 <div className="grid gap-1.5">
-                  <Label className="text-muted-foreground text-xs">compatibility</Label>
-                  <Input placeholder="Requires sqlmap, python3" value={newCompat} onChange={(e) => setNewCompat(e.target.value)} />
+                  <Label className="text-muted-foreground text-xs">{tr("Compatibility", "호환성 / 요구 환경")}</Label>
+                  <Input placeholder={tr("Requires sqlmap, python3", "예: sqlmap, python3 필요")} value={newCompat} onChange={(e) => setNewCompat(e.target.value)} />
                 </div>
               </div>
               <div className="flex min-h-0 flex-1 flex-col gap-1.5">
-                <Label htmlFor="sk-inst">Body <span className="text-muted-foreground text-xs font-normal">(skeleton generated automatically when empty)</span></Label>
+                <Label htmlFor="sk-inst">
+                  {tr("Body", "본문")}{" "}
+                  <span className="text-muted-foreground text-xs font-normal">
+                    {tr("(skeleton generated automatically when empty)", "(비워 두면 기본 템플릿이 자동 생성됩니다)")}
+                  </span>
+                </Label>
                 <Textarea id="sk-inst"
                   className="min-h-40 flex-1 resize-none font-mono text-sm leading-relaxed"
-                  placeholder={"## How to run\n\n1. Probe for errors first\n2. Distinguish blind injection types\n\nScripts go in the scripts/ directory."}
+                  placeholder={tr(
+                    "## How to run\n\n1. Probe for errors first\n2. Distinguish blind injection types\n\nScripts go in the scripts/ directory.",
+                    "## 실행 절차\n\n1. 먼저 오류 기반 응답을 점검합니다\n2. 블라인드 인젝션 유형을 판별합니다\n\n보조 스크립트는 scripts/ 디렉터리에 배치합니다.",
+                  )}
                   value={newInst} onChange={(e) => setNewInst(e.target.value)} />
               </div>
             </TabsContent>
 
             {/* linked MCP */}
             <TabsContent value="mcp" className="overflow-y-auto px-4 pb-4 pt-4 data-[state=inactive]:hidden">
-              <p className="mb-3 text-xs text-muted-foreground">The selected MCP's tools are disclosed and unlocked only when the skill loads.</p>
+              <p className="mb-3 text-xs text-muted-foreground">
+                {tr(
+                  "The selected MCP's tools are disclosed and unlocked only when the skill loads.",
+                  "선택한 MCP의 도구는 이 Skill이 로드될 때만 활성화됩니다.",
+                )}
+              </p>
               {mcpOptions.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No MCP servers yet; add one on the "MCP" page.</p>
+                <p className="text-xs text-muted-foreground">
+                  {tr('No MCP servers yet; add one on the "MCP" page.', '등록된 MCP 서버가 없습니다. "MCP" 페이지에서 추가하세요.')}
+                </p>
               ) : (
                 <div className="flex flex-col gap-2">
                   {mcpOptions.map((m) => (
@@ -1113,9 +1135,14 @@ export default function SkillsPage() {
 
             {/* visibility */}
             <TabsContent value="visibility" className="overflow-y-auto px-4 pb-4 pt-4 data-[state=inactive]:hidden">
-              <p className="mb-3 text-xs text-muted-foreground">The selected agents will see this skill once it is created.</p>
+              <p className="mb-3 text-xs text-muted-foreground">
+                {tr(
+                  "The selected agents will see this skill once it is created.",
+                  "선택한 Agent에서 생성 직후부터 이 Skill을 사용할 수 있습니다.",
+                )}
+              </p>
               {agents.length === 0 ? (
-                <p className="text-xs text-muted-foreground">(no agents)</p>
+                <p className="text-xs text-muted-foreground">{tr("(no agents)", "(등록된 Agent 없음)")}</p>
               ) : (
                 <div className="flex flex-col gap-2">
                   {agents.map((a) => (

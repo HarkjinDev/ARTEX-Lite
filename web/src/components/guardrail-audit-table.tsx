@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { CheckIcon, ChevronRightIcon, CopyIcon, ExternalLinkIcon, RefreshCwIcon, SearchIcon } from "lucide-react";
 
+import { InfoHint } from "@/components/info-hint";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -324,15 +325,15 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle>{tr("Audit Ledger", "감사 로그 원장")}</CardTitle>
-              <CardDescription>
-                {tr(
+            <CardTitle className="flex items-center gap-2">
+              {tr("Audit Ledger", "감사 로그 원장")}
+              <InfoHint
+                text={tr(
                   "Click any row to inspect the redacted command, matched block pattern, extracted targets, and session context.",
                   "행을 클릭하면 마스킹된 명령어, 일치한 차단 패턴, 추출된 대상 및 세션 컨텍스트를 확인할 수 있습니다.",
                 )}
-              </CardDescription>
-            </div>
+              />
+            </CardTitle>
             <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}>
               <RefreshCwIcon className={loading ? "animate-spin" : undefined} />
               {tr("Refresh", "새로고침")}

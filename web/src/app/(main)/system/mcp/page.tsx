@@ -5,6 +5,16 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { PlusIcon, RefreshCwIcon, ServerIcon, Trash2Icon } from "lucide-react";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -51,6 +61,8 @@ const emptyForm: FormState = {
 export default function MCPPage() {
   const tr = useTr();
   const [servers, setServers] = React.useState<MCPServer[]>([]);
+  const [pendingDelete, setPendingDelete] = React.useState<MCPServer | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
   const [agents, setAgents] = React.useState<Agent[]>([]);
   const [visibility, setVisibility] = React.useState<Record<number, string[]>>({});
 
@@ -217,14 +229,19 @@ export default function MCPPage() {
     }
   }
 
-  async function removeServer(s: MCPServer) {
+  async function confirmRemoveServer() {
+    if (!pendingDelete) return;
+    setDeleting(true);
     try {
-      await api.deleteMcpServer(s.id);
-      toast.success(`Deleted: ${s.name}`);
+      await api.deleteMcpServer(pendingDelete.id);
+      toast.success(tr(`Deleted: ${pendingDelete.name}`, `삭제됨: ${pendingDelete.name}`));
       setOpen(false);
+      setPendingDelete(null);
       load();
     } catch (e) {
-      toast.error("Delete failed: " + (e as Error).message);
+      toast.error(tr("Delete failed: ", "삭제 실패: ") + (e as Error).message);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -480,8 +497,8 @@ export default function MCPPage() {
                     size="icon"
                     variant="outline"
                     className="size-8"
-                    aria-label="Delete"
-                    onClick={() => removeServer(s)}
+                    aria-label={tr("Delete", "삭제")}
+                    onClick={() => setPendingDelete(s)}
                   >
                     <Trash2Icon className="size-4 text-destructive" />
                   </Button>
@@ -586,6 +603,35 @@ export default function MCPPage() {
           )}
         </SheetContent>
       </Sheet>
+
+      <AlertDialog open={!!pendingDelete} onOpenChange={(o) => { if (!o && !deleting) setPendingDelete(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {tr(`Delete MCP server "${pendingDelete?.name}"?`, `MCP 서버 "${pendingDelete?.name}"을(를) 삭제할까요?`)}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {tr(
+                "This removes the MCP server configuration and all agent bindings. This action cannot be undone.",
+                "이 MCP 서버 설정과 모든 Agent 바인딩이 함께 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>{tr("Cancel", "취소")}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deleting}
+              onClick={(e) => {
+                e.preventDefault();
+                void confirmRemoveServer();
+              }}
+            >
+              {deleting ? tr("Deleting…", "삭제 중…") : tr("Delete", "삭제")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

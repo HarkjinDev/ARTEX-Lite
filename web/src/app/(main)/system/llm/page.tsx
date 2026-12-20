@@ -17,6 +17,16 @@ import {
 import { toast } from "sonner";
 
 import { InfoHint } from "@/components/info-hint";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -707,6 +717,8 @@ export default function LLMPage() {
   const [poolBusy, setPoolBusy] = React.useState(false);
   const [editOpen, setEditOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<LLMProfile | null>(null);
+  const [pendingDelete, setPendingDelete] = React.useState<LLMProfile | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
 
   const openEditor = React.useCallback((p: LLMProfile | null) => {
     setEditing(p);
@@ -768,17 +780,26 @@ export default function LLMPage() {
     }
   }
 
-  async function remove(p: LLMProfile) {
+  function requestRemove(p: LLMProfile) {
     if (p.is_default) {
-      toast.error("Cannot delete the active profile");
+      toast.error(tr("Cannot delete the active profile", "현재 활성화된 프로필은 삭제할 수 없습니다"));
       return;
     }
+    setPendingDelete(p);
+  }
+
+  async function confirmRemove() {
+    if (!pendingDelete) return;
+    setDeleting(true);
     try {
-      await api.deleteLLMProfile(p.id);
-      toast.success(`Deleted: ${p.name}`);
+      await api.deleteLLMProfile(pendingDelete.id);
+      toast.success(tr(`Deleted: ${pendingDelete.name}`, `삭제됨: ${pendingDelete.name}`));
+      setPendingDelete(null);
       await load();
     } catch (e) {
-      toast.error(`Delete failed: ${(e as Error).message}`);
+      toast.error(`${tr("Delete failed: ", "삭제 실패: ")}${(e as Error).message}`);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -907,7 +928,7 @@ export default function LLMPage() {
                     aria-label={tr("Delete profile", "프로필 삭제")}
                     onClick={(e) => {
                       e.stopPropagation();
-                      void remove(p);
+                      requestRemove(p);
                     }}
                   >
                     <Trash2Icon className="text-destructive" />
@@ -928,6 +949,35 @@ export default function LLMPage() {
       </div>
 
       <ProfileSheet profile={editing} open={editOpen} onOpenChange={setEditOpen} onSaved={() => void load()} />
+
+      <AlertDialog open={!!pendingDelete} onOpenChange={(o) => { if (!o && !deleting) setPendingDelete(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {tr(`Delete LLM profile "${pendingDelete?.name}"?`, `LLM 프로필 "${pendingDelete?.name}"을(를) 삭제할까요?`)}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {tr(
+                `Model "${pendingDelete?.model}" configuration and saved credentials will be permanently removed. This action cannot be undone.`,
+                `모델 "${pendingDelete?.model}" 설정과 저장된 인증 정보가 영구 삭제됩니다. 이 작업은 되돌릴 수 없습니다.`,
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>{tr("Cancel", "취소")}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deleting}
+              onClick={(e) => {
+                e.preventDefault();
+                void confirmRemove();
+              }}
+            >
+              {deleting ? tr("Deleting…", "삭제 중…") : tr("Delete", "삭제")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

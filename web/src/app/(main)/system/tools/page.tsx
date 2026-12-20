@@ -579,6 +579,7 @@ function CustomToolDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const tr = useTr();
   const isNew = edit === "new";
   const tool = edit && edit !== "new" ? edit : null;
   const [key, setKey] = React.useState("");
@@ -644,20 +645,30 @@ function CustomToolDialog({
 
   async function save() {
     if (isNew && !/^[a-z][a-z0-9_]*$/.test(key.trim())) {
-      toast.error("key must start with a lowercase letter and contain only lowercase letters/digits/underscores");
+      toast.error(
+        tr(
+          "key must start with a lowercase letter and contain only lowercase letters/digits/underscores",
+          "키는 영문 소문자로 시작해야 하며 소문자·숫자·밑줄(_)만 사용할 수 있습니다",
+        ),
+      );
       return;
     }
     let schema: Record<string, unknown> = {};
     if (schemaText.trim()) {
-      try { schema = JSON.parse(schemaText); } catch { toast.error("Invalid parameter JSON Schema"); return; }
+      try { schema = JSON.parse(schemaText); } catch { toast.error(tr("Invalid parameter JSON Schema", "파라미터 JSON Schema 형식이 올바르지 않습니다")); return; }
     }
     if (kind === "http" && ex.headers.trim()) {
-      try { JSON.parse(ex.headers); } catch { toast.error("Invalid headers JSON"); return; }
+      try { JSON.parse(ex.headers); } catch { toast.error(tr("Invalid headers JSON", "헤더 JSON 형식이 올바르지 않습니다")); return; }
     }
     if (kind === "http") {
       const props = (schema as { properties?: Record<string, unknown> }).properties;
       if (!props || Object.keys(props).length === 0) {
-        toast.error("http tools must provide a parameter JSON Schema (with properties; cannot be empty)");
+        toast.error(
+          tr(
+            "http tools must provide a parameter JSON Schema (with properties; cannot be empty)",
+            "http 도구는 properties를 포함한 파라미터 JSON Schema가 필수입니다",
+          ),
+        );
         return;
       }
     }
@@ -666,10 +677,10 @@ function CustomToolDialog({
     try {
       if (isNew) await api.createCustomTool({ key: key.trim(), ...payload });
       else await api.updateCustomTool(tool!.key, payload);
-      toast.success(isNew ? "Custom tool created" : "Saved");
+      toast.success(isNew ? tr("Custom tool created", "사용자 정의 도구를 생성했습니다") : tr("Saved", "저장했습니다"));
       onSaved();
     } catch (e) {
-      toast.error("Save failed: " + (e as Error).message);
+      toast.error(tr("Save failed: ", "저장 실패: ") + (e as Error).message);
     } finally {
       setSaving(false);
     }
@@ -678,10 +689,10 @@ function CustomToolDialog({
     if (!tool) return;
     try {
       await api.deleteCustomTool(tool.key);
-      toast.success("Deleted");
+      toast.success(tr("Deleted", "삭제했습니다"));
       onSaved();
     } catch (e) {
-      toast.error("Delete failed: " + (e as Error).message);
+      toast.error(tr("Delete failed: ", "삭제 실패: ") + (e as Error).message);
     }
   }
   // runTest dry-runs the CURRENT form (unsaved) with the sample params, so a
@@ -689,10 +700,10 @@ function CustomToolDialog({
   async function runTest() {
     let params: Record<string, unknown> = {};
     if (paramsText.trim()) {
-      try { params = JSON.parse(paramsText); } catch { toast.error("Invalid test parameter JSON"); return; }
+      try { params = JSON.parse(paramsText); } catch { toast.error(tr("Invalid test parameter JSON", "테스트 파라미터 JSON 형식이 올바르지 않습니다")); return; }
     }
     if (kind === "http" && ex.headers.trim()) {
-      try { JSON.parse(ex.headers); } catch { toast.error("Invalid headers JSON"); return; }
+      try { JSON.parse(ex.headers); } catch { toast.error(tr("Invalid headers JSON", "헤더 JSON 형식이 올바르지 않습니다")); return; }
     }
     setTesting(true);
     setTestResult(null);
@@ -714,47 +725,63 @@ function CustomToolDialog({
         className="flex flex-col gap-0 p-0 data-[side=right]:w-[45vw] data-[side=right]:sm:max-w-[45vw] data-[side=right]:min-w-[480px]"
       >
         <SheetHeader className="px-4">
-          <SheetTitle>{isNew ? "Create custom tool" : `Edit ${tool?.key}`}</SheetTitle>
-          <SheetDescription>shell = a bash environment declaration (name + description only, telling the model bash is available); command/script/http need an execution spec.</SheetDescription>
+          <SheetTitle className="flex items-center gap-2">
+            {isNew ? tr("Create custom tool", "사용자 정의 도구 추가") : tr(`Edit ${tool?.key}`, `${tool?.key} 편집`)}
+            <InfoHint
+              text={tr(
+                "shell = bash environment declaration (name + description only); command/script/http require an execution spec.",
+                "shell은 bash 환경 선언(이름+설명만 필요)이며, command/script/http는 실행 명세가 필요합니다.",
+              )}
+            />
+          </SheetTitle>
         </SheetHeader>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
           <div className="grid gap-1.5">
-            <Label className="text-xs">Key</Label>
-            <Input className="font-mono" placeholder="e.g. nmap_scan" value={key} disabled={!isNew}
+            <Label className="text-xs">{tr("Key", "키 (Key)")}</Label>
+            <Input className="font-mono" placeholder={tr("e.g. nmap_scan", "예: nmap_scan")} value={key} disabled={!isNew}
               onChange={(e) => setKey(e.target.value)} />
           </div>
           <div className="grid gap-1.5">
-            <Label className="text-xs">Description (sent to the model)</Label>
+            <Label className="text-xs">{tr("Description (sent to the model)", "설명 (모델에 전달됨)")}</Label>
             <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
 
           <div className="grid gap-1.5">
-            <Label className="text-xs">Type</Label>
+            <Label className="text-xs">{tr("Type", "유형")}</Label>
             <Select value={kind} onValueChange={(v) => setKind(v as "shell" | "command" | "script" | "http")}>
-              <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-64"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="shell">shell (bash environment declaration)</SelectItem>
-                <SelectItem value="command">command (shell command template)</SelectItem>
-                <SelectItem value="script">script (Python script)</SelectItem>
-                <SelectItem value="http">http (API request)</SelectItem>
+                <SelectItem value="shell">{tr("shell (bash environment declaration)", "shell (bash 환경 선언)")}</SelectItem>
+                <SelectItem value="command">{tr("command (shell command template)", "command (셸 명령 템플릿)")}</SelectItem>
+                <SelectItem value="script">{tr("script (Python script)", "script (Python 스크립트)")}</SelectItem>
+                <SelectItem value="http">{tr("http (API request)", "http (API 요청)")}</SelectItem>
               </SelectContent>
             </Select>
             {kind === "shell" && (
-              <p className="text-muted-foreground text-xs">Suited to well-known tools like nmap, sqlmap, ffuf — the model already knows their usage; you only need to declare "can be invoked in bash". The name + description are appended to the Bash tool's description.</p>
+              <p className="text-muted-foreground text-xs">
+                {tr(
+                  'Suited to well-known tools like nmap, sqlmap, ffuf — the model already knows their usage; you only need to declare "can be invoked in bash". The name + description are appended to the Bash tool\'s description.',
+                  'nmap, sqlmap, ffuf처럼 모델이 이미 사용법을 아는 CLI 도구에 적합합니다. 이름과 설명이 Bash 도구 설명에 추가됩니다.',
+                )}
+              </p>
             )}
           </div>
 
           {kind === "command" && (
             <div className="grid gap-1.5">
-              <Label className="text-xs">Command template (placeholder {"{param}"}, e.g. nmap -p {"{ports}"} {"{target}"})</Label>
+              <Label className="text-xs">
+                {tr("Command template (placeholder {param}, e.g. nmap -p {ports} {target})", "명령 템플릿 (치환자 {param}, 예: nmap -p {ports} {target})")}
+              </Label>
               <Textarea className="font-mono text-xs" rows={2} value={ex.command}
                 onChange={(e) => setEx({ ...ex, command: e.target.value })} />
             </div>
           )}
           {kind === "script" && (
             <div className="grid gap-1.5">
-              <Label className="text-xs">Python body (params arrive via stdin JSON / os.environ["TOOL_X"])</Label>
+              <Label className="text-xs">
+                {tr('Python body (params arrive via stdin JSON / os.environ["TOOL_X"])', 'Python 코드 (파라미터는 stdin JSON 또는 os.environ["TOOL_X"]로 전달)')}
+              </Label>
               <Textarea className="font-mono text-xs" rows={10} value={ex.code}
                 placeholder={'import json,sys\nargs=json.load(sys.stdin)\nprint(...)'}
                 onChange={(e) => setEx({ ...ex, code: e.target.value })} />
@@ -764,31 +791,31 @@ function CustomToolDialog({
             <div className="grid gap-2">
               <div className="flex gap-2">
                 <div className="grid gap-1.5">
-                  <Label className="text-xs">Method</Label>
+                  <Label className="text-xs">{tr("Method", "메서드")}</Label>
                   <Input className="w-24" value={ex.method} onChange={(e) => setEx({ ...ex, method: e.target.value })} />
                 </div>
                 <div className="grid flex-1 gap-1.5">
-                  <Label className="text-xs">URL (may contain {"{param}"})</Label>
+                  <Label className="text-xs">{tr("URL (may contain {param})", "URL ({param} 치환자 사용 가능)")}</Label>
                   <Input className="font-mono text-xs" value={ex.url} onChange={(e) => setEx({ ...ex, url: e.target.value })} />
                 </div>
               </div>
               <div className="grid gap-1.5">
-                <Label className="text-xs">Headers (JSON, may contain {"{param}"})</Label>
+                <Label className="text-xs">{tr("Headers (JSON, may contain {param})", "헤더 (JSON, {param} 사용 가능)")}</Label>
                 <Textarea className="font-mono text-xs" rows={2} value={ex.headers}
                   placeholder={'{"Authorization": "Bearer {token}"}'} onChange={(e) => setEx({ ...ex, headers: e.target.value })} />
               </div>
               <div className="grid gap-1.5">
-                <Label className="text-xs">Body (may contain {"{param}"})</Label>
+                <Label className="text-xs">{tr("Body (may contain {param})", "본문 ({param} 사용 가능)")}</Label>
                 <Textarea className="font-mono text-xs" rows={2} value={ex.body} onChange={(e) => setEx({ ...ex, body: e.target.value })} />
               </div>
               <div className="flex items-center gap-4">
                 <div className="grid gap-1.5">
-                  <Label className="text-xs">Proxy URL (empty = direct)</Label>
+                  <Label className="text-xs">{tr("Proxy URL (empty = direct)", "프록시 URL (비워 두면 직접 연결)")}</Label>
                   <Input className="font-mono text-xs w-56" value={ex.proxy} onChange={(e) => setEx({ ...ex, proxy: e.target.value })} />
                 </div>
                 <label className="mt-4 flex items-center gap-2 text-sm">
                   <Checkbox checked={ex.use_recording_proxy} onCheckedChange={(v) => setEx({ ...ex, use_recording_proxy: !!v })} />
-                  Use recording proxy
+                  {tr("Use recording proxy", "트래픽 기록 프록시 사용")}
                 </label>
               </div>
             </div>
@@ -797,7 +824,7 @@ function CustomToolDialog({
           {kind !== "shell" && (
             <div className="flex items-center gap-3">
               <div className="grid gap-1.5">
-                <Label className="text-xs">Timeout (ms, empty = default)</Label>
+                <Label className="text-xs">{tr("Timeout (ms, empty = default)", "타임아웃 (ms, 비워 두면 기본값)")}</Label>
                 <Input type="number" className="w-32" value={ex.timeout_ms} onChange={(e) => setEx({ ...ex, timeout_ms: e.target.value })} />
               </div>
             </div>
@@ -806,7 +833,10 @@ function CustomToolDialog({
           {kind !== "shell" && (
             <div className="grid gap-1.5">
               <Label className="text-xs">
-                Parameter JSON Schema{kind === "http" ? " (required for http tools, must include properties)" : " (empty = a thin {args} shell is generated automatically)"}
+                {tr("Parameter JSON Schema", "파라미터 JSON Schema")}
+                {kind === "http"
+                  ? tr(" (required for http tools, must include properties)", " (http 도구 필수, properties 포함)")
+                  : tr(" (empty = a thin {args} shell is generated automatically)", " (비워 두면 기본 {args} 스키마 자동 생성)")}
               </Label>
               <Textarea className="font-mono text-xs" rows={4} value={schemaText}
                 placeholder={'{"type":"object","properties":{"target":{"type":"string"}},"required":["target"]}'}
@@ -817,7 +847,7 @@ function CustomToolDialog({
           {isNew ? (
             <div className="grid gap-1.5">
               <Label className="text-muted-foreground text-xs">
-                Initial agents (optional · manage later in Agent)
+                {tr("Initial agents (optional · manage later in Agent)", "초기 할당 Agent (선택 · 추후 Agent 메뉴에서 변경 가능)")}
               </Label>
               <div className="flex flex-wrap gap-3">
                 {agents.map((a) => (
@@ -827,18 +857,18 @@ function CustomToolDialog({
                     <span className="text-muted-foreground font-mono text-xs">{a.key}</span>
                   </label>
                 ))}
-                {agents.length === 0 && <span className="text-muted-foreground text-xs">(no agents)</span>}
+                {agents.length === 0 && <span className="text-muted-foreground text-xs">{tr("(no agents)", "(등록된 Agent 없음)")}</span>}
               </div>
             </div>
           ) : (
             <div className="grid gap-1.5">
               <div className="flex items-center justify-between gap-2">
-                <Label className="text-muted-foreground text-xs">Assigned agents</Label>
+                <Label className="text-muted-foreground text-xs">{tr("Assigned agents", "할당된 Agent")}</Label>
                 <Link
                   href="/system/agents"
                   className="text-primary text-xs underline-offset-4 hover:underline"
                 >
-                  Manage in Agent →
+                  {tr("Manage in Agent →", "Agent에서 관리 →")}
                 </Link>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -850,31 +880,31 @@ function CustomToolDialog({
                     </Badge>
                   );
                 })}
-                {bound.length === 0 && <span className="text-muted-foreground text-xs">(none)</span>}
+                {bound.length === 0 && <span className="text-muted-foreground text-xs">{tr("(none)", "(없음)")}</span>}
               </div>
             </div>
           )}
 
           <div className="flex items-center gap-6">
             <label className="flex items-center gap-2 text-sm">
-              <Switch checked={enabled} onCheckedChange={setEnabled} /> Enable
+              <Switch checked={enabled} onCheckedChange={setEnabled} /> {tr("Enable", "활성화")}
             </label>
             {kind !== "shell" && (
               <label className="flex items-center gap-2 text-sm">
-                <Switch checked={deferred} onCheckedChange={setDeferred} /> deferred (enable only for many rarely-used tools)
+                <Switch checked={deferred} onCheckedChange={setDeferred} /> {tr("deferred (enable only for many rarely-used tools)", "지연 로드 (사용 빈도가 낮은 도구에만 권장)")}
               </label>
             )}
           </div>
 
           {kind !== "shell" && (
             <div className="grid gap-1.5 rounded-md border p-3">
-              <Label className="text-xs font-medium">Test run (uses the current form, nothing is saved)</Label>
+              <Label className="text-xs font-medium">{tr("Test run (uses the current form, nothing is saved)", "테스트 실행 (현재 입력값으로 시범 실행, 저장되지 않음)")}</Label>
               <Textarea className="font-mono text-xs" rows={2} value={paramsText}
-                placeholder={'Sample params JSON, e.g. {"target":"example.com"}'}
+                placeholder={tr('Sample params JSON, e.g. {"target":"example.com"}', '테스트 파라미터 JSON (예: {"target":"example.com"})')}
                 onChange={(e) => setParamsText(e.target.value)} />
               <div>
                 <Button size="sm" variant="outline" onClick={runTest} disabled={testing}>
-                  <PlayIcon /> {testing ? "Running…" : "Test run"}
+                  <PlayIcon /> {testing ? tr("Running…", "실행 중…") : tr("Test run", "테스트 실행")}
                 </Button>
               </div>
               {testResult && (
@@ -884,7 +914,7 @@ function CustomToolDialog({
                     (testResult.is_error ? "text-destructive" : "")
                   }
                 >
-                  {testResult.output || "(no output)"}
+                  {testResult.output || tr("(no output)", "(출력 없음)")}
                 </pre>
               )}
             </div>
@@ -894,11 +924,11 @@ function CustomToolDialog({
         <Separator />
         <div className="flex items-center gap-2 p-4">
           <Button size="sm" onClick={save} disabled={saving}>
-            <SaveIcon /> {isNew ? "Create" : "Save"}
+            <SaveIcon /> {isNew ? tr("Create", "추가") : tr("Save", "저장")}
           </Button>
           {!isNew && (
             <Button size="sm" variant="outline" className="text-destructive" onClick={del}>
-              <Trash2Icon /> Delete
+              <Trash2Icon /> {tr("Delete", "삭제")}
             </Button>
           )}
         </div>

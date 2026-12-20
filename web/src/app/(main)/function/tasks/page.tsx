@@ -784,7 +784,7 @@ export default function TasksPage() {
     <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-4">
       <TabsList className="mx-4 lg:mx-6">
         <TabsTrigger value="current">{tr("Current tasks", "현재 작업")}</TabsTrigger>
-        <TabsTrigger value="archived">{tr("Archived", "보관됨")}</TabsTrigger>
+        <TabsTrigger value="archived">{tr("Archived", "보관")}</TabsTrigger>
       </TabsList>
       <TabsContent value="current">
         <Card>
@@ -1509,11 +1509,13 @@ function TaskControlButton({
   );
 }
 
-function archiveBlockReason(task: Task): string {
-  if (task.queued) return "Queued tasks must be paused first";
-  if (!ARCHIVABLE_STATUSES.has(task.status)) return "Running or unfinished tasks must be paused first";
+function archiveBlockReason(task: Task, ko = false): string {
+  if (task.queued) return ko ? "대기 중인 작업은 먼저 일시정지해야 합니다" : "Queued tasks must be paused first";
+  if (!ARCHIVABLE_STATUSES.has(task.status)) return ko ? "실행 중이거나 미완료된 작업은 먼저 일시정지해야 합니다" : "Running or unfinished tasks must be paused first";
   if (task.archive_blocked_by_task_id) {
-    return `The task is directly inherited by unarchived task #${task.archive_blocked_by_task_id}; archive the dependent task first`;
+    return ko
+      ? `보관되지 않은 작업 #${task.archive_blocked_by_task_id}이(가) 이 작업을 직접 상속 중입니다. 하위 작업을 먼저 보관하세요`
+      : `The task is directly inherited by unarchived task #${task.archive_blocked_by_task_id}; archive the dependent task first`;
   }
   return "";
 }
@@ -1527,6 +1529,7 @@ function ArchiveConfirmDialog({
   trigger: React.ReactNode;
   onConfirm: () => Promise<void>;
 }) {
+  const tr = useTr();
   const [open, setOpen] = React.useState(false);
   const [pending, setPending] = React.useState(false);
   return (
@@ -1534,13 +1537,18 @@ function ArchiveConfirmDialog({
       <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{count === 1 ? "Archive task" : `Archive ${count} tasks`}</AlertDialogTitle>
+          <AlertDialogTitle>
+            {count === 1 ? tr("Archive task", "작업 보관") : tr(`Archive ${count} tasks`, `작업 ${count}건 보관`)}
+          </AlertDialogTitle>
           <AlertDialogDescription className="[overflow-wrap:anywhere]">
-            Archiving stops task scheduling and compresses the graph, LLM history, files, and exclusive assets and traffic into local cold storage. Once archived, a task can be restored from "Archived".
+            {tr(
+              'Archiving stops task scheduling and compresses the graph, LLM history, files, and exclusive assets and traffic into local cold storage. Once archived, a task can be restored from "Archived".',
+              '보관하면 작업 스케줄링이 중지되며 그래프, LLM 기록, 파일 및 전용 자산·트래픽이 로컬 보관소로 압축 저장됩니다. 보관된 작업은 "보관" 탭에서 언제든 복원할 수 있습니다.',
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{tr("Cancel", "취소")}</AlertDialogCancel>
           <AlertDialogAction
             disabled={pending}
             onClick={async (event) => {
@@ -1555,7 +1563,7 @@ function ArchiveConfirmDialog({
             }}
           >
             {pending && <Spinner data-icon="inline-start" />}
-            Confirm archive
+            {tr("Confirm archive", "보관 확인")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -1564,9 +1572,11 @@ function ArchiveConfirmDialog({
 }
 
 function TaskArchiveAction({ task, onArchive }: { task: Task; onArchive: (task: Task) => Promise<void> }) {
-  const reason = archiveBlockReason(task);
+  const ko = useLocale() === "ko";
+  const tr = useTr();
+  const reason = archiveBlockReason(task, ko);
   const trigger = (
-    <Button size="icon" variant="ghost" disabled={Boolean(reason)} aria-label={`Archive task #${task.id}`}>
+    <Button size="icon" variant="ghost" disabled={Boolean(reason)} aria-label={tr(`Archive task #${task.id}`, `작업 #${task.id} 보관`)}>
       <ArchiveIcon />
     </Button>
   );
@@ -1594,28 +1604,42 @@ const ARCHIVE_PROCESSING_STATES = new Set<TaskArchiveState>([
 
 const ARCHIVE_FAILED_STATES = new Set<TaskArchiveState>(["archive_failed", "restore_failed", "delete_failed"]);
 
-function archiveStateLabel(state: TaskArchiveState): string {
-  const labels: Record<TaskArchiveState, string> = {
-    archive_queued: "Archive queued",
-    archiving: "Archiving",
-    archive_failed: "Archive failed",
-    ready: "Restorable",
-    restore_queued: "Restore queued",
-    restoring: "Restoring",
-    restore_failed: "Restore failed",
-    delete_queued: "Delete queued",
-    deleting: "Deleting",
-    delete_failed: "Delete failed",
-  };
+function archiveStateLabel(state: TaskArchiveState, ko = false): string {
+  const labels: Record<TaskArchiveState, string> = ko
+    ? {
+        archive_queued: "보관 대기",
+        archiving: "보관 중",
+        archive_failed: "보관 실패",
+        ready: "복원 가능",
+        restore_queued: "복원 대기",
+        restoring: "복원 중",
+        restore_failed: "복원 실패",
+        delete_queued: "삭제 대기",
+        deleting: "삭제 중",
+        delete_failed: "삭제 실패",
+      }
+    : {
+        archive_queued: "Archive queued",
+        archiving: "Archiving",
+        archive_failed: "Archive failed",
+        ready: "Restorable",
+        restore_queued: "Restore queued",
+        restoring: "Restoring",
+        restore_failed: "Restore failed",
+        delete_queued: "Delete queued",
+        deleting: "Deleting",
+        delete_failed: "Delete failed",
+      };
   return labels[state];
 }
 
 function ArchiveStateBadge({ state }: { state: TaskArchiveState }) {
+  const ko = useLocale() === "ko";
   let variant: "default" | "secondary" | "destructive" | "outline" = "outline";
   if (state === "ready") variant = "secondary";
   if (ARCHIVE_PROCESSING_STATES.has(state)) variant = "default";
   if (ARCHIVE_FAILED_STATES.has(state)) variant = "destructive";
-  return <Badge variant={variant}>{archiveStateLabel(state)}</Badge>;
+  return <Badge variant={variant}>{archiveStateLabel(state, ko)}</Badge>;
 }
 
 function formatArchiveBytes(bytes: number): string {
@@ -1626,21 +1650,23 @@ function formatArchiveBytes(bytes: number): string {
   return `${bytes} B`;
 }
 
-function archiveCompressionLabel(archive: TaskArchive): string {
+function archiveCompressionLabel(archive: TaskArchive, ko = false): string {
   if (archive.original_size <= 0 || archive.compressed_size <= 0) return "—";
   const saved = Math.max(0, 100 - (archive.compressed_size / archive.original_size) * 100);
-  return `${formatArchiveBytes(archive.compressed_size)} · saves ${saved.toFixed(0)}%`;
+  return ko
+    ? `${formatArchiveBytes(archive.compressed_size)} · ${saved.toFixed(0)}% 절감`
+    : `${formatArchiveBytes(archive.compressed_size)} · saves ${saved.toFixed(0)}%`;
 }
 
 function archiveDataTotal(archive: TaskArchive): number {
   return Object.values(archive.data_counts).reduce((sum, value) => sum + (Number(value) || 0), 0);
 }
 
-function archiveDate(value?: string): string {
+function archiveDate(value?: string, ko = false): string {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleString();
+  return date.toLocaleString(ko ? "ko-KR" : "en-US");
 }
 
 function ArchiveDeleteDialog({
@@ -1652,6 +1678,7 @@ function ArchiveDeleteDialog({
   onConfirm: () => Promise<void>;
   trigger: React.ReactNode;
 }) {
+  const tr = useTr();
   const [open, setOpen] = React.useState(false);
   const [pending, setPending] = React.useState(false);
   const rows = archives.reduce((sum, archive) => sum + archiveDataTotal(archive), 0);
@@ -1661,13 +1688,21 @@ function ArchiveDeleteDialog({
       <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Permanently delete {archives.length} task archives?</AlertDialogTitle>
+          <AlertDialogTitle>
+            {tr(
+              `Permanently delete ${archives.length} task archives?`,
+              `보관된 작업 ${archives.length}건을 영구 삭제할까요?`,
+            )}
+          </AlertDialogTitle>
           <AlertDialogDescription className="[overflow-wrap:anywhere]">
-            About {formatArchiveBytes(bytes)} of archive packages and {rows.toLocaleString()} related data snapshots will be permanently deleted. This action cannot be undone.
+            {tr(
+              `About ${formatArchiveBytes(bytes)} of archive packages and ${rows.toLocaleString()} related data snapshots will be permanently deleted. This action cannot be undone.`,
+              `약 ${formatArchiveBytes(bytes)}의 보관 패키지와 관련 데이터 스냅샷 ${rows.toLocaleString()}건이 영구 삭제됩니다. 이 작업은 되돌릴 수 없습니다.`,
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{tr("Cancel", "취소")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             disabled={pending}
@@ -1683,7 +1718,7 @@ function ArchiveDeleteDialog({
             }}
           >
             {pending && <Spinner data-icon="inline-start" />}
-            Delete permanently
+            {tr("Delete permanently", "영구 삭제")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -1692,6 +1727,8 @@ function ArchiveDeleteDialog({
 }
 
 function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const [archives, setArchives] = React.useState<TaskArchive[]>([]);
   const [query, setQuery] = React.useState("");
   const [stateFilter, setStateFilter] = React.useState("all");
@@ -1785,11 +1822,11 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
         const archiveID = Number(item.archive_id ?? item.id);
         if (item.ok && Number.isSafeInteger(archiveID) && archiveID > 0) pendingRestoreIDs.current.add(archiveID);
       }
-      if (succeeded > 0) toast.success(`Queued ${succeeded} tasks for restore`);
-      if (failed > 0) toast.error(`${failed} tasks could not be restored`);
+      if (succeeded > 0) toast.success(tr(`Queued ${succeeded} tasks for restore`, `작업 ${succeeded}건의 복원을 예약했습니다`));
+      if (failed > 0) toast.error(tr(`${failed} tasks could not be restored`, `작업 ${failed}건을 복원하지 못했습니다`));
       afterAction();
     } catch (error) {
-      toast.error(`Restore failed: ${(error as Error).message}`);
+      toast.error(`${tr("Restore failed: ", "복원 실패: ")}${(error as Error).message}`);
     }
   }
 
@@ -1810,11 +1847,11 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
           : await api.deleteTaskArchives(items.map((archive) => archive.id));
       const succeeded = result.items.filter((item) => item.ok).length;
       const failed = result.items.length - succeeded;
-      if (succeeded > 0) toast.success(`Queued ${succeeded} archives for permanent deletion`);
-      if (failed > 0) toast.error(`${failed} archives could not be deleted`);
+      if (succeeded > 0) toast.success(tr(`Queued ${succeeded} archives for permanent deletion`, `보관 항목 ${succeeded}건의 영구 삭제를 예약했습니다`));
+      if (failed > 0) toast.error(tr(`${failed} archives could not be deleted`, `보관 항목 ${failed}건을 삭제하지 못했습니다`));
       afterAction();
     } catch (error) {
-      toast.error(`Permanent delete failed: ${(error as Error).message}`);
+      toast.error(`${tr("Permanent delete failed: ", "영구 삭제 실패: ")}${(error as Error).message}`);
       throw error;
     }
   }
@@ -1824,10 +1861,10 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
       if (archive.state === "archive_failed") await api.archiveTask(String(archive.task_id));
       if (archive.state === "restore_failed") await api.restoreTaskArchive(archive.id);
       if (archive.state === "delete_failed") await api.deleteTaskArchive(archive.id);
-      toast.success("Re-queued for processing");
+      toast.success(tr("Re-queued for processing", "처리를 다시 예약했습니다"));
       afterAction();
     } catch (error) {
-      toast.error(`Retry failed: ${(error as Error).message}`);
+      toast.error(`${tr("Retry failed: ", "재시도 실패: ")}${(error as Error).message}`);
     }
   }
 
@@ -1843,7 +1880,7 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
                 setQuery(event.target.value);
                 setPage(1);
               }}
-              placeholder="Search task name / description / ID"
+              placeholder={tr("Search task name / description / ID", "작업 이름 / 설명 / ID 검색")}
               className="pl-8"
             />
           </div>
@@ -1855,32 +1892,36 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
             }}
           >
             <SelectTrigger className="w-36">
-              <SelectValue placeholder="State" />
+              <SelectValue placeholder={tr("State", "상태")} />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value="all">All statuses</SelectItem>
-                <SelectItem value="archive_queued">Archive queued</SelectItem>
-                <SelectItem value="archiving">Archiving</SelectItem>
-                <SelectItem value="ready">Restorable</SelectItem>
-                <SelectItem value="restore_queued">Restore queued</SelectItem>
-                <SelectItem value="restoring">Restoring</SelectItem>
-                <SelectItem value="delete_queued">Delete queued</SelectItem>
-                <SelectItem value="deleting">Deleting</SelectItem>
-                <SelectItem value="archive_failed">Archive failed</SelectItem>
-                <SelectItem value="restore_failed">Restore failed</SelectItem>
-                <SelectItem value="delete_failed">Delete failed</SelectItem>
+                <SelectItem value="all">{tr("All statuses", "전체 상태")}</SelectItem>
+                <SelectItem value="archive_queued">{archiveStateLabel("archive_queued", ko)}</SelectItem>
+                <SelectItem value="archiving">{archiveStateLabel("archiving", ko)}</SelectItem>
+                <SelectItem value="ready">{archiveStateLabel("ready", ko)}</SelectItem>
+                <SelectItem value="restore_queued">{archiveStateLabel("restore_queued", ko)}</SelectItem>
+                <SelectItem value="restoring">{archiveStateLabel("restoring", ko)}</SelectItem>
+                <SelectItem value="delete_queued">{archiveStateLabel("delete_queued", ko)}</SelectItem>
+                <SelectItem value="deleting">{archiveStateLabel("deleting", ko)}</SelectItem>
+                <SelectItem value="archive_failed">{archiveStateLabel("archive_failed", ko)}</SelectItem>
+                <SelectItem value="restore_failed">{archiveStateLabel("restore_failed", ko)}</SelectItem>
+                <SelectItem value="delete_failed">{archiveStateLabel("delete_failed", ko)}</SelectItem>
               </SelectGroup>
             </SelectContent>
           </Select>
-          <span className="text-muted-foreground text-xs tabular-nums">{total} archives</span>
+          <span className="text-muted-foreground text-xs tabular-nums">
+            {tr(`${total} archives`, `보관 ${total}건`)}
+          </span>
           {selectedArchives.length > 0 && (
             <>
-              <span className="text-xs tabular-nums">{selectedArchives.length} selected</span>
+              <span className="text-xs tabular-nums">
+                {tr(`${selectedArchives.length} selected`, `${selectedArchives.length}건 선택`)}
+              </span>
               {restorable.length > 0 && (
                 <Button size="sm" variant="outline" onClick={() => void restoreMany(restorable)}>
                   <Undo2Icon data-icon="inline-start" />
-                  Restore {restorable.length}
+                  {tr(`Restore ${restorable.length}`, `${restorable.length}건 복원`)}
                 </Button>
               )}
               {deletable.length > 0 && (
@@ -1890,7 +1931,7 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
                   trigger={
                     <Button size="sm" variant="destructive">
                       <Trash2Icon data-icon="inline-start" />
-                      Permanently delete {deletable.length}
+                      {tr(`Permanently delete ${deletable.length}`, `${deletable.length}건 영구 삭제`)}
                     </Button>
                   }
                 />
@@ -1905,8 +1946,13 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
         ) : archives.length === 0 ? (
           <Empty className="mx-4 border border-dashed lg:mx-6">
             <EmptyHeader>
-              <EmptyTitle>No task archives</EmptyTitle>
-              <EmptyDescription>Paused or terminal tasks can be archived from the current task list.</EmptyDescription>
+              <EmptyTitle>{tr("No task archives", "보관된 작업이 없습니다")}</EmptyTitle>
+              <EmptyDescription>
+                {tr(
+                  "Paused or terminal tasks can be archived from the current task list.",
+                  "일시정지되었거나 종료된 작업은 현재 작업 목록에서 보관할 수 있습니다.",
+                )}
+              </EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
@@ -1919,17 +1965,17 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
                     onCheckedChange={(checked) =>
                       setSelected(checked === true ? new Set(selectable.map((archive) => archive.id)) : new Set())
                     }
-                    aria-label="Select the archives on this page"
+                    aria-label={tr("Select the archives on this page", "현재 페이지의 보관 항목 전체 선택")}
                   />
                 </TableHead>
-                <TableHead>Task</TableHead>
-                <TableHead>Original status</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Archived at</TableHead>
-                <TableHead>Compressed size</TableHead>
-                <TableHead>Data records</TableHead>
-                <TableHead className="min-w-44">State</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>{tr("Task", "작업")}</TableHead>
+                <TableHead>{tr("Original status", "원래 상태")}</TableHead>
+                <TableHead>{tr("Category", "분류")}</TableHead>
+                <TableHead>{tr("Archived at", "보관 시각")}</TableHead>
+                <TableHead>{tr("Compressed size", "압축 크기")}</TableHead>
+                <TableHead>{tr("Data records", "데이터 수")}</TableHead>
+                <TableHead className="min-w-44">{tr("State", "상태")}</TableHead>
+                <TableHead className="text-right">{tr("Actions", "관리")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -1951,13 +1997,13 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
                             return next;
                           })
                         }
-                        aria-label={`Select task archive #${archive.task_id}`}
+                        aria-label={tr(`Select task archive #${archive.task_id}`, `보관 작업 #${archive.task_id} 선택`)}
                       />
                     </TableCell>
                     <TableCell className="max-w-sm">
                       <div className="flex min-w-0 flex-col gap-0.5">
                         <span className="truncate font-medium">
-                          {archive.task_name || archive.task_description || `Task #${archive.task_id}`}
+                          {archive.task_name || archive.task_description || tr(`Task #${archive.task_id}`, `작업 #${archive.task_id}`)}
                         </span>
                         <span className="text-muted-foreground truncate text-xs">
                           #{archive.task_id} · {archive.task_description}
@@ -1967,15 +2013,15 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
                     <TableCell>
                       <StatusBadge domain="task" value={archive.original_status} dot />
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{archive.category_name || "Uncategorized"}</TableCell>
+                    <TableCell className="text-muted-foreground">{archive.category_name || tr("Uncategorized", "미분류")}</TableCell>
                     <TableCell className="text-muted-foreground whitespace-nowrap text-xs">
-                      {archiveDate(archive.archived_at || archive.requested_at)}
+                      {archiveDate(archive.archived_at || archive.requested_at, ko)}
                     </TableCell>
                     <TableCell
                       className="whitespace-nowrap text-xs"
-                      title={`Before compression: ${formatArchiveBytes(archive.original_size)}`}
+                      title={tr(`Before compression: ${formatArchiveBytes(archive.original_size)}`, `압축 전 크기: ${formatArchiveBytes(archive.original_size)}`)}
                     >
-                      {archiveCompressionLabel(archive)}
+                      {archiveCompressionLabel(archive, ko)}
                     </TableCell>
                     <TableCell className="text-xs tabular-nums">{archiveDataTotal(archive).toLocaleString()}</TableCell>
                     <TableCell>
@@ -2005,8 +2051,8 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
                             size="icon"
                             variant="ghost"
                             onClick={() => void retry(archive)}
-                            aria-label="Retry archive operation"
-                            title="Retry"
+                            aria-label={tr("Retry archive operation", "보관 작업 재시도")}
+                            title={tr("Retry", "재시도")}
                           >
                             <Undo2Icon />
                           </Button>
@@ -2016,8 +2062,8 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
                             size="icon"
                             variant="ghost"
                             onClick={() => void restoreMany([archive])}
-                            aria-label="Restore task"
-                            title="Restore task"
+                            aria-label={tr("Restore task", "작업 복원")}
+                            title={tr("Restore task", "작업 복원")}
                           >
                             <Undo2Icon />
                           </Button>
@@ -2027,7 +2073,12 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
                             archives={[archive]}
                             onConfirm={() => deleteMany([archive])}
                             trigger={
-                              <Button size="icon" variant="ghost" aria-label="Permanently delete archive" title="Permanently delete">
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                aria-label={tr("Permanently delete archive", "보관 항목 영구 삭제")}
+                                title={tr("Permanently delete", "영구 삭제")}
+                              >
                                 <Trash2Icon />
                               </Button>
                             }

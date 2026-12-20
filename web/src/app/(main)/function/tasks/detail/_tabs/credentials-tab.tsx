@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { PlusIcon, TrashIcon } from "lucide-react";
 
+import { InfoHint } from "@/components/info-hint";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -79,13 +80,15 @@ export function CredentialsTab({ taskId }: { taskId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{tr("Test accounts", "테스트 계정")}</CardTitle>
-        <CardDescription>
-          {tr(
-            "Test accounts for this task. Entries with an empty password mean the agent registers that account and records it. Agent-recorded accounts appear here automatically.",
-            "이 작업에서 사용할 테스트 계정입니다. 비밀번호를 비워 두면 Agent가 직접 가입 후 기록하며, Agent가 생성한 계정도 자동으로 표시됩니다.",
-          )}
-        </CardDescription>
+        <CardTitle className="flex items-center gap-2">
+          {tr("Test accounts", "테스트 계정")}
+          <InfoHint
+            text={tr(
+              "Test accounts for this task. Entries with an empty password mean the agent registers that account and records it. Agent-recorded accounts appear here automatically.",
+              "이 작업에서 사용할 테스트 계정입니다. 비밀번호를 비워 두면 Agent가 직접 가입 후 기록하며, Agent가 생성한 계정도 자동으로 표시됩니다.",
+            )}
+          />
+        </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {error ? <p className="text-destructive text-sm">{error}</p> : null}

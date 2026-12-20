@@ -283,7 +283,7 @@ export default function SystemSettingsPage() {
           </CardContent>
         </Card>
 
-        <Card className="md:col-span-2">
+        <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <FileTextIcon className="size-4 text-muted-foreground" />

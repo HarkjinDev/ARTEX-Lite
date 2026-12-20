@@ -217,9 +217,17 @@ export function ObservabilitySettingsTab({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="obs-retention" className="text-xs">
-                {tr("Trace Retention (days)", "Trace 보존 기간 (일)")}
-              </Label>
+              <div className="flex items-center gap-1.5">
+                <Label htmlFor="obs-retention" className="text-xs">
+                  {tr("Trace Retention (days)", "Trace 보존 기간 (일)")}
+                </Label>
+                <InfoHint
+                  text={tr(
+                    "Automatically prunes expired obs_spans only (1–365 days).",
+                    "만료된 obs_spans 데이터만 자동 정리합니다 (1~365일).",
+                  )}
+                />
+              </div>
               <Input
                 id="obs-retention"
                 type="number"
@@ -229,17 +237,20 @@ export function ObservabilitySettingsTab({
                 onChange={(e) => setRetentionDays(Number(e.target.value))}
                 className="h-8 text-xs"
               />
-              <p className="text-[11px] text-muted-foreground">
-                {tr("Automatically prunes expired ", "만료된 ")}
-                <code className="font-mono">obs_spans</code>
-                {tr(" only (1–365 days).", " 데이터만 자동 정리합니다 (1~365일).")}
-              </p>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="obs-refresh" className="text-xs">
-                {tr("Dashboard Auto Refresh", "대시보드 자동 새로고침")}
-              </Label>
+              <div className="flex items-center gap-1.5">
+                <Label htmlFor="obs-refresh" className="text-xs">
+                  {tr("Dashboard Auto Refresh", "대시보드 자동 새로고침")}
+                </Label>
+                <InfoHint
+                  text={tr(
+                    "Auto-refreshes metrics while this page is visible.",
+                    "이 화면이 열려 있는 동안 지표를 자동 갱신합니다.",
+                  )}
+                />
+              </div>
               <Select value={String(autoRefreshSec)} onValueChange={(v) => setAutoRefreshSec(Number(v))}>
                 <SelectTrigger id="obs-refresh" className="h-8 text-xs">
                   <SelectValue />
@@ -251,30 +262,29 @@ export function ObservabilitySettingsTab({
                   <SelectItem value="60">{tr("Every 60s", "60초마다")}</SelectItem>
                 </SelectContent>
               </Select>
-              <p className="text-[11px] text-muted-foreground">
-                {tr("Auto-refreshes metrics while this page is visible.", "이 화면이 열려 있는 동안 지표를 자동 갱신합니다.")}
-              </p>
             </div>
           </div>
 
           {/* Compact Storage & Cleanup Strip */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/20 px-3 py-2.5 text-xs">
-            <div className="flex items-start gap-2 text-muted-foreground">
-              <DatabaseIcon className="mt-0.5 size-3.5 shrink-0" />
-              <div className="space-y-0.5">
-                <div className="text-foreground">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <DatabaseIcon className="size-3.5 shrink-0" />
+              <div className="flex flex-wrap items-center gap-1.5 text-foreground">
+                <span>
                   <span className="font-medium">{tr("Trace spans:", "Trace Span:")}</span>{" "}
                   <span className="font-mono">{(spanTable?.rows ?? 0).toLocaleString()}</span> ({fmtBytes(spanTable?.size_bytes ?? 0)})
-                  {" · "}
+                </span>
+                <span className="text-muted-foreground">·</span>
+                <span>
                   <span className="font-medium">{tr("Total telemetry:", "전체 관측 용량:")}</span>{" "}
                   <span className="font-mono">{fmtBytes(storage?.total_bytes ?? 0)}</span>
-                </div>
-                <div className="text-[11px]">
-                  {tr(
+                </span>
+                <InfoHint
+                  text={tr(
                     `Guardrail Audit (${(auditTable?.rows ?? 0).toLocaleString()} rows) is protected and never pruned. Raw prompts/responses are never stored.`,
                     `Guardrail 감사(${(auditTable?.rows ?? 0).toLocaleString()}건)는 보호되어 삭제되지 않으며, 프롬프트/응답 원문은 저장하지 않습니다.`,
                   )}
-                </div>
+                />
               </div>
             </div>
             <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" disabled={pruning} onClick={handlePrune}>
