@@ -8,19 +8,40 @@ import { toast } from "sonner";
 import { Markdown } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { copyText } from "@/lib/utils";
 
 export function ReportTab({ taskId }: { taskId: string }) {
+  const t = useT();
+  const [reportLang, setReportLang] = React.useState<"en" | "ko" | null>(null);
   const [report, setReport] = React.useState<string>("");
   const [loading, setLoading] = React.useState(true);
   const [copied, setCopied] = React.useState(false);
 
+  // Initialize from saved System Settings report_language (defaults to "en").
   React.useEffect(() => {
+    let active = true;
+    api
+      .settings()
+      .then((s) => {
+        if (active) setReportLang(s.report_language === "ko" ? "ko" : "en");
+      })
+      .catch(() => {
+        if (active) setReportLang("en");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (!reportLang) return;
     let active = true;
     setLoading(true);
     api
-      .report(taskId)
+      .report(taskId, reportLang)
       .then((text) => {
         if (active) setReport(text);
       })
@@ -33,23 +54,24 @@ export function ReportTab({ taskId }: { taskId: string }) {
     return () => {
       active = false;
     };
-  }, [taskId]);
+  }, [taskId, reportLang]);
 
   async function copy() {
     if (!report) return;
     const ok = await copyText(report);
     if (ok) {
       setCopied(true);
-      toast.success("Markdown copied");
+      toast.success(t("report.copied"));
       setTimeout(() => setCopied(false), 1500);
     } else {
-      toast.error("Copy failed; please select the text and copy it manually");
+      toast.error(t("report.copyFailed"));
     }
   }
 
   function download() {
     if (!report) return;
-    const filename = `artex-task-${taskId}-report.md`;
+    const suffix = reportLang === "ko" ? "-ko" : "";
+    const filename = `artex-task-${taskId}-report${suffix}.md`;
     const blob = new Blob([report], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -59,7 +81,7 @@ export function ReportTab({ taskId }: { taskId: string }) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast.success(`Downloaded ${filename}`);
+    toast.success(t("report.downloaded", { filename }));
   }
 
   let content: React.ReactNode;
@@ -67,7 +89,7 @@ export function ReportTab({ taskId }: { taskId: string }) {
     content = (
       <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-16 text-muted-foreground text-sm">
         <FileTextIcon className="size-8 opacity-40" />
-        Loading…
+        {t("report.loading")}
       </div>
     );
   } else if (report) {
@@ -80,25 +102,43 @@ export function ReportTab({ taskId }: { taskId: string }) {
     content = (
       <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-16 text-muted-foreground text-sm">
         <FileTextIcon className="size-8 opacity-40" />
-        No report yet
+        {t("report.empty")}
       </div>
     );
   }
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle className="flex items-center gap-2 text-sm">
-          <FileTextIcon className="size-4" /> Penetration test report (Markdown)
+          <FileTextIcon className="size-4" /> {t("report.title")}
         </CardTitle>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            spacing={0}
+            value={reportLang ?? "en"}
+            onValueChange={(v) => {
+              if (v === "en" || v === "ko") setReportLang(v);
+            }}
+            aria-label={t("report.langLabel")}
+          >
+            <ToggleGroupItem value="en" className="h-8 px-2.5 text-xs">
+              {t("report.langEn")}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="ko" className="h-8 px-2.5 text-xs">
+              {t("report.langKo")}
+            </ToggleGroupItem>
+          </ToggleGroup>
           {report && (
             <>
               <Button size="sm" variant="outline" onClick={copy}>
-                {copied ? <CheckIcon /> : <CopyIcon />} Copy
+                {copied ? <CheckIcon /> : <CopyIcon />} {t("report.copy")}
               </Button>
               <Button size="sm" variant="outline" onClick={download}>
-                <DownloadIcon /> Download
+                <DownloadIcon /> {t("report.download")}
               </Button>
             </>
           )}

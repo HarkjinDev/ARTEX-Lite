@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { type StoreApi, useStore } from "zustand";
 
 import { type FontKey, fontRegistry } from "@/lib/fonts/registry";
+import { LOCALE_VALUES } from "@/lib/i18n/types";
 import {
   CONTENT_LAYOUT_VALUES,
   NAVBAR_STYLE_VALUES,
@@ -32,6 +33,7 @@ function readDomState(): Partial<PreferencesState> {
   const resolvedMode = root.classList.contains("dark") ? "dark" : "light";
 
   return {
+    locale: getSafeValue(root.getAttribute("data-locale"), LOCALE_VALUES),
     themeMode: themeModeAttr ?? resolvedMode,
     resolvedThemeMode: resolvedMode,
     themePreset: getSafeValue(root.getAttribute("data-theme-preset"), THEME_PRESET_VALUES),
@@ -45,6 +47,7 @@ function readDomState(): Partial<PreferencesState> {
 
 export const PreferencesStoreProvider = ({
   children,
+  locale,
   themeMode,
   themePreset,
   font,
@@ -52,6 +55,7 @@ export const PreferencesStoreProvider = ({
   navbarStyle,
 }: {
   children: React.ReactNode;
+  locale: PreferencesState["locale"];
   themeMode: PreferencesState["themeMode"];
   themePreset: PreferencesState["themePreset"];
   font: PreferencesState["font"];
@@ -60,6 +64,7 @@ export const PreferencesStoreProvider = ({
 }) => {
   const [store] = useState<StoreApi<PreferencesState>>(() =>
     createPreferencesStore({
+      locale,
       themeMode,
       themePreset,
       font,

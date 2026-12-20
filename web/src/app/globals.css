@@ -192,6 +192,15 @@ These serve as the fallback; there is no separate default.css file. */
   html[data-font="geist"] body {
     --font-sans: var(--font-geist);
   }
+  html[data-font="pretendard"] body {
+    --font-sans: var(--font-pretendard), var(--font-geist), sans-serif;
+  }
+  html[data-locale="ko"] body {
+    word-break: keep-all;
+  }
+  html[data-locale="ko"][data-font="geist"] body {
+    --font-sans: var(--font-pretendard), var(--font-geist), sans-serif;
+  }
   html[data-font="raleway"] body {
     --font-sans: var(--font-raleway);
   }

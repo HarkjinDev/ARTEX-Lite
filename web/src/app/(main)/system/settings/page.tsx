@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { ChevronRightIcon, CpuIcon, GlobeIcon, KeyboardIcon, SearchIcon } from "lucide-react";
+import { ChevronRightIcon, CpuIcon, FileTextIcon, GlobeIcon, KeyboardIcon, SearchIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -12,14 +12,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api } from "@/lib/api";
 import { CHAT_SEND_MODE_OPTIONS, type ChatSendMode, setChatSendMode, useChatSendMode } from "@/lib/chat-send-mode";
+import { useT } from "@/lib/i18n";
 import type { Settings } from "@/lib/types";
 
 export default function SystemSettingsPage() {
+  const t = useT();
   const [loaded, setLoaded] = React.useState(false);
   const [workers, setWorkers] = React.useState("3");
   const [savingWorkers, setSavingWorkers] = React.useState(false);
+  const [reportLang, setReportLang] = React.useState<"en" | "ko">("en");
+  const [savingReportLang, setSavingReportLang] = React.useState(false);
 
   // Advanced: Web search
   const [webSearch, setWebSearch] = React.useState(false);
@@ -46,6 +51,7 @@ export default function SystemSettingsPage() {
 
   const apply = React.useCallback((s: Settings) => {
     setWorkers(String(s.workers ?? 3));
+    setReportLang(s.report_language === "ko" ? "ko" : "en");
     setWebSearch(!!s.web_search_enabled);
     setBackend(s.web_search_backend || "ddgs");
     setBraveKeySet(!!s.brave_key_set);
@@ -62,6 +68,19 @@ export default function SystemSettingsPage() {
       .catch(() => undefined)
       .finally(() => setLoaded(true));
   }, [apply]);
+
+  const saveReportLang = (next: "en" | "ko" | "") => {
+    if (!next || next === reportLang) return;
+    setSavingReportLang(true);
+    api
+      .setSettings({ report_language: next })
+      .then((s) => {
+        apply(s);
+        toast.success(t("settings.reportLang.saved"));
+      })
+      .catch((e) => toast.error("Save failed: " + (e as Error).message))
+      .finally(() => setSavingReportLang(false));
+  };
 
   const saveWorkers = () => {
     const n = Number(workers);
@@ -249,6 +268,35 @@ export default function SystemSettingsPage() {
                 ))}
               </SelectContent>
             </Select>
+          </CardContent>
+        </Card>
+
+        <Card className="md:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <FileTextIcon className="size-4 text-muted-foreground" />
+              {t("settings.reportLang.title")}
+            </CardTitle>
+            <CardDescription>{t("settings.reportLang.desc")}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center justify-between gap-3">
+            <Label className="text-sm font-normal text-muted-foreground">{t("report.langLabel")}</Label>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              spacing={0}
+              value={reportLang}
+              disabled={!loaded || savingReportLang}
+              onValueChange={(v) => saveReportLang(v as "en" | "ko" | "")}
+            >
+              <ToggleGroupItem value="en" className="px-4 text-xs">
+                {t("report.langEn")}
+              </ToggleGroupItem>
+              <ToggleGroupItem value="ko" className="px-4 text-xs">
+                {t("report.langKo")}
+              </ToggleGroupItem>
+            </ToggleGroup>
           </CardContent>
         </Card>
       </div>

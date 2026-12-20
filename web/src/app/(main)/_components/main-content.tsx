@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { api } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 import { LayoutControls } from "./sidebar/layout-controls";
@@ -28,6 +29,7 @@ function isFullBleed(pathname: string) {
 }
 
 export function MainContent({ children }: { children: ReactNode }) {
+  const t = useT();
   const pathname = usePathname();
   const [version, setVersion] = useState("");
 
@@ -63,10 +65,12 @@ export function MainContent({ children }: { children: ReactNode }) {
           </div>
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="hidden text-[11px] sm:inline-flex">
-              ARTEX Lite · Local
+              {t("topbar.localBadge")}
             </Badge>
             {version && (
-              <span className="font-medium text-muted-foreground text-xs tabular-nums">Version · {version}</span>
+              <span className="font-medium text-muted-foreground text-xs tabular-nums">
+                {t("topbar.version")} · {version}
+              </span>
             )}
             <LayoutControls />
             <ThemeSwitcher />

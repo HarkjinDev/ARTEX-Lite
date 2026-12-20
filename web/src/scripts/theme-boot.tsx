@@ -10,6 +10,7 @@ import { PREFERENCE_DEFAULTS, PREFERENCE_PERSISTENCE } from "@/lib/preferences/p
 
 export function ThemeBootScript() {
   const persistence = JSON.stringify({
+    locale: PREFERENCE_PERSISTENCE.locale,
     theme_mode: PREFERENCE_PERSISTENCE.theme_mode,
     theme_preset: PREFERENCE_PERSISTENCE.theme_preset,
     font: PREFERENCE_PERSISTENCE.font,
@@ -20,6 +21,7 @@ export function ThemeBootScript() {
   });
 
   const defaults = JSON.stringify({
+    locale: PREFERENCE_DEFAULTS.locale,
     theme_mode: PREFERENCE_DEFAULTS.theme_mode,
     theme_preset: PREFERENCE_DEFAULTS.theme_preset,
     font: PREFERENCE_DEFAULTS.font,
@@ -70,6 +72,7 @@ export function ThemeBootScript() {
           return value;
         }
 
+        var rawLocale = readPreference("locale", DEFAULTS.locale);
         var rawMode = readPreference("theme_mode", DEFAULTS.theme_mode);
         var rawPreset = readPreference("theme_preset", DEFAULTS.theme_preset);
         var rawFont = readPreference("font", DEFAULTS.font);
@@ -78,6 +81,7 @@ export function ThemeBootScript() {
         var rawSidebarVariant = readPreference("sidebar_variant", DEFAULTS.sidebar_variant);
         var rawSidebarCollapsible = readPreference("sidebar_collapsible", DEFAULTS.sidebar_collapsible);
 
+        var locale = rawLocale === "ko" || rawLocale === "en" ? rawLocale : DEFAULTS.locale;
         var isValidMode = rawMode === "dark" || rawMode === "light" || rawMode === "system";
         var mode = isValidMode ? rawMode : DEFAULTS.theme_mode;
         var resolvedMode =
@@ -92,6 +96,8 @@ export function ThemeBootScript() {
         var sidebarCollapsible = rawSidebarCollapsible || DEFAULTS.sidebar_collapsible;
 
         root.classList.toggle("dark", resolvedMode === "dark");
+        root.setAttribute("lang", locale);
+        root.setAttribute("data-locale", locale);
         root.setAttribute("data-theme-mode", mode);
         root.setAttribute("data-theme-preset", preset);
         root.setAttribute("data-font", font);

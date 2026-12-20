@@ -20,6 +20,7 @@ type Input struct {
 	AssetCounts map[string]int
 	Findings    []*db.Node
 	Coverage    *db.CoverageLedger // nil when the task's coverage feature is off
+	Language    string             // "en" (default) or "ko"
 
 	// Quality carries the standalone findings-row data (poe level, verification
 	// state, the two attestations, both evidence versions and the reporter-written
@@ -65,15 +66,28 @@ var sevRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3, ""
 
 // Markdown renders the report.
 func Markdown(in Input) string {
+	ko := strings.EqualFold(strings.TrimSpace(in.Language), "ko")
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Penetration Test Report — %s\n\n", nz(in.Title, "Unnamed task"))
-	fmt.Fprintf(&b, "- **Task goal**: %s\n", nz(in.Goal, "(unspecified)"))
-	fmt.Fprintf(&b, "- **Generated at**: %s\n\n", in.GeneratedAt.Format("2006-01-02 15:04:05"))
+	if ko {
+		fmt.Fprintf(&b, "# 보안 취약점 점검 보고서 — %s\n\n", nz(in.Title, "이름 없는 작업"))
+		fmt.Fprintf(&b, "- **작업 목표**: %s\n", nz(in.Goal, "(미지정)"))
+		fmt.Fprintf(&b, "- **생성 시각**: %s\n\n", in.GeneratedAt.Format("2006-01-02 15:04:05"))
+	} else {
+		fmt.Fprintf(&b, "# Penetration Test Report — %s\n\n", nz(in.Title, "Unnamed task"))
+		fmt.Fprintf(&b, "- **Task goal**: %s\n", nz(in.Goal, "(unspecified)"))
+		fmt.Fprintf(&b, "- **Generated at**: %s\n\n", in.GeneratedAt.Format("2006-01-02 15:04:05"))
+	}
 
 	// summary
-	fmt.Fprintf(&b, "## Summary\n\n")
-	fmt.Fprintf(&b, "- Confirmed findings: **%d**\n", len(in.Findings))
-	fmt.Fprintf(&b, "- Assets: ")
+	if ko {
+		fmt.Fprintf(&b, "## 요약\n\n")
+		fmt.Fprintf(&b, "- 확인된 취약점: **%d**건\n", len(in.Findings))
+		fmt.Fprintf(&b, "- 자산: ")
+	} else {
+		fmt.Fprintf(&b, "## Summary\n\n")
+		fmt.Fprintf(&b, "- Confirmed findings: **%d**\n", len(in.Findings))
+		fmt.Fprintf(&b, "- Assets: ")
+	}
 	var types []string
 	for t := range in.AssetCounts {
 		types = append(types, t)
@@ -88,9 +102,17 @@ func Markdown(in Input) string {
 	b.WriteString("\n\n")
 
 	// findings
-	fmt.Fprintf(&b, "## Findings\n\n")
+	if ko {
+		fmt.Fprintf(&b, "## 발견된 취약점\n\n")
+	} else {
+		fmt.Fprintf(&b, "## Findings\n\n")
+	}
 	if len(in.Findings) == 0 {
-		b.WriteString("_No vulnerabilities confirmed this time._\n\n")
+		if ko {
+			b.WriteString("_이번 점검에서 확인된 취약점이 없습니다._\n\n")
+		} else {
+			b.WriteString("_No vulnerabilities confirmed this time._\n\n")
+		}
 	} else {
 		fs := make([]findingView, 0, len(in.Findings))
 		for _, n := range in.Findings {
@@ -100,29 +122,53 @@ func Markdown(in Input) string {
 		}
 		sort.SliceStable(fs, func(i, j int) bool { return sevRank[fs[i].Severity] < sevRank[fs[j].Severity] })
 		for i, f := range fs {
-			fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, strings.ToUpper(nz(f.Severity, "info")), nz(f.Name, nz(f.VulnClass, "Uncategorized")))
+			fallbackName := "Uncategorized"
+			if ko {
+				fallbackName = "미분류"
+			}
+			fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, strings.ToUpper(nz(f.Severity, "info")), nz(f.Name, nz(f.VulnClass, fallbackName)))
 			fmt.Fprintf(&b, "%s\n\n", nz(f.Summary, ""))
 			b.WriteString(qualityBullets(f.Q, true)) // honest proof strength, including its gaps
 			if f.PoC != "" {
-				fmt.Fprintf(&b, "**PoC / Evidence:**\n\n```\n%s\n```\n\n", f.PoC)
+				if ko {
+					fmt.Fprintf(&b, "**PoC / 증적:**\n\n```\n%s\n```\n\n", f.PoC)
+				} else {
+					fmt.Fprintf(&b, "**PoC / Evidence:**\n\n```\n%s\n```\n\n", f.PoC)
+				}
 			}
 			b.WriteString(qualityNarrative(f.Q)) // why it holds / what failed, only when written
 			// The same warning, from the same helper, that the findings export prints: a
 			// report written against older evidence is stale on both surfaces or on neither.
 			b.WriteString(staleReportNotice(f.Q.ReportStale()))
-			b.WriteString(detailedReport(f.Q.Report, "**Detailed report:**"))
+			if ko {
+				b.WriteString(detailedReport(f.Q.Report, "**상세 보고서:**"))
+			} else {
+				b.WriteString(detailedReport(f.Q.Report, "**Detailed report:**"))
+			}
 		}
 	}
 
 	if c := in.Coverage; c != nil {
-		fmt.Fprintf(&b, "## Coverage gaps\n\n")
-		if c.Completeness != nil {
-			fmt.Fprintf(&b, "- **Completeness**: %s. %s\n", c.Completeness.State, c.Completeness.Caveat)
+		if ko {
+			fmt.Fprintf(&b, "## 점검 미커버 영역\n\n")
+			if c.Completeness != nil {
+				fmt.Fprintf(&b, "- **완전성**: %s. %s\n", c.Completeness.State, c.Completeness.Caveat)
+			}
+			fmt.Fprintf(&b, "- 원장 항목: %d, 미점검 항목: %d\n", len(c.Entries), len(c.Gaps))
+		} else {
+			fmt.Fprintf(&b, "## Coverage gaps\n\n")
+			if c.Completeness != nil {
+				fmt.Fprintf(&b, "- **Completeness**: %s. %s\n", c.Completeness.State, c.Completeness.Caveat)
+			}
+			fmt.Fprintf(&b, "- Ledger entries: %d, open gaps: %d\n", len(c.Entries), len(c.Gaps))
 		}
-		fmt.Fprintf(&b, "- Ledger entries: %d, open gaps: %d\n", len(c.Entries), len(c.Gaps))
 		for i, g := range c.Gaps {
 			if i == reportMaxGaps {
-				fmt.Fprintf(&b, "- and %d more (see the coverage API)\n", len(c.Gaps)-reportMaxGaps)
+				if ko {
+					fmt.Fprintf(&b, "- 외 %d건 추가 (Coverage API 참조)\n", len(c.Gaps)-reportMaxGaps)
+				} else {
+					fmt.Fprintf(&b, "- and %d more (see the coverage API)\n", len(c.Gaps)-reportMaxGaps)
+				}
 				break
 			}
 			fmt.Fprintf(&b, "- %s\n", g)

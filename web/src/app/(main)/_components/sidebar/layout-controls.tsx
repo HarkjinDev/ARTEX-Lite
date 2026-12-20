@@ -8,10 +8,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { type FontKey, fontOptions } from "@/lib/fonts/registry";
+import { type Locale, useT } from "@/lib/i18n";
 import type { ContentLayout, NavbarStyle, SidebarCollapsible, SidebarVariant } from "@/lib/preferences/layout";
 import {
   applyContentLayout,
   applyFont,
+  applyLocale,
   applyNavbarStyle,
   applySidebarCollapsible,
   applySidebarVariant,
@@ -23,6 +25,9 @@ import { applyThemePreset } from "@/lib/preferences/theme-utils";
 import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
 export function LayoutControls() {
+  const t = useT();
+  const locale = usePreferencesStore((s) => s.locale);
+  const setLocale = usePreferencesStore((s) => s.setLocale);
   const themeMode = usePreferencesStore((s) => s.themeMode);
   const resolvedThemeMode = usePreferencesStore((s) => s.resolvedThemeMode);
   const setThemeMode = usePreferencesStore((s) => s.setThemeMode);
@@ -86,7 +91,27 @@ export function LayoutControls() {
     void persistPreference("font", value);
   };
 
+  const onLocaleChange = (next: Locale | "") => {
+    if (!next) return;
+    applyLocale(next);
+    setLocale(next);
+    void persistPreference("locale", next);
+    // Auto-select Pretendard for Korean (and restore Geist for English when on default pair).
+    if (next === "ko" && font === "geist") {
+      applyFont("pretendard");
+      setFont("pretendard");
+      void persistPreference("font", "pretendard");
+    } else if (next === "en" && font === "pretendard") {
+      applyFont("geist");
+      setFont("geist");
+      void persistPreference("font", "geist");
+    }
+  };
+
   const handleRestore = () => {
+    applyLocale(PREFERENCE_DEFAULTS.locale);
+    setLocale(PREFERENCE_DEFAULTS.locale);
+    void persistPreference("locale", PREFERENCE_DEFAULTS.locale);
     onThemePresetChange(PREFERENCE_DEFAULTS.theme_preset);
     onThemeModeChange(PREFERENCE_DEFAULTS.theme_mode);
     onContentLayoutChange(PREFERENCE_DEFAULTS.content_layout);
@@ -99,19 +124,39 @@ export function LayoutControls() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button size="icon">
+        <Button size="icon" aria-label={t("prefs.title")}>
           <Settings />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end">
         <div className="flex flex-col gap-5">
           <div className="space-y-1.5">
-            <h4 className="font-medium text-sm leading-none">Preferences</h4>
-            <p className="text-muted-foreground text-xs">Customize your dashboard layout preferences.</p>
+            <h4 className="font-medium text-sm leading-none">{t("prefs.title")}</h4>
+            <p className="text-muted-foreground text-xs">{t("prefs.description")}</p>
           </div>
           <div className="space-y-3 **:data-[slot=toggle-group]:w-full **:data-[slot=toggle-group-item]:flex-1 **:data-[slot=toggle-group-item]:text-xs">
             <div className="space-y-1">
-              <Label className="font-medium text-xs">Theme Preset</Label>
+              <Label className="font-medium text-xs">{t("prefs.language")}</Label>
+              <ToggleGroup
+                size="sm"
+                spacing={0}
+                variant="outline"
+                type="single"
+                value={locale}
+                onValueChange={(v) => onLocaleChange(v as Locale | "")}
+              >
+                <ToggleGroupItem value="en" aria-label="Switch to English">
+                  English
+                </ToggleGroupItem>
+                <ToggleGroupItem value="ko" aria-label="Switch to Korean">
+                  한국어
+                </ToggleGroupItem>
+              </ToggleGroup>
+              <p className="text-[11px] leading-snug text-muted-foreground">{t("prefs.languageHint")}</p>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="font-medium text-xs">{t("prefs.themePreset")}</Label>
               <Select value={themePreset} onValueChange={onThemePresetChange}>
                 <SelectTrigger size="sm" className="w-full text-xs">
                   <SelectValue placeholder="Preset" />
@@ -136,7 +181,7 @@ export function LayoutControls() {
             </div>
 
             <div className="space-y-1">
-              <Label className="font-medium text-xs">Fonts</Label>
+              <Label className="font-medium text-xs">{t("prefs.fonts")}</Label>
               <Select value={font} onValueChange={onFontChange}>
                 <SelectTrigger size="sm" className="w-full text-xs">
                   <SelectValue placeholder="Select font" />
@@ -154,7 +199,7 @@ export function LayoutControls() {
             </div>
 
             <div className="space-y-1">
-              <Label className="font-medium text-xs">Theme Mode</Label>
+              <Label className="font-medium text-xs">{t("prefs.themeMode")}</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -164,19 +209,19 @@ export function LayoutControls() {
                 onValueChange={onThemeModeChange}
               >
                 <ToggleGroupItem value="light" aria-label="Toggle light">
-                  Light
+                  {t("prefs.themeMode.light")}
                 </ToggleGroupItem>
                 <ToggleGroupItem value="dark" aria-label="Toggle dark">
-                  Dark
+                  {t("prefs.themeMode.dark")}
                 </ToggleGroupItem>
                 <ToggleGroupItem value="system" aria-label="Toggle system">
-                  System
+                  {t("prefs.themeMode.system")}
                 </ToggleGroupItem>
               </ToggleGroup>
             </div>
 
             <div className="space-y-1">
-              <Label className="font-medium text-xs">Page Layout</Label>
+              <Label className="font-medium text-xs">{t("prefs.pageLayout")}</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -186,16 +231,16 @@ export function LayoutControls() {
                 onValueChange={onContentLayoutChange}
               >
                 <ToggleGroupItem value="centered" aria-label="Toggle centered">
-                  Centered
+                  {t("prefs.pageLayout.centered")}
                 </ToggleGroupItem>
                 <ToggleGroupItem value="full-width" aria-label="Toggle full-width">
-                  Full Width
+                  {t("prefs.pageLayout.fullWidth")}
                 </ToggleGroupItem>
               </ToggleGroup>
             </div>
 
             <div className="space-y-1">
-              <Label className="font-medium text-xs">Navbar Behavior</Label>
+              <Label className="font-medium text-xs">{t("prefs.navbarBehavior")}</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -205,16 +250,16 @@ export function LayoutControls() {
                 onValueChange={onNavbarStyleChange}
               >
                 <ToggleGroupItem value="sticky" aria-label="Toggle sticky">
-                  Sticky
+                  {t("prefs.navbarBehavior.sticky")}
                 </ToggleGroupItem>
                 <ToggleGroupItem value="scroll" aria-label="Toggle scroll">
-                  Scroll
+                  {t("prefs.navbarBehavior.scroll")}
                 </ToggleGroupItem>
               </ToggleGroup>
             </div>
 
             <div className="space-y-1">
-              <Label className="font-medium text-xs">Sidebar Style</Label>
+              <Label className="font-medium text-xs">{t("prefs.sidebarStyle")}</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -224,19 +269,19 @@ export function LayoutControls() {
                 onValueChange={onSidebarStyleChange}
               >
                 <ToggleGroupItem value="inset" aria-label="Toggle inset">
-                  Inset
+                  {t("prefs.sidebarStyle.inset")}
                 </ToggleGroupItem>
                 <ToggleGroupItem value="sidebar" aria-label="Toggle sidebar">
-                  Sidebar
+                  {t("prefs.sidebarStyle.sidebar")}
                 </ToggleGroupItem>
                 <ToggleGroupItem value="floating" aria-label="Toggle floating">
-                  Floating
+                  {t("prefs.sidebarStyle.floating")}
                 </ToggleGroupItem>
               </ToggleGroup>
             </div>
 
             <div className="space-y-1">
-              <Label className="font-medium text-xs">Sidebar Collapse Mode</Label>
+              <Label className="font-medium text-xs">{t("prefs.sidebarCollapse")}</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -246,16 +291,16 @@ export function LayoutControls() {
                 onValueChange={onSidebarCollapseModeChange}
               >
                 <ToggleGroupItem value="icon" aria-label="Toggle icon">
-                  Icon
+                  {t("prefs.sidebarCollapse.icon")}
                 </ToggleGroupItem>
                 <ToggleGroupItem value="offcanvas" aria-label="Toggle offcanvas">
-                  OffCanvas
+                  {t("prefs.sidebarCollapse.offcanvas")}
                 </ToggleGroupItem>
               </ToggleGroup>
             </div>
 
             <Button type="button" size="sm" variant="outline" className="w-full text-xs" onClick={handleRestore}>
-              Restore Defaults
+              {t("prefs.restoreDefaults")}
             </Button>
           </div>
         </div>

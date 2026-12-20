@@ -4,6 +4,12 @@ import localFont from "next/font/local";
 import { GeistPixelSquare } from "geist/font/pixel";
 
 const geist = localFont({ src: "../../../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2", variable: "--font-geist" });
+const pretendard = localFont({
+  src: "./PretendardVariable.woff2",
+  weight: "100 900",
+  display: "swap",
+  variable: "--font-pretendard",
+});
 const inter = localFont({ src: "../../../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2", variable: "--font-inter" });
 const notoSans = localFont({ src: "../../../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2", variable: "--font-noto-sans" });
 const roboto = localFont({ src: "../../../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2", variable: "--font-roboto" });
@@ -23,6 +29,7 @@ const jetBrainsMono = localFont({ src: "../../../node_modules/geist/dist/fonts/g
 
 export const fontRegistry = {
   geist: { label: "Geist", font: geist },
+  pretendard: { label: "Pretendard (프리텐다드)", font: pretendard },
   inter: { label: "Inter", font: inter },
   notoSans: { label: "Noto Sans", font: notoSans },
   nunitoSans: { label: "Nunito Sans", font: nunitoSans },

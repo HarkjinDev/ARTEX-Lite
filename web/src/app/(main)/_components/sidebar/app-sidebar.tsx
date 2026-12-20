@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 
 import { useShallow } from "zustand/react/shallow";
@@ -14,12 +15,14 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { APP_CONFIG } from "@/config/app-config";
+import { useT } from "@/lib/i18n";
 import { sidebarItems } from "@/navigation/sidebar/sidebar-items";
 import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
 import { NavMain } from "./nav-main";
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+  const t = useT();
   const { sidebarVariant, sidebarCollapsible, isSynced } = usePreferencesStore(
     useShallow((s) => ({
       sidebarVariant: s.sidebarVariant,
@@ -30,6 +33,19 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   const variant = isSynced ? sidebarVariant : props.variant;
   const collapsible = isSynced ? sidebarCollapsible : props.collapsible;
+
+  const localizedItems = React.useMemo(
+    () =>
+      sidebarItems.map((group) => ({
+        ...group,
+        label: group.labelKey ? t(group.labelKey) : group.label,
+        items: group.items.map((item) => ({
+          ...item,
+          title: item.titleKey ? t(item.titleKey) : item.title,
+        })),
+      })),
+    [t],
+  );
 
   return (
     <Sidebar {...props} variant={variant} collapsible={collapsible}>
@@ -47,11 +63,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={sidebarItems} />
+        <NavMain items={localizedItems} />
       </SidebarContent>
       <SidebarFooter>
         <div className="px-2 py-1.5 text-[11px] text-muted-foreground group-data-[collapsible=icon]:hidden">
-          Local · Loopback Only · Guardrail Active
+          {t("sidebar.footer")}
         </div>
       </SidebarFooter>
     </Sidebar>

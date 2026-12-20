@@ -214,6 +214,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	// override row, agents keep their built-in defaults — behavior is unchanged.
 	if m.pg != nil {
 		s.initObservability(ctx)
+		agent.SetReportLanguageOverride(s.reportLanguage)
 		agent.SetPromptOverride(func(key string) (string, bool) {
 			a, err := m.pg.GetAgentByKey(key)
 			if err != nil || a == nil {
@@ -3836,8 +3837,22 @@ func (s *Server) settingsPayload() map[string]any {
 		"notify_summary_max_runes": limits.SummaryRunes,
 		"notify_assets_max_shown":  limits.AssetsShown,
 		// Effective target noise profile (off by default): the stored setting, else ARTEX_NOISE_PROFILE.
-		"noise_profile": egress.CurrentProfile().Name,
+		"noise_profile":   egress.CurrentProfile().Name,
+		"report_language": s.reportLanguage(),
 	}
+}
+
+const settingReportLanguage = "report_language"
+
+func (s *Server) reportLanguage() string {
+	if s.m == nil || s.m.pg == nil {
+		return "en"
+	}
+	v, ok, _ := s.m.pg.GetSetting(settingReportLanguage)
+	if ok && strings.EqualFold(strings.TrimSpace(v), "ko") {
+		return "ko"
+	}
+	return "en"
 }
 
 // notifyPublicBaseURL reads the external address used in push backlinks.
@@ -3915,7 +3930,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		NotifySummaryMaxRunes *int `json:"notify_summary_max_runes"`
 		NotifyAssetsMaxShown  *int `json:"notify_assets_max_shown"`
 		// Target noise profile: off|quiet|balanced|aggressive; null = unchanged. Applies to the next request, no agent rebuild.
-		NoiseProfile *string `json:"noise_profile"`
+		NoiseProfile   *string `json:"noise_profile"`
+		ReportLanguage *string `json:"report_language"` // "en" | "ko" (default "en"); affects reporter agent + Markdown report template only
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, err.Error())
@@ -3938,6 +3954,17 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		egress.SetProfile(noise)
+	}
+	if req.ReportLanguage != nil {
+		lang := strings.ToLower(strings.TrimSpace(*req.ReportLanguage))
+		if lang != "en" && lang != "ko" {
+			writeErr(w, 400, "report_language must be en or ko")
+			return
+		}
+		if err := s.m.pg.SetSetting(settingReportLanguage, lang); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
 	}
 	// A masked placeholder echoed back keeps the stored secret, like null.
 	req.BraveKey, req.TavilyKey, req.KeenableKey = keepIfMasked(req.BraveKey), keepIfMasked(req.TavilyKey), keepIfMasked(req.KeenableKey)
@@ -4459,10 +4486,14 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	lang := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("lang")))
+	if lang != "en" && lang != "ko" {
+		lang = s.reportLanguage()
+	}
 	md := report.Markdown(report.Input{
 		Title: t.Description, Goal: t.Goal, GeneratedAt: time.Now(),
 		AssetCounts: counts, Findings: findings, Coverage: ledger,
-		Quality: quality,
+		Quality: quality, Language: lang,
 	})
 	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 	w.WriteHeader(200)

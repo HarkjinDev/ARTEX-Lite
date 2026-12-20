@@ -1,4 +1,6 @@
-import { cn } from "@/lib/utils";
+"use client";
+
+import { type TranslationKey, useT } from "@/lib/i18n";
 import {
   statusMeta,
   toneClasses,
@@ -6,6 +8,7 @@ import {
   type StatusDomain,
   type Tone,
 } from "@/lib/status";
+import { cn } from "@/lib/utils";
 
 export function StatusBadge({
   domain,
@@ -18,7 +21,11 @@ export function StatusBadge({
   dot?: boolean;
   className?: string;
 }) {
+  const t = useT();
   const meta = statusMeta(domain, value);
+  const key = `status.${domain}.${value}` as TranslationKey;
+  const translated = t(key);
+  const label = translated === key ? meta.label : translated;
   return (
     <span
       className={cn(
@@ -30,7 +37,7 @@ export function StatusBadge({
       {dot && (
         <span className={cn("size-1.5 rounded-full", toneDot[meta.tone])} />
       )}
-      {meta.label}
+      {label}
     </span>
   );
 }

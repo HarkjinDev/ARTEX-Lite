@@ -4,6 +4,8 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/Autumn-27/artex/db"
@@ -87,6 +89,35 @@ func chatWorkDirSpec(workDir string) string {
 // Every chat agent, built-in or custom, can read target-derived content through
 // WebFetch or Bash, so all of them get the code-owned untrusted-content tail
 // after the editable body.
+var (
+	reportLangMu       sync.RWMutex
+	reportLangOverride func() string
+)
+
+// SetReportLanguageOverride wires a runtime resolver returning "en" or "ko"
+// for the reporter agent's output language. Internal exploration agents
+// (goals/planner/worker/mainagent) never read this and always stay in English.
+func SetReportLanguageOverride(fn func() string) {
+	reportLangMu.Lock()
+	reportLangOverride = fn
+	reportLangMu.Unlock()
+}
+
+func resolveReportLanguage() string {
+	reportLangMu.RLock()
+	fn := reportLangOverride
+	reportLangMu.RUnlock()
+	if fn == nil {
+		return "en"
+	}
+	if strings.EqualFold(strings.TrimSpace(fn()), "ko") {
+		return "ko"
+	}
+	return "en"
+}
+
+const reporterKoreanOutputTail = "\n\n[Output Language — Korean]\nWrite the vulnerability report narrative, executive summary, impact analysis, and remediation steps in clear, professional Korean (한국어). Keep technical terms (SQLi, IDOR, BOLA, XSS, SSRF, JWT, API, HTTP, MCP, CWE/CVE IDs), URLs, endpoints, HTTP requests/responses, PoC commands, and code blocks verbatim in English."
+
 func chatSystem(agentKey, dataDir, workDir string) string {
 	fallback := DefaultAssistantPrompt
 	if agentKey == TaskGuidelineAgentKey {
@@ -95,6 +126,9 @@ func chatSystem(agentKey, dataDir, workDir string) string {
 	body := renderSystem(agentKey, fallback, chatVars{DataDir: dataDir, Now: nowStr()})
 	if agentKey == TaskGuidelineAgentKey {
 		return body
+	}
+	if agentKey == "reporter" && resolveReportLanguage() == "ko" {
+		body += reporterKoreanOutputTail
 	}
 	body += untrustedContentTail(body)
 	return body + chatWorkDirSpec(workDir) + noiseProfileBlock()
