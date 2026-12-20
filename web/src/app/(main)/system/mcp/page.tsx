@@ -434,7 +434,7 @@ export default function MCPPage() {
         <p className="text-muted-foreground text-sm">External MCP tool servers · manage agent access in Agent</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <button
           type="button"
           onClick={openAdd}
@@ -448,29 +448,17 @@ export default function MCPPage() {
           <Card
             key={s.id}
             onClick={() => openEdit(s)}
-            className="hover:border-primary/60 cursor-pointer gap-3 transition hover:shadow-sm"
+            className="hover:border-primary/60 cursor-pointer gap-3 overflow-hidden transition hover:shadow-sm"
           >
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <ServerIcon className="text-muted-foreground size-4 shrink-0" />
-                <CardTitle className="truncate text-base">{s.name}</CardTitle>
-                <Badge variant="outline" className="uppercase">
-                  {s.transport}
-                </Badge>
-                {s.last_connect_ok === false ? (
-                  <Badge variant="destructive" className="max-w-55 truncate font-normal" title={s.last_connect_err ?? "connect failed"}>
-                    down: {s.last_connect_err ? s.last_connect_err.slice(0, 60) : "connect failed"}
-                  </Badge>
-                ) : s.last_connect_ok === true ? (
-                  <Badge variant="secondary" className="font-normal">
-                    ok {s.last_connect_at ? new Date(s.last_connect_at).toLocaleTimeString() : ""}
-                  </Badge>
-                ) : (
-                  <Badge variant="outline" className="text-muted-foreground font-normal">
-                    not connected yet
-                  </Badge>
-                )}
-                <div className="ml-auto flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+            <CardHeader className="gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <ServerIcon className="text-muted-foreground size-4 shrink-0" />
+                  <CardTitle className="truncate text-base" title={s.name}>
+                    {s.name}
+                  </CardTitle>
+                </div>
+                <div className="flex shrink-0 items-center gap-2" onClick={(e) => e.stopPropagation()}>
                   <Switch
                     checked={s.enabled}
                     onCheckedChange={() => toggleEnabled(s)}
@@ -479,12 +467,31 @@ export default function MCPPage() {
                   <Button
                     size="icon"
                     variant="outline"
+                    className="size-8"
                     aria-label="Delete"
                     onClick={() => removeServer(s)}
                   >
-                    <Trash2Icon className="text-destructive" />
+                    <Trash2Icon className="size-4 text-destructive" />
                   </Button>
                 </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant="outline" className="text-[11px] uppercase">
+                  {s.transport}
+                </Badge>
+                {s.last_connect_ok === false ? (
+                  <Badge variant="destructive" className="max-w-full truncate text-[11px] font-normal" title={s.last_connect_err ?? "connect failed"}>
+                    down: {s.last_connect_err ? s.last_connect_err.slice(0, 60) : "connect failed"}
+                  </Badge>
+                ) : s.last_connect_ok === true ? (
+                  <Badge variant="secondary" className="text-[11px] font-normal">
+                    ok {s.last_connect_at ? new Date(s.last_connect_at).toLocaleTimeString() : ""}
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="text-muted-foreground text-[11px] font-normal">
+                    not connected yet
+                  </Badge>
+                )}
               </div>
             </CardHeader>
             <CardContent className="grid gap-3">
