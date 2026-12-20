@@ -8,10 +8,12 @@ import (
 	"encoding/json"
 	"iter"
 	"log"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/obstrace"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/transcript"
 )
@@ -308,6 +310,39 @@ func (r *Recorder) recordUsage(ctx context.Context, taskID string, expID int64, 
 	if err != nil {
 		log.Printf("[llmusage] insert: %v", err)
 	}
+	// Emit OpenTelemetry GenAI-compatible LLM span into obs_spans (best-effort).
+	now := time.Now().UTC()
+	dur := max(0, latencyMs)
+	start := now.Add(-time.Duration(dur) * time.Millisecond)
+	tid, _ := strconv.ParseInt(strings.TrimSpace(taskID), 10, 64)
+	lane := strings.TrimSpace(worker)
+	if lane == "" {
+		lane = "chat/other"
+	}
+	spanStatus := "ok"
+	if status != "ok" {
+		spanStatus = "error"
+	}
+	modelName := r.model
+	if modelName == "" {
+		modelName = "unknown"
+	}
+	obstrace.RecordInstant(ctx, obstrace.SpanInput{
+		TaskID:    tid,
+		SessionID: transcript.SessionIDFrom(ctx),
+		AgentLane: lane,
+		Kind:      "llm",
+		Name:      "LLM · " + modelName,
+		Attrs: map[string]any{
+			"gen_ai.request.model":                     modelName,
+			"gen_ai.usage.input_tokens":                usage.InputTokens,
+			"gen_ai.usage.output_tokens":               usage.OutputTokens,
+			"gen_ai.usage.cache_read.input_tokens":     usage.CacheReadTokens,
+			"gen_ai.usage.cache_creation.input_tokens": usage.CacheWriteTokens,
+			"artex.profile":                            r.prof,
+			"artex.worker":                             lane,
+		},
+	}, start, now, spanStatus)
 }
 
 // record persists one LLM call to PostgreSQL before the provider stream returns.

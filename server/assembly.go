@@ -7,10 +7,12 @@ import (
 	"log"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/liteguard"
+	"github.com/Autumn-27/artex/obstrace"
 	"github.com/Autumn-27/artex/traffic"
 	"github.com/Autumn-27/norma/skill"
 	actool "github.com/Autumn-27/norma/tool"
@@ -142,6 +144,19 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]actool.Cor
 			reg.OnInvoke = func(s skill.Skill) string {
 				unlockSkill(s.Name)
 				liteguard.RecordSkillLoad(liteguard.NewDBStore(pg), runInfo.TaskID, a.Key, s.Name, s.MCPs)
+				now := time.Now().UTC()
+				obstrace.RecordInstant(ctx, obstrace.SpanInput{
+					TaskID:    runInfo.TaskID,
+					IntentID:  runInfo.IntentID,
+					SessionID: runInfo.SessionID,
+					AgentLane: a.Key,
+					Kind:      "skill",
+					Name:      "Skill · " + s.Name,
+					Attrs: map[string]any{
+						"artex.skill": s.Name,
+						"artex.mcps":  s.MCPs,
+					},
+				}, now, now.Add(5*time.Millisecond), "ok")
 				var reveal []string
 				for _, srv := range s.MCPs {
 					for _, n := range serverTools[srv] {

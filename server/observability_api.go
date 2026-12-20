@@ -103,3 +103,40 @@ func (s *Server) listObservabilityTools(w http.ResponseWriter, r *http.Request) 
 	}
 	writeJSON(w, 200, page)
 }
+
+// GET /api/observability/traces
+func (s *Server) listObservabilityTraces(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	page, err := pg.ListObsTraces(parseObservabilityFilter(r))
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, page)
+}
+
+// GET /api/observability/traces/{traceId}
+func (s *Server) getObservabilityTrace(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	traceID := strings.TrimSpace(r.PathValue("traceId"))
+	if traceID == "" {
+		writeErr(w, 400, "traceId is required")
+		return
+	}
+	detail, err := pg.GetObsTraceDetail(traceID)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if detail == nil {
+		writeErr(w, 404, "trace not found")
+		return
+	}
+	writeJSON(w, 200, detail)
+}

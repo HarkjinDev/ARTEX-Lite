@@ -16,11 +16,13 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/intercept"
 	"github.com/Autumn-27/artex/llmrec"
+	"github.com/Autumn-27/artex/obstrace"
 	"github.com/Autumn-27/norma/transcript"
 )
 
@@ -125,7 +127,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 	if err != nil {
 		// Fail closed if policy cannot be read.
 		reason := fmt.Sprintf("guardrail policy unavailable (fail-closed): %v", err)
-		h.audit(db.GuardrailAuditEntry{
+		h.auditBlock(ctx, db.GuardrailAuditEntry{
 			TaskID: taskID, AgentLane: lane, Category: "policy", Action: "block",
 			RuleID: "HARD_POLICY_ERROR", ToolName: effTool, Target: basePreview, Reason: reason,
 			Detail: buildAuditDetail(effTool, effInput, sessionID, intentID, mcpServer, "", nil),
@@ -135,7 +137,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 
 	// 1. Immutable destructive command hard block.
 	if ruleID, reason, snippet, blocked := matchDestructiveDetail(effTool, effInput); blocked {
-		h.audit(db.GuardrailAuditEntry{
+		h.auditBlock(ctx, db.GuardrailAuditEntry{
 			TaskID: taskID, AgentLane: lane, Category: category, Action: "block",
 			RuleID: ruleID, ToolName: effTool, Target: basePreview, Reason: reason,
 			Detail: buildAuditDetail(effTool, effInput, sessionID, intentID, mcpServer, snippet, nil),
@@ -147,7 +149,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 	for _, bt := range policy.BlockedTools {
 		if strings.EqualFold(bt, effTool) || strings.EqualFold(bt, toolName) {
 			reason := fmt.Sprintf("tool %q is blocked by Guardrail Policy", effTool)
-			h.audit(db.GuardrailAuditEntry{
+			h.auditBlock(ctx, db.GuardrailAuditEntry{
 				TaskID: taskID, AgentLane: lane, Category: category, Action: "block",
 				RuleID: RulePolicyToolBlocked, ToolName: effTool, Target: basePreview, Reason: reason,
 				Detail: buildAuditDetail(effTool, effInput, sessionID, intentID, mcpServer, "", nil),
@@ -159,7 +161,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 		for _, bm := range policy.BlockedMCPServers {
 			if strings.EqualFold(bm, mcpServer) {
 				reason := fmt.Sprintf("MCP server %q is blocked by Guardrail Policy", mcpServer)
-				h.audit(db.GuardrailAuditEntry{
+				h.auditBlock(ctx, db.GuardrailAuditEntry{
 					TaskID: taskID, AgentLane: lane, Category: "mcp", Action: "block",
 					RuleID: RulePolicyMCPBlocked, ToolName: effTool, Target: mcpServer, Reason: reason,
 					Detail: buildAuditDetail(effTool, effInput, sessionID, intentID, mcpServer, "", nil),
@@ -175,7 +177,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 		scopes, scopeErr := h.store.ListTaskScope(taskID)
 		if scopeErr != nil {
 			reason := fmt.Sprintf("failed to load TaskScope (fail-closed): %v", scopeErr)
-			h.audit(db.GuardrailAuditEntry{
+			h.auditBlock(ctx, db.GuardrailAuditEntry{
 				TaskID: taskID, AgentLane: lane, Category: "scope", Action: "block",
 				RuleID: RuleHardScopeEmpty, ToolName: effTool, Target: formatTargets(targets), Reason: reason,
 				Detail: buildAuditDetail(effTool, effInput, sessionID, intentID, mcpServer, "", targets),
@@ -183,7 +185,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 			return true, formatBlockMessage(RuleHardScopeEmpty, reason)
 		}
 		if ok, ruleID, violated, reason := CheckTargetsAgainstScope(targets, scopes, policy); !ok {
-			h.audit(db.GuardrailAuditEntry{
+			h.auditBlock(ctx, db.GuardrailAuditEntry{
 				TaskID: taskID, AgentLane: lane, Category: "scope", Action: "block",
 				RuleID: ruleID, ToolName: effTool, Target: violated, Reason: reason,
 				Detail: buildAuditDetail(effTool, effInput, sessionID, intentID, mcpServer, "", targets),
@@ -252,6 +254,33 @@ func RecordBudgetExceeded(store Store, taskID int64, lane, toolName, reason stri
 
 func (h *Harness) audit(e db.GuardrailAuditEntry) {
 	_, _ = h.store.InsertGuardrailAudit(e)
+}
+
+func (h *Harness) auditBlock(ctx context.Context, e db.GuardrailAuditEntry) {
+	auditID, _ := h.store.InsertGuardrailAudit(e)
+	now := time.Now().UTC()
+	attrs := map[string]any{
+		"artex.audit_id":  auditID,
+		"artex.category":  e.Category,
+		"artex.action":    e.Action,
+		"artex.rule_id":   e.RuleID,
+		"artex.tool_name": e.ToolName,
+		"artex.target":    e.Target,
+		"artex.reason":    e.Reason,
+	}
+	var detailMap map[string]any
+	if len(e.Detail) > 0 && json.Unmarshal(e.Detail, &detailMap) == nil {
+		for k, v := range detailMap {
+			attrs["artex.detail."+k] = v
+		}
+	}
+	obstrace.RecordInstant(ctx, obstrace.SpanInput{
+		TaskID:    e.TaskID,
+		AgentLane: e.AgentLane,
+		Kind:      "guardrail",
+		Name:      fmt.Sprintf("Blocked · %s (%s)", e.ToolName, e.RuleID),
+		Attrs:     attrs,
+	}, now, now.Add(5*time.Millisecond), "blocked")
 }
 
 func formatBlockMessage(ruleID, reason string) string {

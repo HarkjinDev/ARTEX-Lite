@@ -9,6 +9,7 @@ import (
 
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/obstrace"
 	"github.com/Autumn-27/norma/agentcore"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
@@ -488,6 +489,19 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	// When the asset-coverage feature is off, drop add_task_scope/list_untested_assets (not in the prompt).
 	base := append(tsx.DropCoverageTools(tsx.PlannerTools()), actool.DefaultTools()...)
 	ctx = WithRunInfo(ctx, RunInfo{TaskID: taskID, ExplorationID: explorationID(ts)})
+	ctx, endSpan := obstrace.StartSpan(ctx, obstrace.SpanInput{
+		TaskID:    taskID,
+		AgentLane: "planner",
+		Kind:      "agent",
+		Name:      "Planner · round",
+		Attrs: map[string]any{
+			"artex.agent":         "planner",
+			"artex.trigger_count": len(triggers),
+		},
+	})
+	spanStatus := "ok"
+	var spanExtra map[string]any
+	defer func() { endSpan(spanStatus, spanExtra) }()
 	tools, def, cleanup := AugmentTools(WithToolQuery(ctx, plannerToolQuery(goal, triggers)), "planner", base)
 	defer cleanup()
 	// The key situation (just-finished intents + the pre-fetched full graph) goes into
@@ -616,5 +630,11 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 				emit(r)
 			}
 		})
+	if err != nil {
+		spanStatus = "error"
+		spanExtra = map[string]any{"artex.error": err.Error()}
+	} else {
+		spanExtra = map[string]any{"artex.goal_met": tsx.GoalMet}
+	}
 	return tsx.GoalMet, tsx.Reason, err
 }

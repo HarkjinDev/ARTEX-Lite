@@ -1896,3 +1896,49 @@ export interface ObservabilityToolPage {
   items: ObservabilityToolCall[];
   total: number;
 }
+
+export interface ObsSpan {
+  id: number;
+  trace_id: string;
+  span_id: string;
+  parent_span_id: string;
+  task_id: number;
+  intent_id: number;
+  session_id: string;
+  agent_lane: string;
+  kind: "task" | "agent" | "llm" | "tool" | "mcp" | "skill" | "guardrail" | string;
+  name: string;
+  status: "ok" | "error" | "blocked" | string;
+  start_ts: string;
+  end_ts: string;
+  duration_ms: number;
+  attrs?: Record<string, unknown>;
+}
+
+export interface ObsTraceSummary {
+  trace_id: string;
+  source: "otel" | "reconstructed" | string;
+  task_id: number;
+  session_id?: string;
+  title: string;
+  status: "ok" | "error" | "blocked" | string;
+  start_ts: string;
+  end_ts: string;
+  duration_ms: number;
+  span_count: number;
+  llm_calls: number;
+  tool_calls: number;
+  error_count: number;
+  block_count: number;
+  total_tokens: number;
+}
+
+export interface ObsTracePage {
+  items: ObsTraceSummary[];
+  total: number;
+}
+
+export interface ObsTraceDetail {
+  trace: ObsTraceSummary;
+  spans: ObsSpan[];
+}

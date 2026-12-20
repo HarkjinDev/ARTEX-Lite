@@ -6,6 +6,7 @@ import (
 
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/obstrace"
 	"github.com/Autumn-27/norma/agentcore"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
@@ -128,6 +129,16 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 	// when the asset coverage feature is off, drop add_task_scope/list_untested_assets (not in the prompt).
 	base := append(tsx.DropCoverageTools(tsx.MainAgentTools()), actool.DefaultTools()...)
 	ctx = WithRunInfo(ctx, RunInfo{TaskID: taskID, ExplorationID: explorationID(ts)})
+	ctx, endSpan := obstrace.StartSpan(ctx, obstrace.SpanInput{
+		TaskID:    taskID,
+		AgentLane: "mainagent",
+		Kind:      "agent",
+		Name:      "MainAgent · turn",
+		Attrs:     map[string]any{"artex.agent": "mainagent"},
+	})
+	spanStatus := "ok"
+	var spanExtra map[string]any
+	defer func() { endSpan(spanStatus, spanExtra) }()
 	tools, def, cleanup := AugmentTools(ctx, "mainagent", base)
 	defer cleanup()
 	// this task's working directory <workDir>/tasks/<taskID>, created up front.
@@ -199,6 +210,8 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 	// A corrupt or unreadable transcript stops the turn before any model or tool call.
 	if m.tx != nil {
 		if err := resumeSession(s, opts.SessionID); err != nil {
+			spanStatus = "error"
+			spanExtra = map[string]any{"artex.error": err.Error()}
 			return "", err
 		}
 	}
@@ -211,5 +224,9 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 			emit(r)
 		}
 	})
+	if err != nil {
+		spanStatus = "error"
+		spanExtra = map[string]any{"artex.error": err.Error()}
+	}
 	return text, err
 }

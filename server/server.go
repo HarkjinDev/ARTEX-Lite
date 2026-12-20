@@ -28,6 +28,7 @@ import (
 	"github.com/Autumn-27/artex/intercept"
 	"github.com/Autumn-27/artex/llmpool"
 	"github.com/Autumn-27/artex/llmrec"
+	"github.com/Autumn-27/artex/obstrace"
 	"github.com/Autumn-27/artex/report"
 	"github.com/Autumn-27/artex/traffic"
 	"github.com/Autumn-27/norma/llm"
@@ -213,6 +214,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	// Wire DB-stored prompt templates into the agents (new design plan §3.3 / §5a). With no
 	// override row, agents keep their built-in defaults — behavior is unchanged.
 	if m.pg != nil {
+		obstrace.SetRecorder(m.pg.InsertObsSpan)
 		agent.SetPromptOverride(func(key string) (string, bool) {
 			a, err := m.pg.GetAgentByKey(key)
 			if err != nil || a == nil {
@@ -978,6 +980,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/observability/summary", s.getObservabilitySummary)
 	mux.HandleFunc("GET /api/observability/llm", s.listObservabilityLLM)
 	mux.HandleFunc("GET /api/observability/tools", s.listObservabilityTools)
+	mux.HandleFunc("GET /api/observability/traces", s.listObservabilityTraces)
+	mux.HandleFunc("GET /api/observability/traces/{traceId}", s.getObservabilityTrace)
 	// Skill CRUD (filesystem)
 	mux.HandleFunc("GET /api/skills", s.fsListSkills)
 	mux.HandleFunc("POST /api/skills", s.fsCreateSkill)

@@ -13,6 +13,7 @@ import (
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/egress"
 	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/obstrace"
 	"github.com/Autumn-27/norma/agentcore"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
@@ -445,6 +446,21 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	// are kept as usual.
 	base = append(base, defaultToolsExcept("MultiEdit", "Glob", "Grep")...)
 	ctx = WithRunInfo(ctx, RunInfo{TaskID: taskID, ExplorationID: explorationID(ts), IntentID: intent.ID})
+	ctx, endSpan := obstrace.StartSpan(ctx, obstrace.SpanInput{
+		TaskID:    taskID,
+		IntentID:  intent.ID,
+		AgentLane: "worker",
+		Kind:      "agent",
+		Name:      fmt.Sprintf("Worker · %s (i%d)", name, intent.ID),
+		Attrs: map[string]any{
+			"artex.agent":     "worker",
+			"artex.worker":    name,
+			"artex.intent_id": intent.ID,
+		},
+	})
+	spanStatus := "ok"
+	var spanExtra map[string]any
+	defer func() { endSpan(spanStatus, spanExtra) }()
 	tools, def, cleanup := AugmentTools(WithToolQuery(ctx, nodeSummary(intent)), "worker", base)
 	defer cleanup()
 
@@ -600,6 +616,8 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 		// call. No terminal reason: the engine marks the intent blocked without the
 		// model_error reruns, which would only fail the same way again.
 		if err := resumeSession(s, opts.SessionID); err != nil {
+			spanStatus = "error"
+			spanExtra = map[string]any{"artex.error": err.Error()}
 			return "", tsx.Writes(), err
 		}
 		alreadyRecorded = requestID != "" && hasWorkerChatMessage(s.Messages(), requestID)
@@ -629,5 +647,11 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	// still settles (no external hard-timeout backstop needed). ctx itself carries only
 	// pause / planner kill / shutdown, which the engine distinguishes and re-queues/stops.
 	_, reason, err := captureRunSession(ctx, s, input, emitWrap)
+	if err != nil {
+		spanStatus = "error"
+		spanExtra = map[string]any{"artex.error": err.Error(), "artex.terminal_reason": string(reason)}
+	} else if reason != "" {
+		spanExtra = map[string]any{"artex.terminal_reason": string(reason)}
+	}
 	return reason, tsx.Writes(), err
 }

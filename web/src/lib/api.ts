@@ -55,6 +55,8 @@ import type {
   ObservabilityLLMPage,
   ObservabilitySummary,
   ObservabilityToolPage,
+  ObsTraceDetail,
+  ObsTracePage,
   IntentAsset,
   InterceptApprovalFilter,
   InterceptApprovalRow,
@@ -1470,4 +1472,26 @@ export const api = {
     const qs = sp.toString();
     return get<ObservabilityToolPage>(`/observability/tools${qs ? `?${qs}` : ""}`);
   },
+  observabilityTraces: (params?: {
+    range?: string;
+    task_id?: string | number;
+    agent?: string;
+    q?: string;
+    limit?: number;
+    offset?: number;
+  }) => {
+    const sp = new URLSearchParams();
+    if (params?.range) sp.set("range", params.range);
+    if (params?.task_id !== undefined && params.task_id !== "" && params.task_id !== "all") {
+      sp.set("task_id", String(params.task_id));
+    }
+    if (params?.agent && params.agent !== "all") sp.set("agent", params.agent);
+    if (params?.q?.trim()) sp.set("q", params.q.trim());
+    if (params?.limit) sp.set("limit", String(params.limit));
+    if (params?.offset) sp.set("offset", String(params.offset));
+    const qs = sp.toString();
+    return get<ObsTracePage>(`/observability/traces${qs ? `?${qs}` : ""}`);
+  },
+  observabilityTraceDetail: (traceId: string) =>
+    get<ObsTraceDetail>(`/observability/traces/${encodeURIComponent(traceId)}`),
 };

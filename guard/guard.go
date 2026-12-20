@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/obstrace"
 	"github.com/Autumn-27/norma/hook"
 )
 
@@ -37,11 +38,17 @@ type LiteEvaluator interface {
 	EvaluateToolCall(ctx context.Context, toolName string, input []byte) (blocked bool, reason string)
 }
 
+type toolStart struct {
+	at         time.Time
+	inputBytes int
+}
+
 // Guard enforces the side-effect policy via agent-core hooks.
 type Guard struct {
 	mu          sync.Mutex
 	audit       []AuditEntry
 	attrib      map[string]int // failure attribution counts (Observer / G5)
+	inFlight    map[string][]toolStart
 	reg         *hook.Registry
 	interceptor *intercept.Interceptor // optional; nil disables user-configured rules
 	targetOnly  bool                   // planner / main agent: built-in deny rules and target gate only, no user rules, no judge, no audit ring
@@ -72,14 +79,16 @@ func NewWithInterceptor(ic *intercept.Interceptor) *Guard { return newGuard(ic) 
 // calls that pass are not written to the audit ring (which keeps the worker
 // history of the task's main Guard).
 func NewTargetOnly(ic *intercept.Interceptor) *Guard {
-	g := &Guard{attrib: map[string]int{}, interceptor: ic, targetOnly: true}
+	g := &Guard{attrib: map[string]int{}, inFlight: map[string][]toolStart{}, interceptor: ic, targetOnly: true}
 	g.setGate(ic)
-	g.reg = hook.NewRegistry().On(hook.PreToolUse, g.preToolUse)
+	g.reg = hook.NewRegistry().
+		On(hook.PreToolUse, g.preToolUse).
+		On(hook.PostToolUse, g.postToolUse)
 	return g
 }
 
 func newGuard(ic *intercept.Interceptor) *Guard {
-	g := &Guard{attrib: map[string]int{}, interceptor: ic}
+	g := &Guard{attrib: map[string]int{}, inFlight: map[string][]toolStart{}, interceptor: ic}
 	g.setGate(ic)
 	g.reg = hook.NewRegistry().
 		On(hook.PreToolUse, g.preToolUse).
@@ -98,6 +107,48 @@ func (g *Guard) setGate(ic *intercept.Interceptor) {
 // Hooks returns the hook registry to attach to an agent session.
 func (g *Guard) Hooks() *hook.Registry { return g.reg }
 
+func (g *Guard) spanKey(ctx context.Context, toolName string) string {
+	tc, _ := obstrace.FromContext(ctx)
+	return tc.TraceID + "|" + tc.ParentSpanID + "|" + toolName
+}
+
+func (g *Guard) pushStart(ctx context.Context, toolName string, inputBytes int) {
+	key := g.spanKey(ctx, toolName)
+	now := time.Now().UTC()
+	g.mu.Lock()
+	if g.inFlight == nil {
+		g.inFlight = map[string][]toolStart{}
+	}
+	g.inFlight[key] = append(g.inFlight[key], toolStart{at: now, inputBytes: inputBytes})
+	if len(g.inFlight) > 256 {
+		cutoff := now.Add(-15 * time.Minute)
+		for k, list := range g.inFlight {
+			if len(list) == 0 || list[len(list)-1].at.Before(cutoff) {
+				delete(g.inFlight, k)
+			}
+		}
+	}
+	g.mu.Unlock()
+}
+
+func (g *Guard) popStart(ctx context.Context, toolName string) (time.Time, int) {
+	key := g.spanKey(ctx, toolName)
+	now := time.Now().UTC()
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	list := g.inFlight[key]
+	if len(list) == 0 {
+		return now, 0
+	}
+	st := list[0]
+	if len(list) == 1 {
+		delete(g.inFlight, key)
+	} else {
+		g.inFlight[key] = list[1:]
+	}
+	return st.at, st.inputBytes
+}
+
 func (g *Guard) preToolUse(ctx context.Context, ev hook.Event) hook.Result {
 	g.mu.Lock()
 	lite := g.lite
@@ -109,7 +160,11 @@ func (g *Guard) preToolUse(ctx context.Context, ev hook.Event) hook.Result {
 	}
 	if g.targetOnly {
 		// Not recorded: the audit ring is for the gated worker and chat calls.
-		return g.applyIntercept(ctx, ev)
+		res := g.applyIntercept(ctx, ev)
+		if res.Decision != "block" {
+			g.pushStart(ctx, ev.ToolName, len(ev.Input))
+		}
+		return res
 	}
 	// Extract the shell-command surface for the audit log: Bash + the interactive-shell
 	// tools (shell_open's command, shell_send's text). Destructive/exfil gating is no
@@ -131,7 +186,11 @@ func (g *Guard) preToolUse(ctx context.Context, ev hook.Event) hook.Result {
 		cmd = in.Text
 	}
 	g.record(ev.ToolName, "allow", "", cmd)
-	return g.applyIntercept(ctx, ev)
+	res := g.applyIntercept(ctx, ev)
+	if res.Decision != "block" {
+		g.pushStart(ctx, ev.ToolName, len(ev.Input))
+	}
+	return res
 }
 
 // targetGate is the approval gate for asset targets, as the guard uses it.
@@ -330,8 +389,29 @@ var reBlocked = regexp.MustCompile(`(?i)\b(403|forbidden|waf|blocked|rate.?limit
 // postToolUse is the Observer failure-attribution hook (G5): it classifies tool
 // results into blocked / error / ok so the planner can change strategy instead
 // of giving up at a WAF.
-func (g *Guard) postToolUse(_ context.Context, ev hook.Event) hook.Result {
-	if ev.ToolName != "Bash" {
+func (g *Guard) postToolUse(ctx context.Context, ev hook.Event) hook.Result {
+	start, inputBytes := g.popStart(ctx, ev.ToolName)
+	now := time.Now().UTC()
+	kind := "tool"
+	if strings.HasPrefix(strings.ToLower(ev.ToolName), "mcp__") {
+		kind = "mcp"
+	}
+	status := "ok"
+	if ev.IsError {
+		status = "error"
+	}
+	obstrace.RecordInstant(ctx, obstrace.SpanInput{
+		Kind: kind,
+		Name: ev.ToolName,
+		Attrs: map[string]any{
+			"artex.tool_name":    ev.ToolName,
+			"artex.input_bytes":  inputBytes,
+			"artex.output_bytes": len(ev.Result),
+			"artex.is_error":     ev.IsError,
+		},
+	}, start, now, status)
+
+	if g.targetOnly || ev.ToolName != "Bash" {
 		return hook.Result{}
 	}
 	class := "ok"

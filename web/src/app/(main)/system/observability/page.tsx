@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ActivityIcon,
   BotIcon,
@@ -14,6 +15,8 @@ import {
   WrenchIcon,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+
+import { TraceExplorerTab } from "@/components/trace-explorer-tab";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -70,11 +73,38 @@ function fmtTimestamp(ts: string): string {
 }
 
 export default function ObservabilityPage() {
-  const [tab, setTab] = React.useState("overview");
-  const [range, setRange] = React.useState("7d");
-  const [taskId, setTaskId] = React.useState("all");
+  return (
+    <React.Suspense fallback={<div className="p-6 text-xs text-muted-foreground">Loading observability...</div>}>
+      <ObservabilityPageInner />
+    </React.Suspense>
+  );
+}
+
+function ObservabilityPageInner() {
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get("tab") || "overview";
+  const initialTaskId = searchParams.get("task_id") || "all";
+
+  const [tab, setTab] = React.useState(
+    ["overview", "llm", "tools", "traces"].includes(initialTab) ? initialTab : "overview",
+  );
+  const [range, setRange] = React.useState(initialTaskId !== "all" ? "all" : "7d");
+  const [taskId, setTaskId] = React.useState(initialTaskId);
   const [agent, setAgent] = React.useState("all");
   const [model, setModel] = React.useState("all");
+  const [traceRefreshKey, setTraceRefreshKey] = React.useState(0);
+
+  React.useEffect(() => {
+    const qpTab = searchParams.get("tab");
+    const qpTask = searchParams.get("task_id");
+    if (qpTab && ["overview", "llm", "tools", "traces"].includes(qpTab)) {
+      setTab(qpTab);
+    }
+    if (qpTask) {
+      setTaskId(qpTask);
+      setRange("all");
+    }
+  }, [searchParams]);
 
   const [summary, setSummary] = React.useState<ObservabilitySummary | null>(null);
   const [loadingSummary, setLoadingSummary] = React.useState(true);
@@ -161,6 +191,7 @@ export default function ObservabilityPage() {
     void loadSummary();
     if (tab === "llm") void loadLlm();
     if (tab === "tools") void loadTools();
+    if (tab === "traces") setTraceRefreshKey((k) => k + 1);
   };
 
   const resetPages = () => {
@@ -289,6 +320,7 @@ export default function ObservabilityPage() {
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="llm">LLM Analytics</TabsTrigger>
           <TabsTrigger value="tools">Tools &amp; MCP</TabsTrigger>
+          <TabsTrigger value="traces">Trace Explorer</TabsTrigger>
         </TabsList>
 
         {/* TAB 1: OVERVIEW */}
@@ -861,6 +893,11 @@ export default function ObservabilityPage() {
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* TAB 4: TRACE EXPLORER */}
+        <TabsContent value="traces" className="space-y-4">
+          <TraceExplorerTab range={range} taskId={taskId} agent={agent} refreshKey={traceRefreshKey} />
         </TabsContent>
       </Tabs>
     </div>

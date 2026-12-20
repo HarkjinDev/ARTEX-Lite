@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/obstrace"
 	"github.com/Autumn-27/norma/agentcore"
 	"github.com/Autumn-27/norma/llm"
 	acperm "github.com/Autumn-27/norma/permission"
@@ -123,6 +124,14 @@ func DecomposeGoalsWithProvider(ctx context.Context, prov llm.Provider, dataDir,
 	if ts != nil {
 		ctx = transcript.WithSessionID(ctx, fmt.Sprintf("exp%d-goals", ts.ID()))
 	}
+	ctx, endSpan := obstrace.StartSpan(ctx, obstrace.SpanInput{
+		TaskID:    taskID,
+		AgentLane: "goals",
+		Kind:      "agent",
+		Name:      "Goals · decompose",
+		Attrs:     map[string]any{"artex.agent": "goals"},
+	})
+	defer func() { endSpan("ok", nil) }()
 	// worker="goals" tags the goal nodes' provenance; ts/taskID let set_goals link
 	// each goal under the task root. This is the catalog's real set_goals tool, so a
 	// web-edited description/schema on it applies here too.

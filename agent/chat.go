@@ -9,6 +9,7 @@ import (
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/guard"
 	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/obstrace"
 	"github.com/Autumn-27/norma/agentcore"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/permission"
@@ -138,6 +139,19 @@ func (c *ChatAgent) Chat(ctx context.Context, agentKey, sessionID, message strin
 		base = actool.DefaultTools()
 	}
 	ctx = WithRunInfo(ctx, RunInfo{SessionID: sessionID})
+	ctx, endSpan := obstrace.StartSpan(ctx, obstrace.SpanInput{
+		SessionID: sessionID,
+		AgentLane: agentKey,
+		Kind:      "agent",
+		Name:      "Chat · " + agentKey,
+		Attrs: map[string]any{
+			"artex.agent":      agentKey,
+			"artex.session_id": sessionID,
+		},
+	})
+	spanStatus := "ok"
+	var spanExtra map[string]any
+	defer func() { endSpan(spanStatus, spanExtra) }()
 	tools, def, cleanup := AugmentTools(ctx, agentKey, base)
 	defer cleanup()
 
@@ -205,6 +219,8 @@ func (c *ChatAgent) Chat(ctx context.Context, agentKey, sessionID, message strin
 	// A corrupt or unreadable transcript stops the turn before any model or tool call.
 	if c.tx != nil {
 		if err := resumeSession(s, opts.SessionID); err != nil {
+			spanStatus = "error"
+			spanExtra = map[string]any{"artex.error": err.Error()}
 			return "", err
 		}
 	}
@@ -217,5 +233,9 @@ func (c *ChatAgent) Chat(ctx context.Context, agentKey, sessionID, message strin
 			emit(r)
 		}
 	})
+	if err != nil {
+		spanStatus = "error"
+		spanExtra = map[string]any{"artex.error": err.Error()}
+	}
 	return text, err
 }
