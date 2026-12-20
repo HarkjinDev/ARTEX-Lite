@@ -122,15 +122,7 @@ export default function LogsPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-3">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">{tr("System Logs", "시스템 로그")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {tr(
-            "Live backend log stream (planner, worker, engine, guardrail, and database)",
-            "실시간 백엔드 로그 스트림 (Planner, Worker, 엔진, Guardrail, 데이터베이스)",
-          )}
-        </p>
-      </div>
+      <h1 className="text-xl font-semibold tracking-tight">{tr("System Logs", "시스템 로그")}</h1>
       <div className="flex flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Input

@@ -500,10 +500,7 @@ export default function DashboardPage() {
     <div className="flex flex-1 flex-col gap-4 pb-6">
       {/* ── Header ── */}
       <div>
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight">{tr("Overview", "대시보드 개요")}</h1>
-          <p className="text-xs text-muted-foreground">{tr("System-wide status · live refresh", "시스템 전체 현황 · 실시간 갱신")}</p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">{tr("Overview", "대시보드 개요")}</h1>
       </div>
 
       {/* ── Row 1: 5 stat cards ── */}

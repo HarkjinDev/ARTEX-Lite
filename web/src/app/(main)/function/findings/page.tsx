@@ -976,10 +976,7 @@ export default function FindingsPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{tr("Findings", "취약점 목록")}</h1>
-          <p className="text-muted-foreground text-sm">{tr("Cross-task vulnerability overview", "전체 작업 취약점 통합 현황")}</p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">{tr("Findings", "취약점 목록")}</h1>
         <Tabs value={view} onValueChange={(v) => setView(v as FindingView)}>
           <TabsList>
             <TabsTrigger value="flat">{tr("All findings", "전체 목록")}</TabsTrigger>

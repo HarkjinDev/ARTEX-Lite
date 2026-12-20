@@ -33,6 +33,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { InfoHint } from "@/components/info-hint";
 import { Badge } from "@/components/ui/badge";
 import {
   Sheet,
@@ -202,12 +203,6 @@ function SkillsOverview({
     <div className="mx-auto w-full max-w-3xl space-y-6">
       <div>
         <h2 className="text-base font-semibold">{tr("Skill library overview", "Skill 라이브러리 개요")}</h2>
-        <p className="text-muted-foreground text-sm">
-          {tr(
-            "Select a skill on the left to view details and call history, or get a quick picture of overall usage here.",
-            "좌측에서 Skill을 선택해 상세 정보와 호출 이력을 확인하거나, 전체 사용 현황을 한눈에 살펴보세요.",
-          )}
-        </p>
       </div>
 
       {/* stat cards */}
@@ -706,12 +701,16 @@ export default function SkillsPage() {
 
   return (
     <div data-content-padding="false" className="flex flex-1 flex-col overflow-hidden">
-      <div className="flex items-center gap-3 border-b px-4 py-2.5 lg:px-6">
-        <div className="flex flex-col gap-0.5">
-          <h1 className="text-sm font-semibold leading-tight">Skill</h1>
-          <p className="text-muted-foreground text-xs">
-            {tr("Skill library · agentskills.io spec · manage agent access in Agent", "Skill 라이브러리 · agentskills.io 규격 · Agent 접근 권한은 Agent 메뉴에서 관리")}
-          </p>
+      <div className="flex items-center gap-3 border-b px-4 py-3 lg:px-6">
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-semibold tracking-tight">Skill</h1>
+          <InfoHint
+            side="right"
+            text={tr(
+              "agentskills.io spec · manage agent access in Agent",
+              "agentskills.io 규격 · Agent 접근 권한은 Agent 메뉴에서 관리",
+            )}
+          />
         </div>
         {/* Gap list: skills agents invoke by name but missing from the library — direct evidence of what to add. */}
         {missing.length > 0 && (

@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { InfoHint } from "@/components/info-hint";
 import { MentionTextarea } from "@/components/mention-textarea";
 import { SideQuestionButton, SideQuestionWorkspace } from "@/components/side-question-workspace";
 import { TodoPopover } from "@/components/todo-popover";
@@ -55,7 +56,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useSideQuestions } from "@/hooks/use-side-questions";
 import { mergeActivities } from "@/lib/activity-merge";
 import { api } from "@/lib/api";
-import { useLocale, useTr } from "@/lib/i18n";
+import { localizeAgentDescription, useLocale, useTr } from "@/lib/i18n";
 import { shouldSubmitOnKey, useChatSendMode } from "@/lib/chat-send-mode";
 import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
 import { isBtwCommand } from "@/lib/side-questions";
@@ -379,6 +380,7 @@ function DraftChat({
   onStarted: (c: Conversation, pending?: { input?: string; attachments?: ChatAttachment[] }) => void;
 }) {
   const tr = useTr();
+  const locale = useLocale();
   const [agentKey, setAgentKey] = React.useState("");
   const [llmProfileId, setLlmProfileId] = React.useState<number | null>(null);
   const [input, setInput] = React.useState("");
@@ -391,6 +393,7 @@ function DraftChat({
   }, [agentKey, agents]);
 
   const agent = agents.find((a) => a.key === agentKey);
+  const agentDesc = localizeAgentDescription(agent, locale);
 
   async function send() {
     const msg = input.trim();
@@ -401,7 +404,7 @@ function DraftChat({
       await api.sendConversationMessage(c.id, msg);
       onStarted(c);
     } catch (e) {
-      toast.error("Send failed: " + (e as Error).message);
+      toast.error(tr("Send failed: ", "전송 실패: ") + (e as Error).message);
       setSending(false);
     }
   }
@@ -419,7 +422,7 @@ function DraftChat({
       const r = await api.chatUpload("session", `conv-${c.id}`, files);
       onStarted(c, { input, attachments: r.attachments });
     } catch (e) {
-      toast.error("Upload failed: " + (e as Error).message);
+      toast.error(tr("Upload failed: ", "업로드 실패: ") + (e as Error).message);
       setUploading(false);
     }
   }
@@ -459,7 +462,7 @@ function DraftChat({
         <div className="text-sm font-medium">
           {tr(`Start a conversation with "${agent?.name ?? "Agent"}"`, `"${agent?.name ?? "Agent"}"와 대화를 시작하세요`)}
         </div>
-        {agent?.description && <p className="text-muted-foreground max-w-md text-xs">{agent.description}</p>}
+        {agentDesc && <p className="text-muted-foreground max-w-md text-xs">{agentDesc}</p>}
       </div>
 
       <Composer
@@ -523,6 +526,7 @@ function ChatView({
   const [historyLoaded, setHistoryLoaded] = React.useState(false);
   const [hasMore, setHasMore] = React.useState(false); // drives the "load earlier" hint
   const agent = agents.find((a) => a.key === conv.agent_key);
+  const agentDesc = localizeAgentDescription(agent, ko ? "ko" : "en");
   const currentProfileId = conv.llm_profile_id ?? null;
   const side = useSideQuestions(`/api/conversations/${conv.id}`);
 
@@ -531,7 +535,7 @@ function ChatView({
       await api.updateConversationProfile(conv.id, id);
       onConvUpdated();
     } catch (e) {
-      toast.error("Failed to switch LLM: " + (e as Error).message);
+      toast.error(tr("Failed to switch LLM: ", "LLM 전환 실패: ") + (e as Error).message);
     }
   }
 
@@ -729,7 +733,7 @@ function ChatView({
       const r = await api.chatUpload("session", `conv-${conv.id}`, files);
       setAttachments((prev) => [...prev, ...r.attachments]);
     } catch (e) {
-      toast.error("Upload failed: " + (e as Error).message);
+      toast.error(tr("Upload failed: ", "업로드 실패: ") + (e as Error).message);
     } finally {
       setUploading(false);
     }
@@ -749,7 +753,7 @@ function ChatView({
       // fetch avoids racing a separate post-send request against the poller.
       setRunning(true);
     } catch (e) {
-      toast.error("Send failed: " + (e as Error).message);
+      toast.error(tr("Send failed: ", "전송 실패: ") + (e as Error).message);
       setInput(msg); // restore so the user doesn't lose their text
       setAttachments(atts); // and their attachments
     } finally {
@@ -766,7 +770,7 @@ function ChatView({
     try {
       await api.stopConversation(conv.id);
     } catch (e) {
-      toast.error("Stop failed: " + (e as Error).message);
+      toast.error(tr("Stop failed: ", "중지 실패: ") + (e as Error).message);
     } finally {
       setStopping(false);
     }
@@ -784,9 +788,7 @@ function ChatView({
             {tr("Custom", "사용자 지정")}
           </Badge>
         )}
-        {agent?.description && (
-          <span className="text-muted-foreground min-w-0 truncate text-xs">{agent.description}</span>
-        )}
+        {agentDesc && <InfoHint text={agentDesc} side="bottom" />}
         {running && <LiveBadge />}
         <SideQuestionButton side={side} />
         <div className="text-muted-foreground ml-auto flex min-w-0 max-w-full items-center justify-end gap-x-3 gap-y-1 text-xs max-sm:w-full max-sm:flex-wrap">
@@ -918,7 +920,7 @@ const ConversationItem = React.memo(function ConversationItem({
         <Checkbox
           checked={selectedForDelete}
           onCheckedChange={(checked) => onSelectedForDeleteChange(conv.id, checked === true)}
-          aria-label={`Select conversation "${conv.title || "New conversation"}"`}
+          aria-label={tr(`Select conversation "${conv.title || "New conversation"}"`, `대화 선택: "${conv.title || "새 대화"}"`)}
           className="ml-1 shrink-0"
         />
       )}
@@ -1297,10 +1299,10 @@ export default function ChatPage() {
         });
         void reloadConvs();
       } catch (e) {
-        toast.error("Delete failed: " + (e as Error).message);
+        toast.error(tr("Delete failed: ", "삭제 실패: ") + (e as Error).message);
       }
     },
-    [reloadConvs],
+    [reloadConvs, tr],
   );
 
   async function deleteSelectedConversations() {
@@ -1323,13 +1325,18 @@ export default function ChatPage() {
         for (const id of deleted) next.delete(id);
         return next;
       });
-      if (deleted.size > 0) toast.success(`Deleted ${deleted.size} conversations`);
+      if (deleted.size > 0) toast.success(tr(`Deleted ${deleted.size} conversations`, `대화 ${deleted.size}건을 삭제했습니다`));
       if (failed.length > 0) {
         const details = failed
           .slice(0, 3)
           .map((item) => `#${item.id} (${item.error})`)
           .join("; ");
-        toast.error(`Failed to delete ${failed.length} conversations: ${details}${failed.length > 3 ? " etc." : ""}`);
+        toast.error(
+          tr(
+            `Failed to delete ${failed.length} conversations: ${details}${failed.length > 3 ? " etc." : ""}`,
+            `대화 ${failed.length}건 삭제 실패: ${details}${failed.length > 3 ? " 외" : ""}`,
+          ),
+        );
       }
       setBulkDeleteOpen(false);
       // Fully successful → return to the clean list; keep selection mode on if
@@ -1337,7 +1344,7 @@ export default function ChatPage() {
       if (failed.length === 0) setSelectionMode(false);
       void reloadConvs();
     } catch (error) {
-      toast.error(`Bulk delete failed: ${(error as Error).message}`);
+      toast.error(`${tr("Bulk delete failed: ", "일괄 삭제 실패: ")}${(error as Error).message}`);
       void reloadConvs();
     } finally {
       setBulkDeleting(false);
@@ -1351,10 +1358,12 @@ export default function ChatPage() {
         await api.pinConversation(conversation.id, !pinned);
         void reloadConvs();
       } catch (e) {
-        toast.error(`Failed to ${pinned ? "unpin" : "pin"}: ${(e as Error).message}`);
+        toast.error(
+          `${pinned ? tr("Failed to unpin: ", "고정 해제 실패: ") : tr("Failed to pin: ", "고정 실패: ")}${(e as Error).message}`,
+        );
       }
     },
-    [reloadConvs],
+    [reloadConvs, tr],
   );
 
   const startRename = React.useCallback((c: Conversation) => {
@@ -1370,10 +1379,10 @@ export default function ChatPage() {
         await api.renameConversation(id, title);
         void reloadConvs();
       } catch (e) {
-        toast.error("Rename failed: " + (e as Error).message);
+        toast.error(tr("Rename failed: ", "이름 변경 실패: ") + (e as Error).message);
       }
     },
-    [reloadConvs],
+    [reloadConvs, tr],
   );
   const cancelRename = React.useCallback(() => setRenamingId(null), []);
 

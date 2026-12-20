@@ -51,6 +51,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSideQuestions } from "@/hooks/use-side-questions";
 import { api, sseUrl } from "@/lib/api";
+import { useLocale, useTr } from "@/lib/i18n";
 import { shouldSubmitOnKey, useChatSendMode } from "@/lib/chat-send-mode";
 import { MOCK } from "@/lib/mock/enabled";
 import { isBtwCommand } from "@/lib/side-questions";
@@ -74,8 +75,8 @@ import { setVisibleInterval } from "@/lib/polling";
 // resolutionLabel names the LLM a session runs on. The badge shows this alone and
 // keeps the model id in its tooltip. Env-backed configs can arrive without a name,
 // so fall back to the model id rather than rendering an empty badge.
-function resolutionLabel(r: TaskLLMResolution): string {
-  return r.name || r.model || "Unnamed config";
+function resolutionLabel(r: TaskLLMResolution, ko = false): string {
+  return r.name || r.model || (ko ? "이름 없는 설정" : "Unnamed config");
 }
 
 // fmtBytes renders a human file size for attachment chips (mirrors transcript.tsx).
@@ -203,7 +204,12 @@ const TokenMetrics = React.forwardRef<
     labels?: "short" | "long";
   }
 >(({ input, cache, output, labels = "short", className, ...props }, ref) => {
-  const names = labels === "short" ? ["In", "Cache", "Out"] : ["input", "cache", "output"];
+  const ko = useLocale() === "ko";
+  const names = ko
+    ? ["입력", "캐시", "출력"]
+    : labels === "short"
+      ? ["In", "Cache", "Out"]
+      : ["input", "cache", "output"];
   const values = [input, cache, output];
   return (
     <span
@@ -241,6 +247,18 @@ const roleMeta = {
   system: { label: "System audit", icon: HistoryIcon },
 } as const;
 
+// Korean labels for the fixed sessions; titles are stored in English and localized at render time.
+const roleLabelKo = { mainagent: "Main Agent", planner: "Planner", worker: "Workers", system: "시스템 감사" } as const;
+function localizeSessionTitle(title: string, ko: boolean): string {
+  if (!ko) return title;
+  const main = /^Main Agent · Session #(\d+)$/.exec(title);
+  if (main) return `Main Agent · 세션 #${main[1]}`;
+  if (title === "Planner · situational analysis") return "Planner · 상황 분석";
+  if (title === "System events · LLM failover") return "시스템 이벤트 · LLM 장애 전환";
+  const intent = /^Intent (\d+)$/.exec(title);
+  if (intent) return `인텐트 ${intent[1]}`;
+  return title;
+}
 // The main-agent session is the interactive entry point of this tab and has no
 // dedicated backend "sessions" endpoint — it is a fixed UI affordance whose
 // transcript is the main-agent activity stream (worker="mainagent") for the task.
@@ -358,6 +376,8 @@ function SessionItem({
   controlling?: boolean;
   deleted?: boolean;
 }) {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const icon = deleted ? (
     <Trash2Icon className="size-3.5 text-destructive" />
   ) : s.role === "worker" ? (
@@ -392,17 +412,17 @@ function SessionItem({
         )}
         {s.inherited && s.source_task_id && (
           <Badge variant="outline" className="shrink-0">
-            Source #{s.source_task_id}
+            {tr("Source", "원본")} #{s.source_task_id}
           </Badge>
         )}
         <span
           className={cn("min-w-0 flex-1 truncate text-sm font-medium", deleted && "text-muted-foreground line-through")}
         >
-          {displayTitle}
+          {localizeSessionTitle(displayTitle, ko)}
         </span>
         {deleted && (
           <Badge variant="outline" className="shrink-0 border-destructive/40 text-destructive">
-            Deleted
+            {tr("Deleted", "삭제됨")}
           </Badge>
         )}
         {hasPending && <ShieldAlertIcon className="size-3.5 shrink-0 text-amber-500" />}
@@ -414,7 +434,7 @@ function SessionItem({
         {s.live && (
           <span className="inline-flex items-center gap-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
             <span className="size-1 animate-pulse rounded-full bg-blue-500" />
-            Live
+            {tr("Live", "실시간")}
           </span>
         )}
       </button>
@@ -426,8 +446,8 @@ function SessionItem({
             size="icon-xs"
             onClick={onCancel}
             disabled={controlling}
-            title="Delete this intent (reason required; soft or hard delete)"
-            aria-label="Delete this intent (reason required; soft or hard delete)"
+            title={tr("Delete this intent (reason required; soft or hard delete)", "이 인텐트 삭제 (사유 필수, 소프트/하드 삭제)")}
+            aria-label={tr("Delete this intent (reason required; soft or hard delete)", "이 인텐트 삭제 (사유 필수, 소프트/하드 삭제)")}
             className="text-destructive hover:text-destructive"
           >
             <Trash2Icon />
@@ -445,6 +465,7 @@ function truncateWorkerAssetLabel(value: string, maxChars = 30): string {
 }
 
 function WorkerAssetBadge({ assets }: { assets: IntentAsset[] }) {
+  const tr = useTr();
   const displayAssets = assets.filter(
     (asset) => asset.type === "root_domain" || asset.type === "subdomain" || asset.type === "ip",
   );
@@ -457,7 +478,7 @@ function WorkerAssetBadge({ assets }: { assets: IntentAsset[] }) {
     <Tooltip>
       <TooltipTrigger asChild>
         <Badge variant="outline" className="max-w-60 shrink-0 font-normal" title={firstRawLabel}>
-          <span className="truncate">Current assets: {firstLabel}</span>
+          <span className="truncate">{tr("Current assets: ", "현재 자산: ")}{firstLabel}</span>
           {displayAssets.length > 1 && <span className="shrink-0 tabular-nums">+{displayAssets.length - 1}</span>}
         </Badge>
       </TooltipTrigger>
@@ -468,7 +489,7 @@ function WorkerAssetBadge({ assets }: { assets: IntentAsset[] }) {
               <div className="break-all font-mono text-xs">{asset.label.trim() || `#${asset.asset_id}`}</div>
               <div className="mt-0.5 text-xs text-muted-foreground">
                 {taskAssetTypeLabel(asset.type)} · {taskAssetSourceLabel(asset.source)}
-                {asset.inherited ? ` · from source task #${asset.source_task_id}` : ""}
+                {asset.inherited ? tr(` · from source task #${asset.source_task_id}`, ` · 원본 작업 #${asset.source_task_id}`) : ""}
               </div>
               <div className="mt-0.5 [overflow-wrap:anywhere] text-xs">{asset.source_summary}</div>
             </div>
@@ -480,6 +501,8 @@ function WorkerAssetBadge({ assets }: { assets: IntentAsset[] }) {
 }
 
 export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; taskPaused?: boolean }) {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const approvalFocus = useApprovalFocus({ taskId });
   const [selectedSessionId, setActiveId] = React.useState(MAIN_ID);
   const focusSession = React.useMemo<Session | undefined>(() => {
@@ -554,7 +577,7 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
       const r = await api.chatUpload("task", taskId, Array.from(files));
       setAttachments((prev) => [...prev, ...r.attachments]);
     } catch (e) {
-      toast.error(`Upload failed: ${(e as Error).message}`);
+      toast.error(`${tr("Upload failed: ", "업로드 실패: ")}${(e as Error).message}`);
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -577,7 +600,7 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
       setListOpen(false);
       setInput("");
     } catch (e) {
-      toast.error(`Failed to create session: ${(e as Error).message}`);
+      toast.error(`${tr("Failed to create session: ", "세션 생성 실패: ")}${(e as Error).message}`);
     } finally {
       setCreatingMain(false);
       setConfirmNewMain(false);
@@ -597,7 +620,7 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
     async (session: Session, action: "pause" | "resume" | "cancel", reason?: string, mode?: "soft" | "hard") => {
       if (!session.intent_id || session.inherited || controllingIntent) return;
       if (action === "cancel" && !reason?.trim()) {
-        toast.error("Please provide a deletion reason");
+        toast.error(tr("Please provide a deletion reason", "삭제 사유를 입력해 주세요"));
         return;
       }
       setControllingIntent(session.intent_id);
@@ -605,31 +628,51 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
         const res = await api.controlIntent(taskId, session.intent_id, action, reason, mode);
         if (action === "pause") {
           patchIntentState(session.intent_id, "paused");
-          toast.success(`Worker #${session.intent_id} paused`);
+          toast.success(tr(`Worker #${session.intent_id} paused`, `Worker #${session.intent_id} 일시정지됨`));
         } else if (action === "resume") {
           patchIntentState(session.intent_id, "open");
-          toast.success(`Worker #${session.intent_id} resumed, waiting to be re-claimed`);
+          toast.success(
+            tr(
+              `Worker #${session.intent_id} resumed, waiting to be re-claimed`,
+              `Worker #${session.intent_id} 재개됨, 다시 할당을 대기합니다`,
+            ),
+          );
         } else if (mode === "hard") {
           // Hard delete: the intent and its exclusive downstream are physically removed; drop the row from the list.
           patchIntentState(session.intent_id);
           const d = res.deleted;
-          const extra = d ? ` (including ${d.intents} intents / ${d.facts} facts / ${d.findings} findings)` : "";
-          toast.success(`Worker #${session.intent_id} and its exclusive downstream were permanently deleted${extra}`);
+          const extra = d
+            ? tr(
+                ` (including ${d.intents} intents / ${d.facts} facts / ${d.findings} findings)`,
+                ` (인텐트 ${d.intents}개 / Fact ${d.facts}개 / 취약점 ${d.findings}개 포함)`,
+              )
+            : "";
+          toast.success(
+            tr(
+              `Worker #${session.intent_id} and its exclusive downstream were permanently deleted${extra}`,
+              `Worker #${session.intent_id} 및 전용 하위 항목을 영구 삭제했습니다${extra}`,
+            ),
+          );
           setCancelReason("");
         } else {
           // Soft delete: the intent is set to deleted with the reason recorded; nodes and output are kept.
           patchIntentState(session.intent_id, "deleted");
-          toast.success(`Worker #${session.intent_id} deleted (reason recorded; the planner will re-plan accordingly)`);
+          toast.success(
+            tr(
+              `Worker #${session.intent_id} deleted (reason recorded; the planner will re-plan accordingly)`,
+              `Worker #${session.intent_id} 삭제됨 (사유가 기록되었으며 Planner가 계획을 다시 세웁니다)`,
+            ),
+          );
           setCancelReason("");
         }
       } catch (error) {
-        toast.error(`Worker operation failed: ${(error as Error).message}`);
+        toast.error(`${tr("Worker operation failed: ", "Worker 작업 실패: ")}${(error as Error).message}`);
       } finally {
         setControllingIntent(null);
         setCancelIntent(null);
       }
     },
-    [controllingIntent, patchIntentState, taskId],
+    [controllingIntent, patchIntentState, taskId, tr],
   );
 
   // SSE connection state — surfaced so a dropped realtime link is visible, never
@@ -1283,7 +1326,10 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
   const mainBusy = isMain && (sending || (!activeSettled && (mainChatRunning ?? recentLive(activeKey))));
   // In the collapsed state (mobile) the title bar replaces the whole list: it shows the current session name + the total unread of other sessions,
   // otherwise once collapsed you neither know which session you are viewing nor see new messages elsewhere.
-  const activeDisplayTitle = (active.role === "worker" ? sessionMeta.get(active.id)?.title : "") || active.title;
+  const activeDisplayTitle = localizeSessionTitle(
+    (active.role === "worker" ? sessionMeta.get(active.id)?.title : "") || active.title,
+    ko,
+  );
   const hiddenUnread = React.useMemo(
     () => Object.entries(store).reduce((sum, [key, s]) => (key === activeKey ? sum : sum + s.unread), 0),
     [store, activeKey],
@@ -1517,7 +1563,7 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
       .catch((e) => {
         setInput(text); // restore so the user doesn't lose their text / attachments
         setAttachments(atts);
-        toast.error(`Send failed: ${(e as Error).message || "please retry later"}`);
+        toast.error(`${tr("Send failed: ", "전송 실패: ")}${(e as Error).message || tr("please retry later", "잠시 후 다시 시도해 주세요")}`);
       })
       .finally(() => setSending(false));
   }
@@ -1528,7 +1574,12 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
     if (side.handleCommand(message, () => setWorkerMessage(""))) return;
     if (!intentId || active.inherited || active.status !== "paused" || workerMessageSending || !message) return;
     if (workerMessageCharCount(message) > MAX_WORKER_MESSAGE_CHARS) {
-      toast.error(`Messages cannot exceed ${MAX_WORKER_MESSAGE_CHARS} characters`);
+      toast.error(
+        tr(
+          `Messages cannot exceed ${MAX_WORKER_MESSAGE_CHARS} characters`,
+          `메시지는 ${MAX_WORKER_MESSAGE_CHARS}자를 초과할 수 없습니다`,
+        ),
+      );
       return;
     }
     const requestId = workerMessageRequestId || newWorkerMessageRequestID();
@@ -1542,10 +1593,15 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
         patchIntentState(intentId, result.state);
         setWorkerMessage("");
         setWorkerMessageRequestId("");
-        toast.success(`Message sent to Worker #${intentId}; execution resumed immediately`);
+        toast.success(
+          tr(
+            `Message sent to Worker #${intentId}; execution resumed immediately`,
+            `Worker #${intentId}에 메시지를 전송했습니다. 실행이 즉시 재개됩니다`,
+          ),
+        );
       })
       .catch((error) => {
-        toast.error(`Send failed: ${(error as Error).message || "please retry later"}`);
+        toast.error(`${tr("Send failed: ", "전송 실패: ")}${(error as Error).message || tr("please retry later", "잠시 후 다시 시도해 주세요")}`);
       })
       .finally(() => setWorkerMessageSending(false));
   }
@@ -1591,7 +1647,7 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                 <ChevronDownIcon
                   className={cn("size-3.5 shrink-0 transition-transform lg:hidden", !listOpen && "-rotate-90")}
                 />
-                <span className="shrink-0">Sessions</span>
+                <span className="shrink-0">{tr("Sessions", "세션")}</span>
                 {!listOpen && (
                   <>
                     <span className="min-w-0 truncate text-foreground lg:hidden" title={activeDisplayTitle}>
@@ -1611,17 +1667,24 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                     "inline-flex items-center gap-1 text-[10px]",
                     sseLive ? "text-emerald-500" : "text-amber-500",
                   )}
-                  title={sseLive ? "Live connection healthy" : "Live connection lost, reconnecting automatically (history still visible)"}
+                  title={
+                    sseLive
+                      ? tr("Live connection healthy", "실시간 연결 정상")
+                      : tr(
+                          "Live connection lost, reconnecting automatically (history still visible)",
+                          "실시간 연결이 끊어져 자동으로 재연결 중입니다 (기록은 계속 확인할 수 있습니다)",
+                        )
+                  }
                 >
                   {sseLive ? (
                     <>
                       <span className="size-1 animate-pulse rounded-full bg-emerald-500" />
-                      Live
+                      {tr("Live", "실시간")}
                     </>
                   ) : (
                     <>
                       <WifiOffIcon className="size-3" />
-                      Reconnecting
+                      {tr("Reconnecting", "재연결 중")}
                     </>
                   )}
                 </span>
@@ -1631,7 +1694,7 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
               <Tooltip>
                 <TooltipTrigger asChild>
                   <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground">
-                    <span>Task total</span>
+                    <span>{tr("Task total", "작업 합계")}</span>
                     <span>·</span>
                     <TokenMetrics
                       input={taskTokens.input_tokens}
@@ -1641,8 +1704,9 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                   </div>
                 </TooltipTrigger>
                 <TooltipContent>
-                  Input {taskTokens.input_tokens.toLocaleString()} · Output {taskTokens.output_tokens.toLocaleString()} ·
-                  Cache read {taskTokens.cache_read_tokens.toLocaleString()} · Cache write{" "}
+                  {tr("Input", "입력")} {taskTokens.input_tokens.toLocaleString()} · {tr("Output", "출력")}{" "}
+                  {taskTokens.output_tokens.toLocaleString()} · {tr("Cache read", "캐시 읽기")}{" "}
+                  {taskTokens.cache_read_tokens.toLocaleString()} · {tr("Cache write", "캐시 쓰기")}{" "}
                   {taskTokens.cache_write_tokens.toLocaleString()}
                 </TooltipContent>
               </Tooltip>
@@ -1665,14 +1729,17 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                   <div key={role} className="flex flex-col gap-0.5">
                     <div className="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-muted-foreground">
                       <Meta.icon className="size-3.5" />
-                      {Meta.label}
+                      {ko ? roleLabelKo[role] : Meta.label}
                       {role === "mainagent" && (
                         <button
                           type="button"
                           onClick={() => setConfirmNewMain(true)}
                           disabled={creatingMain}
-                          title="New main agent session (clears context, task state preserved)"
-                          aria-label="New main agent session"
+                          title={tr(
+                            "New main agent session (clears context, task state preserved)",
+                            "새 Main Agent 세션 (컨텍스트 초기화, 작업 상태는 유지)",
+                          )}
+                          aria-label={tr("New main agent session", "새 Main Agent 세션")}
                           className="ml-auto flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent/60 hover:text-foreground disabled:opacity-50"
                         >
                           {creatingMain ? (
@@ -1680,7 +1747,7 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                           ) : (
                             <PlusIcon className="size-3.5" />
                           )}
-                          New
+                          {tr("New", "새 세션")}
                         </button>
                       )}
                     </div>
@@ -1721,14 +1788,16 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                         ) : (
                           <RotateCwIcon className="size-3.5" />
                         )}
-                        Load earlier workers
+                        {tr("Load earlier workers", "이전 Worker 더 보기")}
                       </button>
                     )}
                   </div>
                 );
               })}
               {mainLoaded && !workerSessions.length && (
-                <div className="px-2 py-1 text-xs text-muted-foreground">No running worker sessions.</div>
+                <div className="px-2 py-1 text-xs text-muted-foreground">
+                  {tr("No running worker sessions.", "실행 중인 Worker 세션이 없습니다.")}
+                </div>
               )}
             </div>
           </ScrollArea>
@@ -1746,7 +1815,7 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                 const meta = isWorker ? sessionMeta.get(active.id) : undefined;
                 // Worker: the intent moved into the transcript as a message, so the
                 // header shows a stable generic label (intent JSON stays on hover).
-                const title = isWorker ? "Worker execution session" : active.title;
+                const title = isWorker ? tr("Worker execution session", "Worker 실행 세션") : localizeSessionTitle(active.title, ko);
                 const titleEl = <span className="min-w-0 truncate text-sm font-medium">{title}</span>;
                 return meta?.json ? (
                   <Tooltip>
@@ -1767,34 +1836,44 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                       variant="outline"
                       className="max-w-28 shrink-0 font-normal"
                       aria-label={
-                        activeResolution.available ? `Current config: ${resolutionLabel(activeResolution)}` : "Model unavailable"
+                        activeResolution.available
+                          ? `${tr("Current config: ", "현재 설정: ")}${resolutionLabel(activeResolution, ko)}`
+                          : tr("Model unavailable", "모델 사용 불가")
                       }
                     >
                       <span className="truncate">
-                        {activeResolution.available ? resolutionLabel(activeResolution) : "Model unavailable"}
+                        {activeResolution.available ? resolutionLabel(activeResolution, ko) : tr("Model unavailable", "모델 사용 불가")}
                       </span>
                     </Badge>
                   </TooltipTrigger>
                   <TooltipContent side="bottom" className="max-w-xs [overflow-wrap:anywhere]">
                     {activeResolution.available
-                      ? [resolutionLabel(activeResolution), activeResolution.model].filter(Boolean).join(" / ")
-                      : activeResolution.reason || "No available LLM config"}
+                      ? [resolutionLabel(activeResolution, ko), activeResolution.model].filter(Boolean).join(" / ")
+                      : activeResolution.reason || tr("No available LLM config", "사용 가능한 LLM 설정이 없습니다")}
                   </TooltipContent>
                 </Tooltip>
               )}
               {activeAssets && activeAssets.length > 0 && <WorkerAssetBadge assets={activeAssets} />}
               {active.inherited && active.source_task_id && (
-                <Badge variant="outline">Source task #{active.source_task_id} · read-only history</Badge>
+                <Badge variant="outline">
+                  {tr(
+                    `Source task #${active.source_task_id} · read-only history`,
+                    `원본 작업 #${active.source_task_id} · 읽기 전용 기록`,
+                  )}
+                </Badge>
               )}
               {active.live && (
                 <span className="inline-flex items-center gap-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
                   <span className="size-1 animate-pulse rounded-full bg-blue-500" />
-                  Live
+                  {tr("Live", "실시간")}
                 </span>
               )}
               {activeState?.hasMore && (
-                <span className="text-[10px] text-muted-foreground" title="Scroll up to load earlier history">
-                  ↑ Earlier history
+                <span
+                  className="text-[10px] text-muted-foreground"
+                  title={tr("Scroll up to load earlier history", "위로 스크롤해 이전 기록 불러오기")}
+                >
+                  ↑ {tr("Earlier history", "이전 기록")}
                 </span>
               )}
               <div className="ml-auto flex min-w-0 max-w-full items-center justify-end gap-x-3 gap-y-1 text-xs text-muted-foreground max-sm:w-full max-sm:flex-wrap">
@@ -1820,20 +1899,23 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                       </span>
                     </TooltipTrigger>
                     <TooltipContent>
-                      Input {activeTokens.input_tokens.toLocaleString()} · Output{" "}
-                      {activeTokens.output_tokens.toLocaleString()} · Cache read{" "}
-                      {activeTokens.cache_read_tokens.toLocaleString()} · Cache write{" "}
+                      {tr("Input", "입력")} {activeTokens.input_tokens.toLocaleString()} · {tr("Output", "출력")}{" "}
+                      {activeTokens.output_tokens.toLocaleString()} · {tr("Cache read", "캐시 읽기")}{" "}
+                      {activeTokens.cache_read_tokens.toLocaleString()} · {tr("Cache write", "캐시 쓰기")}{" "}
                       {activeTokens.cache_write_tokens.toLocaleString()}
                     </TooltipContent>
                   </Tooltip>
                 )}
                 {runDuration != null && (
-                  <span className="inline-flex items-center gap-1" title="Run duration (first step → last step)">
+                  <span
+                    className="inline-flex items-center gap-1"
+                    title={tr("Run duration (first step → last step)", "실행 시간 (첫 단계 → 마지막 단계)")}
+                  >
                     <ClockIcon className="size-3" />
                     {fmtDuration(runDuration)}
                   </span>
                 )}
-                {isMain && <span>Interactive</span>}
+                {isMain && <span>{tr("Interactive", "대화형")}</span>}
               </div>
             </div>
             {(() => {
@@ -1843,13 +1925,18 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                 <div className="flex items-start gap-2 border-b border-destructive/30 bg-destructive/5 px-4 py-2.5 text-xs">
                   <Trash2Icon className="mt-0.5 size-3.5 shrink-0 text-destructive" />
                   <div className="min-w-0">
-                    <span className="font-medium text-destructive">This intent was deleted by the user</span>
+                    <span className="font-medium text-destructive">
+                      {tr("This intent was deleted by the user", "사용자가 삭제한 인텐트입니다")}
+                    </span>
                     <span className="text-muted-foreground">
-                      (execution stopped and the planner notified; the intent and its output are kept — view the history below)
+                      {tr(
+                        "(execution stopped and the planner notified; the intent and its output are kept — view the history below)",
+                        "(실행이 중단되어 Planner에 알렸습니다. 인텐트와 결과는 유지되며 아래에서 기록을 확인할 수 있습니다)",
+                      )}
                     </span>
                     {dm.deleteReason && (
                       <p className="mt-1 break-words text-foreground">
-                        <span className="text-muted-foreground">Deletion reason: </span>
+                        <span className="text-muted-foreground">{tr("Deletion reason: ", "삭제 사유: ")}</span>
                         {dm.deleteReason}
                       </p>
                     )}
@@ -1876,26 +1963,25 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                 {activeState?.loadingMore && (
                   <div className="flex items-center justify-center gap-2 pb-2 text-xs text-muted-foreground">
                     <Loader2Icon className="size-3.5 animate-spin" />
-                    Loading earlier history…
+                    {tr("Loading earlier history…", "이전 기록 불러오는 중…")}
                   </div>
                 )}
                 {showLoader ? (
                   <div className="flex items-center gap-2 pl-9 text-xs text-muted-foreground">
                     <Loader2Icon className="size-3.5 animate-spin" />
-                    Loading activity stream…
+                    {tr("Loading activity stream…", "활동 스트림 불러오는 중…")}
                   </div>
                 ) : activeState?.error ? (
                   <div className="flex items-center gap-2 pl-9 text-xs text-red-500">
                     <CircleXIcon className="size-3.5" />
-                    Failed to load: {activeState.error}
+                    {tr("Failed to load: ", "불러오기 실패: ")}{activeState.error}
                     <Button
                       size="sm"
                       variant="ghost"
                       className="h-6 px-2 text-xs"
                       onClick={() => loadSession(activeKey)}
                     >
-                      Retry
-                    </Button>
+                      {tr("Retry", "다시 시도")}                    </Button>
                   </div>
                 ) : activity.length ? (
                   <Transcript
@@ -1907,7 +1993,12 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                   />
                 ) : (
                   <div className="pl-9 text-xs text-muted-foreground">
-                    {isMain ? "No conversation yet. Message the main agent below to steer exploration or step into the flow." : "No activity records."}
+                    {isMain
+                      ? tr(
+                          "No conversation yet. Message the main agent below to steer exploration or step into the flow.",
+                          "아직 대화가 없습니다. 아래에서 Main Agent에게 메시지를 보내 탐색 방향을 조정하거나 개입할 수 있습니다.",
+                        )
+                      : tr("No activity records.", "활동 기록이 없습니다.")}
                   </div>
                 )}
               </div>
@@ -1929,7 +2020,7 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                           type="button"
                           className="ml-0.5 text-muted-foreground hover:text-foreground"
                           onClick={() => setAttachments((p) => p.filter((x) => x.path !== a.path))}
-                          title="Remove"
+                          title={tr("Remove", "제거")}
                         >
                           <XIcon className="size-3" />
                         </button>
@@ -1948,9 +2039,17 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                   <MentionTextarea
                     inputGroup
                     rows={1}
-                    aria-label="Message the main agent"
+                    aria-label={tr("Message the main agent", "Main Agent에게 메시지 전송")}
                     placeholder={
-                      mainBusy ? "The main agent is running; type /btw to ask a side question…" : "Message the main agent; @ to reference findings, assets, and more…"
+                      mainBusy
+                        ? tr(
+                            "The main agent is running; type /btw to ask a side question…",
+                            "Main Agent가 실행 중입니다. /btw로 보조 질문을 할 수 있습니다…",
+                          )
+                        : tr(
+                            "Message the main agent; @ to reference findings, assets, and more…",
+                            "Main Agent에게 메시지를 입력하세요 (@로 취약점·자산 등 참조)…",
+                          )
                     }
                     value={input}
                     disabled={sending}
@@ -1968,13 +2067,13 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                       variant="ghost"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={mainBusy || uploading}
-                      title="Upload file"
-                      aria-label="Upload file"
+                      title={tr("Upload file", "파일 업로드")}
+                      aria-label={tr("Upload file", "파일 업로드")}
                     >
                       {uploading ? <Loader2Icon className="animate-spin" /> : <PaperclipIcon />}
                     </InputGroupButton>
                     {mainBusy && isBtwCommand(input) && (
-                      <InputGroupButton size="icon-xs" onClick={send} aria-label="Send side question">
+                      <InputGroupButton size="icon-xs" onClick={send} aria-label={tr("Send side question", "보조 질문 전송")}>
                         <ArrowUpIcon />
                       </InputGroupButton>
                     )}
@@ -1985,8 +2084,8 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                         variant="destructive"
                         onClick={stop}
                         disabled={stopping}
-                        title="Stop current execution"
-                        aria-label="Stop current execution"
+                        title={tr("Stop current execution", "현재 실행 중지")}
+                        aria-label={tr("Stop current execution", "현재 실행 중지")}
                       >
                         {stopping ? <Loader2Icon className="animate-spin" /> : <SquareIcon />}
                       </InputGroupButton>
@@ -1997,8 +2096,8 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                         variant="default"
                         onClick={send}
                         disabled={(!input.trim() && attachments.length === 0) || sending}
-                        title="Send message"
-                        aria-label="Send message"
+                        title={tr("Send message", "메시지 전송")}
+                        aria-label={tr("Send message", "메시지 전송")}
                       >
                         {sending ? <Loader2Icon className="animate-spin" /> : <ArrowUpIcon />}
                       </InputGroupButton>
@@ -2014,8 +2113,11 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                   <MentionTextarea
                     inputGroup
                     rows={1}
-                    aria-label={`Message Worker #${active.intent_id}`}
-                    placeholder={`Message Worker #${active.intent_id}; @ to reference records and adjust execution direction…`}
+                    aria-label={tr(`Message Worker #${active.intent_id}`, `Worker #${active.intent_id}에게 메시지 전송`)}
+                    placeholder={tr(
+                      `Message Worker #${active.intent_id}; @ to reference records and adjust execution direction…`,
+                      `Worker #${active.intent_id}에게 메시지를 입력하세요 (@로 기록 참조, 실행 방향 조정)…`,
+                    )}
                     value={workerMessage}
                     onValueChange={(value) => {
                       setWorkerMessage(value);
@@ -2040,7 +2142,7 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                       {workerMessageCharCount(workerMessage)}/{MAX_WORKER_MESSAGE_CHARS}
                     </span>
                     {active.status === "running" && isBtwCommand(workerMessage) && (
-                      <InputGroupButton size="icon-xs" onClick={sendWorkerChat} aria-label="Send side question">
+                      <InputGroupButton size="icon-xs" onClick={sendWorkerChat} aria-label={tr("Send side question", "보조 질문 전송")}>
                         <ArrowUpIcon />
                       </InputGroupButton>
                     )}
@@ -2051,8 +2153,8 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                         variant="destructive"
                         onClick={() => void controlWorker(active, "pause")}
                         disabled={controllingIntent === active.intent_id}
-                        title="Pause current worker"
-                        aria-label="Pause current worker"
+                        title={tr("Pause current worker", "현재 Worker 일시정지")}
+                        aria-label={tr("Pause current worker", "현재 Worker 일시정지")}
                       >
                         {controllingIntent === active.intent_id ? (
                           <Loader2Icon className="animate-spin" />
@@ -2068,13 +2170,16 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                           variant="ghost"
                           onClick={() => void controlWorker(active, "resume")}
                           disabled={controllingIntent === active.intent_id || workerMessageSending}
-                          title="Continue execution directly without sending a message"
-                          aria-label="Continue execution directly"
+                          title={tr(
+                            "Continue execution directly without sending a message",
+                            "메시지 없이 실행을 바로 이어서 진행",
+                          )}
+                          aria-label={tr("Continue execution directly", "바로 이어서 실행")}
                         >
                           {controllingIntent === active.intent_id ? (
                             <Loader2Icon className="animate-spin" />
                           ) : (
-                            "Continue directly"
+                            tr("Continue directly", "바로 이어서 실행")
                           )}
                         </InputGroupButton>
                         <InputGroupButton
@@ -2086,8 +2191,8 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                             !workerMessage.trim() ||
                             workerMessageCharCount(workerMessage) > MAX_WORKER_MESSAGE_CHARS
                           }
-                          title="Send message"
-                          aria-label="Send message"
+                          title={tr("Send message", "메시지 전송")}
+                          aria-label={tr("Send message", "메시지 전송")}
                         >
                           {workerMessageSending ? <Spinner /> : <ArrowUpIcon />}
                         </InputGroupButton>
@@ -2118,13 +2223,27 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
         >
           <AlertDialogContent className="max-w-[min(32rem,calc(100vw-2rem))]">
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete Worker #{cancelIntent?.intent_id}?</AlertDialogTitle>
+              <AlertDialogTitle>
+                {tr(`Delete Worker #${cancelIntent?.intent_id}?`, `Worker #${cancelIntent?.intent_id}를 삭제할까요?`)}
+              </AlertDialogTitle>
               <AlertDialogDescription className="break-words whitespace-normal">
                 {deleteMode === "hard" ? (
+                  ko ? (
+                    <>
+                      <strong>하드 삭제</strong>는 이 인텐트와 <strong>이 인텐트에만 의존하는 하위 노드</strong>를 말단까지 물리적으로 제거합니다. 공유 노드, 목표, 작업의 루트 Fact는 유지됩니다.{" "}
+                      <strong>이 작업은 되돌릴 수 없습니다.</strong> Planner에 삭제가 알려지며 계획을 다시 세웁니다.
+                    </>
+                  ) : (
+                    <>
+                      <strong>Hard delete</strong> physically removes this intent and the downstream nodes <strong>supported solely by it</strong>
+                      (cascading to the leaves to avoid orphaned data); shared nodes, goals, and the task's root facts are kept.
+                      <strong>This action is irreversible.</strong> The planner is notified of the deletion and re-plans accordingly.
+                    </>
+                  )
+                ) : ko ? (
                   <>
-                    <strong>Hard delete</strong> physically removes this intent and the downstream nodes <strong>supported solely by it</strong>
-                    (cascading to the leaves to avoid orphaned data); shared nodes, goals, and the task's root facts are kept.
-                    <strong>This action is irreversible.</strong> The planner is notified of the deletion and re-plans accordingly.
+                    <strong>소프트 삭제</strong>는 인텐트를 "삭제됨"으로 표시하고 사유를 기록합니다. 인텐트 노드, 실행 기록, 등록된 Fact와 취약점은{" "}
+                    <strong>모두 유지</strong>됩니다. Planner는 "사용자가 인텐트 삭제 + 사유"를 전달받아 계획을 다시 세웁니다.
                   </>
                 ) : (
                   <>
@@ -2144,8 +2263,8 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                     deleteMode === "soft" ? "border-primary bg-primary/5" : "hover:bg-accent",
                   )}
                 >
-                  <div className="font-medium">Soft delete</div>
-                  <div className="text-xs text-muted-foreground">Data kept, traceable</div>
+                  <div className="font-medium">{tr("Soft delete", "소프트 삭제")}</div>
+                  <div className="text-xs text-muted-foreground">{tr("Data kept, traceable", "데이터 유지, 추적 가능")}</div>
                 </button>
                 <button
                   type="button"
@@ -2155,33 +2274,36 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
                     deleteMode === "hard" ? "border-destructive bg-destructive/5" : "hover:bg-accent",
                   )}
                 >
-                  <div className="font-medium">Hard delete</div>
-                  <div className="text-xs text-muted-foreground">Cascade removal, irreversible</div>
+                  <div className="font-medium">{tr("Hard delete", "하드 삭제")}</div>
+                  <div className="text-xs text-muted-foreground">{tr("Cascade removal, irreversible", "하위 항목 연쇄 제거, 되돌릴 수 없음")}</div>
                 </button>
               </div>
               <div className="grid gap-2">
                 <label htmlFor="cancel-reason" className="text-sm font-medium">
-                  Deletion reason (required)
+                  {tr("Deletion reason (required)", "삭제 사유 (필수)")}
                 </label>
                 <Textarea
                   id="cancel-reason"
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
-                  placeholder="Explain why this intent is being deleted, e.g. wrong direction / goal obsolete / duplicate of another intent…"
+                  placeholder={tr(
+                    "Explain why this intent is being deleted, e.g. wrong direction / goal obsolete / duplicate of another intent…",
+                    "이 인텐트를 삭제하는 이유를 적어 주세요 (예: 방향 오류 / 목표 변경 / 다른 인텐트와 중복)…",
+                  )}
                   rows={3}
                   autoFocus
                 />
               </div>
             </div>
             <AlertDialogFooter>
-              <AlertDialogCancel>Back</AlertDialogCancel>
+              <AlertDialogCancel>{tr("Back", "뒤로")}</AlertDialogCancel>
               <AlertDialogAction
                 variant="destructive"
                 disabled={!cancelIntent || controllingIntent !== null || !cancelReason.trim()}
                 onClick={() => cancelIntent && void controlWorker(cancelIntent, "cancel", cancelReason, deleteMode)}
               >
                 {controllingIntent ? <Loader2Icon className="animate-spin" /> : <Trash2Icon />}
-                {deleteMode === "hard" ? "Delete permanently" : "Confirm delete"}
+                {deleteMode === "hard" ? tr("Delete permanently", "영구 삭제") : tr("Confirm delete", "삭제 확인")}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -2190,15 +2312,18 @@ export function SessionsTab({ taskId, taskPaused = false }: { taskId: string; ta
         <AlertDialog open={confirmNewMain} onOpenChange={(open) => !open && setConfirmNewMain(false)}>
           <AlertDialogContent className="max-w-[min(32rem,calc(100vw-2rem))]">
             <AlertDialogHeader>
-              <AlertDialogTitle>Start a new session?</AlertDialogTitle>
+              <AlertDialogTitle>{tr("Start a new session?", "새 세션을 시작할까요?")}</AlertDialogTitle>
               <AlertDialogDescription className="break-words whitespace-normal">
-                The current session will be archived (you can switch back anytime) and the main agent continues with a clean context. The task's graph, assets, and goals are unaffected.
+                {tr(
+                  "The current session will be archived (you can switch back anytime) and the main agent continues with a clean context. The task's graph, assets, and goals are unaffected.",
+                  "현재 세션은 보관되며(언제든 다시 전환 가능) Main Agent는 새 컨텍스트로 이어서 진행합니다. 작업의 그래프, 자산, 목표는 영향을 받지 않습니다.",
+                )}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={creatingMain}>Cancel</AlertDialogCancel>
+              <AlertDialogCancel disabled={creatingMain}>{tr("Cancel", "취소")}</AlertDialogCancel>
               <AlertDialogAction disabled={creatingMain} onClick={() => void createMainSession()}>
-                {creatingMain ? "Starting…" : "Start new session"}
+                {creatingMain ? tr("Starting…", "시작 중…") : tr("Start new session", "새 세션 시작")}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

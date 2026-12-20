@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { InfoHint } from "@/components/info-hint";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -434,11 +435,15 @@ export default function MCPPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <div>
+      <div className="flex items-center gap-2">
         <h1 className="text-xl font-semibold tracking-tight">MCP</h1>
-        <p className="text-muted-foreground text-sm">
-          {tr("External MCP tool servers · manage agent access in Agent", "외부 MCP 도구 서버 · Agent 접근 권한은 Agent 메뉴에서 관리")}
-        </p>
+        <InfoHint
+          side="right"
+          text={tr(
+            "External MCP tool servers · manage agent access in Agent",
+            "외부 MCP 도구 서버 · Agent 접근 권한은 Agent 메뉴에서 관리",
+          )}
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

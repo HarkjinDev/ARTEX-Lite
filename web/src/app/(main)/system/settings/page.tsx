@@ -5,6 +5,7 @@ import * as React from "react";
 import { ChevronRightIcon, CpuIcon, FileTextIcon, GlobeIcon, KeyboardIcon, SearchIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { InfoHint } from "@/components/info-hint";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -201,14 +202,15 @@ export default function SystemSettingsPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-5">
-      <div>
+      <div className="flex items-center gap-2">
         <h1 className="text-xl font-semibold tracking-tight">{tr("System Settings", "시스템 설정")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {tr(
-            "Runtime defaults for local execution. Scope and safety rules are configured in Guardrail Policy.",
-            "로컬 실행의 기본 런타임 설정입니다. Scope 및 안전 규칙은 Guardrail 정책에서 관리합니다.",
+        <InfoHint
+          side="right"
+          text={tr(
+            "Scope and safety rules are configured in Guardrail Policy.",
+            "Scope 및 안전 규칙은 Guardrail 정책에서 관리합니다.",
           )}
-        </p>
+        />
       </div>
 
       <div className="grid items-start gap-4 md:grid-cols-2 md:gap-5">
@@ -217,13 +219,13 @@ export default function SystemSettingsPage() {
             <CardTitle className="flex items-center gap-2 text-base">
               <CpuIcon className="size-4 text-muted-foreground" />
               {tr("Worker Concurrency", "Worker 동시 실행 수")}
+              <InfoHint
+                text={tr(
+                  "Maximum Worker agents running in parallel per task (default 3). Lower to 1–2 for local Ollama models.",
+                  "작업당 병렬 실행할 최대 Worker 수(기본값 3). 로컬 Ollama 모델 사용 시 1~2로 낮추는 것을 권장합니다.",
+                )}
+              />
             </CardTitle>
-            <CardDescription>
-              {tr(
-                "Maximum Worker agents running in parallel per task (default 3). Lower to 1–2 for local Ollama models.",
-                "작업당 병렬 실행할 최대 Worker 수(기본값 3). 로컬 Ollama 모델 사용 시 1~2로 낮추는 것을 권장합니다.",
-              )}
-            </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center gap-2">
             <Input
@@ -254,13 +256,13 @@ export default function SystemSettingsPage() {
             <CardTitle className="flex items-center gap-2 text-base">
               <KeyboardIcon className="size-4 text-muted-foreground" />
               {tr("Chat Send Shortcut", "채팅 전송 단축키")}
+              <InfoHint
+                text={tr(
+                  "Keyboard shortcut for sending messages in Chat and Task consoles (saved locally in this browser).",
+                  "Chat 및 작업 콘솔에서 메시지를 전송할 단축키입니다(현재 브라우저에 저장됨).",
+                )}
+              />
             </CardTitle>
-            <CardDescription>
-              {tr(
-                "Keyboard shortcut for sending messages in Chat and Task consoles (saved locally in this browser).",
-                "Chat 및 작업 콘솔에서 메시지를 전송할 단축키입니다(현재 브라우저에 저장됨).",
-              )}
-            </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center justify-between gap-3">
             <Label htmlFor="chat-send-mode" className="text-sm font-normal text-muted-foreground">
@@ -286,8 +288,8 @@ export default function SystemSettingsPage() {
             <CardTitle className="flex items-center gap-2 text-base">
               <FileTextIcon className="size-4 text-muted-foreground" />
               {t("settings.reportLang.title")}
+              <InfoHint text={t("settings.reportLang.desc")} />
             </CardTitle>
-            <CardDescription>{t("settings.reportLang.desc")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center justify-between gap-3">
             <Label className="text-sm font-normal text-muted-foreground">{t("report.langLabel")}</Label>
@@ -323,13 +325,13 @@ export default function SystemSettingsPage() {
               <CardTitle className="flex items-center gap-2 text-base">
                 <SearchIcon className="size-4 text-muted-foreground" />
                 {tr("Web Search", "웹 검색")}
+                <InfoHint
+                  text={tr(
+                    "Master switch and search provider for web_search. Off by default for offline environments; when enabled, individual agents can opt in under Agent settings.",
+                    "web_search 도구의 전역 스위치와 검색 엔진 설정입니다. 오프라인 환경 기본값은 꺼짐이며, 활성화 후 각 Agent 설정에서 허용할 수 있습니다.",
+                  )}
+                />
               </CardTitle>
-              <CardDescription>
-                {tr(
-                  "Master switch and search provider for the web_search tool. Off by default for offline environments; when enabled, individual agents can opt in under Agent settings.",
-                  "web_search 도구의 전역 스위치와 검색 엔진 설정입니다. 오프라인 환경 기본값은 꺼짐이며, 활성화 후 각 Agent 설정에서 허용할 수 있습니다.",
-                )}
-              </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <div className="flex items-center justify-between gap-4">
@@ -518,13 +520,13 @@ export default function SystemSettingsPage() {
               <CardTitle className="flex items-center gap-2 text-base">
                 <GlobeIcon className="size-4 text-muted-foreground" />
                 {tr("Global Proxy", "전역 프록시")}
+                <InfoHint
+                  text={tr(
+                    "Route agent target traffic (Bash / WebFetch) through an egress proxy (http, https, socks5). Independent of LLM and web search proxies.",
+                    "Agent 대상 트래픽(Bash / WebFetch)을 외부 프록시(http, https, socks5)로 경유합니다. LLM·웹 검색 프록시와 독립적으로 동작합니다.",
+                  )}
+                />
               </CardTitle>
-              <CardDescription>
-                {tr(
-                  "Route agent target traffic (Bash / WebFetch) through an egress proxy. Supports http, https, and socks5 (optional user:pass). Independent of LLM and web search proxies.",
-                  "Agent 대상 트래픽(Bash / WebFetch)을 외부 프록시로 경유합니다. http, https, socks5를 지원하며 LLM·웹 검색 프록시와 독립적으로 동작합니다.",
-                )}
-              </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
               <Label htmlFor="global-proxy" className="text-sm font-normal text-muted-foreground">

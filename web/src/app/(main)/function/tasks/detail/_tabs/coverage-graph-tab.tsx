@@ -17,6 +17,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { InfoHint } from "@/components/info-hint";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Sheet,
@@ -25,6 +26,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { api } from "@/lib/api";
+import { useLocale, useTr } from "@/lib/i18n";
 import type { CoverageAssetRef, CoverageAssetRefs, CoverageGraphEdge, CoverageGraphNode } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +47,20 @@ const kindMeta: Record<Kind, KindMeta> = {
   app: { label: "App", icon: AppWindow, iconBg: "bg-fuchsia-500", hex: "#d946ef", size: 26 },
   endpoint: { label: "Endpoint", icon: Link2, iconBg: "bg-rose-500", hex: "#f43f5e", size: 20 },
 };
+
+// Korean node-kind labels; the English labels in kindMeta stay as the canonical values.
+const KIND_LABEL_KO: Record<Kind, string> = {
+  company: "기업",
+  root_domain: "루트 도메인",
+  subdomain: "서브도메인",
+  ip: "IP",
+  service: "서비스",
+  app: "앱",
+  endpoint: "엔드포인트",
+};
+function kindLabel(kind: Kind, ko: boolean): string {
+  return ko ? KIND_LABEL_KO[kind] : kindMeta[kind].label;
+}
 
 // G6 node icons use the platform's lucide icons: render lucide SVG paths (v1.22) as white-stroked
 // data URIs for node iconSrc (white reads well on both solid and gray fills). Hand-inlined to avoid react-dom/server
@@ -211,7 +227,7 @@ function graphLabel(n: CoverageGraphNode): string {
   return n.label;
 }
 
-function toG6Nodes(renderNodes: RenderNode[]): G6NodeDatum[] {
+function toG6Nodes(renderNodes: RenderNode[], ko: boolean): G6NodeDatum[] {
   return renderNodes.map((rn) => {
     if (rn.fold) {
       return {
@@ -220,7 +236,7 @@ function toG6Nodes(renderNodes: RenderNode[]): G6NodeDatum[] {
         fold: true,
         tested: false,
         inScope: false,
-        lbl: `${rn.hidden.length} more ${kindMeta[rn.kind].label}`,
+        lbl: ko ? `${kindLabel(rn.kind, true)} ${rn.hidden.length}개 더` : `${rn.hidden.length} more ${kindMeta[rn.kind].label}`,
         size: 24,
       };
     }
@@ -230,7 +246,7 @@ function toG6Nodes(renderNodes: RenderNode[]): G6NodeDatum[] {
       fold: false,
       tested: rn.node.tested,
       inScope: rn.node.in_scope,
-      lbl: trunc(graphLabel(rn.node) || kindMeta[rn.kind].label),
+      lbl: trunc(graphLabel(rn.node) || kindLabel(rn.kind, ko)),
       size: kindMeta[rn.kind].size,
     };
   });
@@ -267,6 +283,7 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
 }
 
 function RefList({ title, items }: { title: string; items: CoverageAssetRef[] }) {
+  const tr = useTr();
   if (items.length === 0) return null;
   return (
     <div>
@@ -284,7 +301,7 @@ function RefList({ title, items }: { title: string; items: CoverageAssetRef[] })
             <span className="min-w-32 flex-1 break-words text-foreground">{r.summary || "—"}</span>
             {r.inherited && r.source_task_id && (
               <Badge variant="outline" className="shrink-0">
-                Source #{r.source_task_id} · read-only
+                {tr("Source", "원본")} #{r.source_task_id} · {tr("read-only", "읽기 전용")}
               </Badge>
             )}
           </div>
@@ -303,6 +320,8 @@ function AssetSheet({
   taskId: string;
   onOpenChange: (open: boolean) => void;
 }) {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const meta = node ? kindMeta[node.kind] : null;
   const Icon = meta?.icon;
   const raw = node ? JSON.stringify(node, null, 2) : "";
@@ -335,7 +354,7 @@ function AssetSheet({
                   <Icon className="size-4 text-white" />
                 </span>
                 <div className="min-w-0">
-                  <SheetTitle className="leading-tight">{meta.label}</SheetTitle>
+                  <SheetTitle className="leading-tight">{kindLabel(node.kind, ko)}</SheetTitle>
                   <span className="text-muted-foreground truncate font-mono text-xs" title={node.label}>
                     {node.label}
                   </span>
@@ -345,42 +364,42 @@ function AssetSheet({
             <ScrollArea className="min-h-0 flex-1">
               <div className="flex w-full min-w-0 flex-col gap-4 p-4">
                 <section>
-                  <h4 className="text-muted-foreground mb-1 text-xs font-medium">Properties</h4>
-                  <DetailRow label="Type">{meta.label}</DetailRow>
-                  <DetailRow label="Test status">
+                  <h4 className="text-muted-foreground mb-1 text-xs font-medium">{tr("Properties", "속성")}</h4>
+                  <DetailRow label={tr("Type", "유형")}>{kindLabel(node.kind, ko)}</DetailRow>
+                  <DetailRow label={tr("Test status", "점검 상태")}>
                     {node.in_scope ? (
                       node.tested ? (
-                        <span className="text-emerald-600 dark:text-emerald-400">Tested</span>
+                        <span className="text-emerald-600 dark:text-emerald-400">{tr("Tested", "점검됨")}</span>
                       ) : (
-                        <span className="text-neutral-500">Untested</span>
+                        <span className="text-neutral-500">{tr("Untested", "미점검")}</span>
                       )
                     ) : (
-                      <span className="text-neutral-400">Out of scope (connecting node)</span>
+                      <span className="text-neutral-400">{tr("Out of scope (connecting node)", "범위 외 (연결용 노드)")}</span>
                     )}
                   </DetailRow>
-                  <DetailRow label="Domain">{node.domain}</DetailRow>
-                  <DetailRow label="Root domain">{node.root_domain}</DetailRow>
+                  <DetailRow label={tr("Domain", "도메인")}>{node.domain}</DetailRow>
+                  <DetailRow label={tr("Root domain", "루트 도메인")}>{node.root_domain}</DetailRow>
                   <DetailRow label="IP">{node.ip}</DetailRow>
-                  <DetailRow label="Port">{node.port ? node.port : undefined}</DetailRow>
+                  <DetailRow label={tr("Port", "포트")}>{node.port ? node.port : undefined}</DetailRow>
                   <DetailRow label="URL">
                     {node.url ? <span className="font-mono text-xs break-all">{node.url}</span> : undefined}
                   </DetailRow>
-                  <DetailRow label="Title">{node.page_title}</DetailRow>
-                  <DetailRow label="Status code">{node.status_code ? node.status_code : undefined}</DetailRow>
-                  <DetailRow label="App">{node.app_name}</DetailRow>
-                  <DetailRow label="Asset ID">
+                  <DetailRow label={tr("Title", "제목")}>{node.page_title}</DetailRow>
+                  <DetailRow label={tr("Status code", "상태 코드")}>{node.status_code ? node.status_code : undefined}</DetailRow>
+                  <DetailRow label={tr("App", "앱")}>{node.app_name}</DetailRow>
+                  <DetailRow label={tr("Asset ID", "자산 ID")}>
                     {node.asset_id ? <span className="font-mono text-xs">{node.asset_id}</span> : undefined}
                   </DetailRow>
                 </section>
                 {refs && (refs.intents.length > 0 || refs.facts.length > 0 || refs.findings.length > 0) && (
                   <section className="flex flex-col gap-3 border-t pt-3">
-                    <RefList title="Related intents" items={refs.intents} />
-                    <RefList title="Related facts" items={refs.facts} />
-                    <RefList title="Related findings" items={refs.findings} />
+                    <RefList title={tr("Related intents", "관련 인텐트")} items={refs.intents} />
+                    <RefList title={tr("Related facts", "관련 Fact")} items={refs.facts} />
+                    <RefList title={tr("Related findings", "관련 취약점")} items={refs.findings} />
                   </section>
                 )}
                 <section className="border-t pt-3">
-                  <h4 className="text-muted-foreground mb-1.5 text-xs font-medium">Raw data</h4>
+                  <h4 className="text-muted-foreground mb-1.5 text-xs font-medium">{tr("Raw data", "원본 데이터")}</h4>
                   <pre className="bg-muted/50 text-foreground max-w-full overflow-hidden rounded-md border p-3 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap">
                     {raw}
                   </pre>
@@ -405,6 +424,8 @@ function FoldSheet({
   onShowMore: (groupId: string) => void;
   onPick: (n: CoverageGraphNode) => void;
 }) {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const meta = fold ? kindMeta[fold.kind] : null;
   const Icon = meta?.icon;
   return (
@@ -414,9 +435,14 @@ function FoldSheet({
           <>
             <SheetHeader className="border-b p-4">
               <SheetTitle className="text-base">
-                Hidden {meta.label} ({fold.hidden.length})
+                {tr(`Hidden ${meta.label} (${fold.hidden.length})`, `숨겨진 ${kindLabel(fold.kind, true)} (${fold.hidden.length})`)}
               </SheetTitle>
-              <p className="text-muted-foreground text-xs">Tested items are shown first. Click "Show more" to pull the next batch into the graph.</p>
+              <p className="text-muted-foreground text-xs">
+                {tr(
+                  "Tested items are shown first. Click \"Show more\" to pull the next batch into the graph.",
+                  "점검된 항목이 먼저 표시됩니다. \"더 보기\"를 누르면 다음 묶음을 그래프에 추가합니다.",
+                )}
+              </p>
             </SheetHeader>
             <ScrollArea className="min-h-0 flex-1">
               <div className="flex flex-col gap-1 p-3">
@@ -445,7 +471,7 @@ function FoldSheet({
             </ScrollArea>
             <div className="border-t p-3">
               <Button className="w-full" variant="outline" onClick={() => onShowMore(fold.groupId)}>
-                Show more (+{FOLD_STEP})
+                {tr(`Show more (+${FOLD_STEP})`, `더 보기 (+${FOLD_STEP})`)}
               </Button>
             </div>
           </>
@@ -457,6 +483,8 @@ function FoldSheet({
 
 // ---------------------------------------------------------------------------
 function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; coverageEnabled?: boolean }) {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const [data, setData] = React.useState<{
     nodes: CoverageGraphNode[];
     edges: CoverageGraphEdge[];
@@ -506,13 +534,13 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
   // Structure signature: rebuild the graph and re-run layout only when the visible node/edge set changes, to avoid needless jitter.
   const sig = React.useMemo(
     () =>
-      `${renderNodes.map((n) => `${n.key}:${n.fold ? "f" : n.node.tested ? "t" : "u"}`).sort().join(",")}|${renderEdges.length}`,
-    [renderNodes, renderEdges],
+      `${renderNodes.map((n) => `${n.key}:${n.fold ? "f" : n.node.tested ? "t" : "u"}`).sort().join(",")}|${renderEdges.length}|${ko ? "ko" : "en"}`,
+    [renderNodes, renderEdges, ko],
   );
 
   // Maintain gDataRef + renderMapRef (read by events and graph data application).
   gDataRef.current = {
-    nodes: toG6Nodes(renderNodes),
+    nodes: toG6Nodes(renderNodes, ko),
     edges: renderEdges.map((e) => ({ source: e.src, target: e.dst })),
   };
   const rmap = new Map<string, RenderNode>();
@@ -644,21 +672,34 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
         <div className="flex items-center justify-between gap-3">
           {total > 0 ? (
             <span className="text-muted-foreground">
-              In scope <span className="text-foreground font-semibold tabular-nums">{inScope}</span>
+              {tr("In scope", "범위 내")} <span className="text-foreground font-semibold tabular-nums">{inScope}</span>
               {coverageEnabled && (
                 <>
                   {" "}
-                  · Tested{" "}
+                  · {tr("Tested", "점검됨")}{" "}
                   <span className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{tested}</span>
                 </>
               )}
             </span>
           ) : (
-            <span className="text-muted-foreground">{loading ? "Loading…" : "No in-scope assets yet (anchor the task scope first)"}</span>
+            <span className="text-muted-foreground">
+              {loading
+                ? tr("Loading…", "불러오는 중…")
+                : tr("No in-scope assets yet (anchor the task scope first)", "범위 내 자산이 없습니다 (먼저 작업 Scope를 지정하세요)")}
+            </span>
           )}
-          <Button variant="ghost" size="icon" className="size-6" onClick={fetchGraph} title="Refresh">
-            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-          </Button>
+          <div className="flex items-center gap-1">
+            <InfoHint
+              side="right"
+              text={tr(
+                "Force-directed layout; drag nodes and scroll to zoom. Click gray \"⋯\" nodes to expand folded items.",
+                "힘 기반(Force-directed) 레이아웃입니다. 노드를 드래그하고 스크롤해 확대/축소할 수 있으며, 회색 \"⋯\" 노드를 클릭하면 접힌 항목을 펼칩니다.",
+              )}
+            />
+            <Button variant="ghost" size="icon" className="size-6" onClick={fetchGraph} title={tr("Refresh", "새로고침")}>
+              <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
+            </Button>
+          </div>
         </div>
         <div className="flex flex-wrap gap-x-3 gap-y-1.5">
           {(Object.keys(kindMeta) as Kind[]).map((k) => {
@@ -669,7 +710,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
                 <span className={cn("flex size-4 items-center justify-center rounded", m.iconBg)}>
                   <Icon className="size-2.5 text-white" />
                 </span>
-                {m.label}
+                {kindLabel(k, ko)}
               </span>
             );
           })}
@@ -678,20 +719,17 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
           {coverageEnabled && (
             <>
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-3 rounded-full bg-emerald-500" /> Tested (highlighted)
+                <span className="size-3 rounded-full bg-emerald-500" /> {tr("Tested (highlighted)", "점검됨 (강조)")}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-3 rounded-full bg-neutral-400" /> Untested
+                <span className="size-3 rounded-full bg-neutral-400" /> {tr("Untested", "미점검")}
               </span>
             </>
           )}
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-3 rounded-full border border-dashed border-neutral-400 bg-neutral-200" /> Out of scope
+            <span className="size-3 rounded-full border border-dashed border-neutral-400 bg-neutral-200" /> {tr("Out of scope", "범위 외")}
           </span>
         </div>
-        <p className="text-muted-foreground/80 border-border/60 border-t pt-2 leading-relaxed">
-          Force-directed layout; drag nodes and scroll to zoom. The gray "⋯" is a fold node — click it to expand more.
-        </p>
       </div>
 
       <AssetSheet node={selectedAsset} taskId={taskId} onOpenChange={(o) => !o && setSelectedAsset(null)} />

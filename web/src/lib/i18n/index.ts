@@ -10,6 +10,7 @@ import type { Locale } from "./types";
 
 export { LOCALE_LABELS, LOCALE_VALUES, type Locale } from "./types";
 export type { TranslationKey } from "./en";
+export { localizeAgentDescription } from "./agents";
 
 const DICTS: Record<Locale, Record<TranslationKey, string>> = { en, ko };
 

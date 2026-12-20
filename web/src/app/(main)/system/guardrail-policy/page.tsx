@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { InfoHint } from "@/components/info-hint";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -386,24 +387,23 @@ export default function GuardrailPolicyPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
-              <ShieldAlertIcon className="size-5" />
-              {tr("Guardrail Policy", "Guardrail 정책")}
-            </h1>
-            {dirty && (
-              <Badge variant="outline" className="border-amber-500/50 text-amber-600 dark:text-amber-400">
-                {tr("Unsaved changes", "저장되지 않은 변경")}
-              </Badge>
+        <div className="flex items-center gap-2">
+          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+            <ShieldAlertIcon className="size-5" />
+            {tr("Guardrail Policy", "Guardrail 정책")}
+          </h1>
+          <InfoHint
+            side="right"
+            text={tr(
+              "Changes are recorded in Guardrail Audit.",
+              "모든 정책 변경 내역은 Guardrail 감사에 기록됩니다.",
             )}
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {tr(
-              "Manage global scope allowlists and block specific MCP servers or tools across all agents. Changes are recorded in Guardrail Audit.",
-              "전역 허용 Scope를 관리하고 모든 Agent에 대해 특정 MCP 서버 또는 도구를 일괄 차단합니다. 변경 내역은 Guardrail 감사에 기록됩니다.",
-            )}
-          </p>
+          />
+          {dirty && (
+            <Badge variant="outline" className="border-amber-500/50 text-amber-600 dark:text-amber-400">
+              {tr("Unsaved changes", "저장되지 않은 변경")}
+            </Badge>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -431,18 +431,16 @@ export default function GuardrailPolicyPage() {
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <GlobeIcon className="size-4 text-muted-foreground" />
-                {tr("Global Scope Allowlist", "전역 Scope 허용 목록")}
-              </CardTitle>
-              <CardDescription className="mt-1">
-                {tr(
-                  "Targets always permitted in addition to each task's own scope. When both are empty, outbound network targets are blocked.",
-                  "각 작업의 Scope 외에 항상 허용할 대상입니다. 작업 Scope와 전역 목록이 모두 비어 있으면 외부 네트워크 요청이 차단됩니다.",
+            <CardTitle className="flex items-center gap-2 text-base">
+              <GlobeIcon className="size-4 text-muted-foreground" />
+              {tr("Global Scope Allowlist", "전역 Scope 허용 목록")}
+              <InfoHint
+                text={tr(
+                  "Permitted in addition to task scope. When both are empty, outbound network targets are blocked (Fail-Closed).",
+                  "작업 Scope 외에 항상 허용할 대상입니다. 둘 다 비어 있으면 외부 네트워크 요청이 차단됩니다(Fail-Closed).",
                 )}
-              </CardDescription>
-            </div>
+              />
+            </CardTitle>
             <Badge variant="outline" className="font-normal">
               {tr(
                 `${domains.length + cidrs.length} target(s) · ${ports.length === 0 ? "All ports" : `${ports.length} port(s)`}`,
@@ -486,18 +484,16 @@ export default function GuardrailPolicyPage() {
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <ServerIcon className="size-4 text-muted-foreground" />
-                {tr("MCP Guardrail", "MCP 차단 정책")}
-              </CardTitle>
-              <CardDescription className="mt-1">
-                {tr(
-                  "Globally block MCP servers across all agents, overriding individual agent bindings.",
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ServerIcon className="size-4 text-muted-foreground" />
+              {tr("MCP Guardrail", "MCP 차단 정책")}
+              <InfoHint
+                text={tr(
+                  "Globally blocks MCP servers across all agents, overriding individual agent bindings.",
                   "개별 Agent 설정보다 우선하여 모든 Agent에서 특정 MCP 서버 호출을 전역 차단합니다.",
                 )}
-              </CardDescription>
-            </div>
+              />
+            </CardTitle>
             <Badge
               variant={blockedMcpCount > 0 ? "destructive" : "outline"}
               className="font-normal"
@@ -582,18 +578,16 @@ export default function GuardrailPolicyPage() {
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <WrenchIcon className="size-4 text-muted-foreground" />
-                {tr("Tools Guardrail", "Tools 차단 정책")}
-              </CardTitle>
-              <CardDescription className="mt-1">
-                {tr(
-                  "Globally block core runtime tools or registered system/custom tools across all agents.",
+            <CardTitle className="flex items-center gap-2 text-base">
+              <WrenchIcon className="size-4 text-muted-foreground" />
+              {tr("Tools Guardrail", "Tools 차단 정책")}
+              <InfoHint
+                text={tr(
+                  "Globally blocks core runtime tools or registered system/custom tools across all agents.",
                   "모든 Agent에 대해 핵심 런타임 도구 또는 등록된 시스템/사용자 도구를 전역 차단합니다.",
                 )}
-              </CardDescription>
-            </div>
+              />
+            </CardTitle>
             <Badge
               variant={blockedTools.length > 0 ? "destructive" : "outline"}
               className="font-normal"
@@ -624,11 +618,14 @@ export default function GuardrailPolicyPage() {
 
           {/* Core runtime tools */}
           <div className="space-y-2.5">
-            <div>
+            <div className="flex items-center gap-2">
               <h3 className="text-sm font-medium">{tr("Core runtime tools", "핵심 런타임 도구")}</h3>
-              <p className="text-xs text-muted-foreground">
-                {tr("Built-in execution primitives available to agents at runtime.", "런타임에 Agent가 사용하는 기본 실행 도구")}
-              </p>
+              <InfoHint
+                text={tr(
+                  "Built-in execution primitives available to agents at runtime.",
+                  "런타임에 Agent가 사용하는 기본 실행 도구입니다.",
+                )}
+              />
             </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {CORE_RUNTIME_TOOLS.map((t) => {
@@ -668,14 +665,11 @@ export default function GuardrailPolicyPage() {
           {/* Registered system & custom tools */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
+              <div className="flex items-center gap-2">
                 <h3 className="text-sm font-medium">{tr("Registered tools", "등록된 도구")}</h3>
-                <p className="text-xs text-muted-foreground">
-                  {tr(
-                    `System and custom tools (${filteredTools.length} / ${nonCoreRegisteredTools.length} shown).`,
-                    `시스템 및 사용자 정의 도구 (${filteredTools.length} / ${nonCoreRegisteredTools.length}개 표시)`,
-                  )}
-                </p>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {filteredTools.length} / {nonCoreRegisteredTools.length}
+                </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -779,12 +773,12 @@ export default function GuardrailPolicyPage() {
                 <Badge variant="outline" className="text-[11px] font-normal text-muted-foreground">
                   {hardBoundaries.length}
                 </Badge>
-                <span className="text-xs text-muted-foreground">
-                  {tr(
+                <InfoHint
+                  text={tr(
                     "Enforced before every tool or MCP call and cannot be disabled.",
                     "모든 도구 및 MCP 호출 전에 강제 검사되며 비활성화할 수 없습니다.",
                   )}
-                </span>
+                />
               </div>
               <div className="flex flex-col gap-2.5">
                 {hardBoundaries.map((b) => {
@@ -826,12 +820,12 @@ export default function GuardrailPolicyPage() {
                     <Badge variant="outline" className="text-[11px] font-normal text-muted-foreground">
                       {disabledModules.length}
                     </Badge>
-                    <span className="text-xs text-muted-foreground">
-                      {tr(
+                    <InfoHint
+                      text={tr(
                         "External network modules permanently disabled in the backend.",
-                        "백엔드에서 영구 비활성화된 외부 네트워크 모듈",
+                        "백엔드에서 영구 비활성화된 외부 네트워크 모듈입니다.",
                       )}
-                    </span>
+                    />
                   </div>
                   <div className="flex flex-col gap-2.5">
                     {disabledModules.map((m) => {

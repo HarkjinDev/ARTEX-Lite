@@ -9,6 +9,7 @@ import { InputGroupTextarea } from "@/components/ui/input-group";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
+import { useTr } from "@/lib/i18n";
 import {
   activeMention,
   type ChatMention,
@@ -26,6 +27,7 @@ type Props = Omit<React.ComponentProps<"textarea">, "value" | "onChange" | "ref"
 };
 
 export function MentionTextarea({ value, onValueChange, onKeyDown, className, inputGroup, disabled, ...props }: Props) {
+  const tr = useTr();
   const textarea = React.useRef<HTMLTextAreaElement>(null);
   const composing = React.useRef(false);
   const pendingKeyboardIndex = React.useRef<number | null>(null);
@@ -230,20 +232,23 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
           onInteractOutside={(event) => {
             if (event.target === textarea.current) event.preventDefault();
           }}
-          aria-label="Choose a reference record"
+          aria-label={tr("Choose a reference record", "참조 기록 선택")}
         >
           <div className="flex items-center justify-between px-2 py-1 text-muted-foreground text-xs">
             <span>
               {categories.length
-                ? "Choose a reference type"
-                : `Search ${mentionKinds.find((kind) => kind.kind === search.kind)?.label ?? "all records"}`}
+                ? tr("Choose a reference type", "참조 유형 선택")
+                : tr(
+                    `Search ${mentionKinds.find((kind) => kind.kind === search.kind)?.label ?? "all records"}`,
+                    `${mentionKinds.find((kind) => kind.kind === search.kind)?.label ?? "전체 기록"} 검색`,
+                  )}
             </span>
-            <span>↑↓ Select · Enter Confirm · Esc Close</span>
+            <span>{tr("↑↓ Select · Enter Confirm · Esc Close", "↑↓ 선택 · Enter 확인 · Esc 닫기")}</span>
           </div>
           <div
             id={listId}
             role="listbox"
-            aria-label="Reference candidates"
+            aria-label={tr("Reference candidates", "참조 후보")}
             className="max-h-60 overflow-y-auto"
             onScroll={(event) => {
               const list = event.currentTarget;
@@ -272,17 +277,17 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
             {!categories.length && loading && (
               <div role="status" className="flex items-center gap-2 p-3 text-muted-foreground text-sm">
                 <Loader2Icon className="size-4 animate-spin" />
-                Searching…
+                {tr("Searching…", "검색 중…")}
               </div>
             )}
             {!categories.length && !loading && error && (
               <div role="alert" className="p-3 text-destructive text-sm">
-                Search failed: {error}. Please retype and try again.
+                {tr(`Search failed: ${error}. Please retype and try again.`, `검색 실패: ${error}. 다시 입력해 시도해 주세요.`)}
               </div>
             )}
             {!categories.length && !loading && !error && !items.length && (
               <div role="status" className="p-3 text-muted-foreground text-sm">
-                No matching records; try a different name, address, or ID
+                {tr("No matching records; try a different name, address, or ID", "일치하는 기록이 없습니다. 다른 이름, 주소 또는 ID를 입력해 보세요")}
               </div>
             )}
             {items.map((item, index) => (
@@ -310,17 +315,19 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
           </div>
           {!categories.length && (
             <p className="px-2 py-1 text-muted-foreground text-xs">
-              {loadingMore && <span role="status">Loading more…</span>}
+              {loadingMore && <span role="status">{tr("Loading more…", "더 불러오는 중…")}</span>}
               {!loadingMore && nextCursor && (
                 <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={loadMore}>
-                  {pageError ? "Failed to load, click to retry" : `Showing ${items.length}, scroll down for more`}
+                  {pageError
+                    ? tr("Failed to load, click to retry", "불러오기 실패, 클릭해 다시 시도")
+                    : tr(`Showing ${items.length}, scroll down for more`, `${items.length}건 표시 중, 아래로 스크롤해 더 보기`)}
                 </button>
               )}
-              {!loadingMore && !nextCursor && !loading && !error && items.length > 0 && `All ${items.length} shown`}
+              {!loadingMore && !nextCursor && !loading && !error && items.length > 0 && tr(`All ${items.length} shown`, `전체 ${items.length}건 표시됨`)}
               {!loadingMore &&
                 !nextCursor &&
                 (loading || !!error || items.length === 0) &&
-                "Type a name, address, or ID to search records"}
+                tr("Type a name, address, or ID to search records", "이름, 주소 또는 ID를 입력해 기록을 검색하세요")}
             </p>
           )}
         </PopoverContent>
@@ -335,7 +342,7 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
               <button
                 type="button"
                 disabled={disabled}
-                aria-label={`Remove reference ${item.label}`}
+                aria-label={tr(`Remove reference ${item.label}`, `참조 제거: ${item.label}`)}
                 onClick={() => {
                   onValueChange(value.slice(0, item.start) + value.slice(item.start + item.token.length));
                   setCursor(null);
@@ -345,7 +352,9 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
               </button>
             </Badge>
           ))}
-          <span className="text-muted-foreground text-xs">Latest details read on send · Up to 10 records</span>
+          <span className="text-muted-foreground text-xs">
+            {tr("Latest details read on send · Up to 10 records", "전송 시 최신 상세 내용을 읽습니다 · 최대 10건")}
+          </span>
         </div>
       )}
     </div>

@@ -38,8 +38,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { AgentEditor } from "@/components/agent-editor";
+import { InfoHint } from "@/components/info-hint";
 import { api } from "@/lib/api";
-import { useTr } from "@/lib/i18n";
+import { localizeAgentDescription, useLocale, useTr } from "@/lib/i18n";
 import type { Agent } from "@/lib/types";
 
 // AgentGridCard is one clickable tile opening the agent's editor drawer. Custom
@@ -54,6 +55,8 @@ function AgentGridCard({
   onDeleted: () => void;
 }) {
   const tr = useTr();
+  const locale = useLocale();
+  const desc = localizeAgentDescription(agent, locale);
   async function del() {
     try {
       await api.deleteAgent(agent.key);
@@ -86,7 +89,7 @@ function AgentGridCard({
           )}
         </div>
         <p className="text-muted-foreground line-clamp-2 min-h-8 text-xs">
-          {agent.description || tr("(no description)", "(설명 없음)")}
+          {desc || tr("(no description)", "(설명 없음)")}
         </p>
         <div className="text-muted-foreground flex flex-wrap gap-1.5 text-[10px]">
           <span className="rounded border px-1.5 py-0.5">MCP {agent.mcp_count ?? 0}</span>
@@ -237,14 +240,15 @@ export default function AgentsPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="flex items-center gap-2">
           <h1 className="text-xl font-semibold tracking-tight">Agent</h1>
-          <p className="text-muted-foreground text-sm">
-            {tr(
-              "Prompts/configs for built-in agents, plus creating and managing custom conversational agents",
-              "내장 Agent의 프롬프트·설정 및 사용자 정의 대화형 Agent 관리",
+          <InfoHint
+            side="right"
+            text={tr(
+              "Configure built-in agents or create custom conversational agents.",
+              "내장 Agent 설정 및 사용자 정의 대화형 Agent를 관리합니다.",
             )}
-          </p>
+          />
         </div>
         <CreateAgentDialog
           onCreated={(key) => {
@@ -256,8 +260,10 @@ export default function AgentsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>{tr("Agent list", "Agent 목록")}</CardTitle>
-          <CardDescription>{tr(`${agents.length} total`, `총 ${agents.length}개`)}</CardDescription>
+          <CardTitle className="flex items-center gap-2">
+            {tr("Agent list", "Agent 목록")}
+            <span className="text-muted-foreground text-xs font-normal tabular-nums">{agents.length}</span>
+          </CardTitle>
         </CardHeader>
         <CardContent>
           {agents.length === 0 ? (

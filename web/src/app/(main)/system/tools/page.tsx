@@ -5,6 +5,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { PlayIcon, PlusIcon, RotateCcwIcon, SaveIcon, SearchIcon, Trash2Icon } from "lucide-react";
 
+import { InfoHint } from "@/components/info-hint";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -416,14 +417,12 @@ export default function ToolsPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="flex items-center gap-2">
           <h1 className="text-xl font-semibold tracking-tight">Tools</h1>
-          <p className="text-muted-foreground text-sm">
-            {tr(
-              "System tools & custom tools (command/script/http) · manage agent bindings in Agent",
-              "시스템 도구 및 사용자 정의 도구(command/script/http) · Agent 바인딩은 Agent 메뉴에서 관리",
-            )}
-          </p>
+          <InfoHint
+            side="right"
+            text={tr("Manage agent tool bindings in Agent.", "Agent별 도구 바인딩은 Agent 메뉴에서 관리합니다.")}
+          />
         </div>
         <div className="relative w-64">
           <SearchIcon className="text-muted-foreground absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2" />
@@ -445,18 +444,18 @@ export default function ToolsPage() {
         <TabsContent value="system">
           <Card>
             <CardHeader>
-              <CardTitle>{tr("System tools", "시스템 도구")}</CardTitle>
-              <CardDescription>
-                {query.trim()
-                  ? tr(
-                      `${systemTools.length} / ${allSystemCount} matching; click a card to edit description and parameter defaults`,
-                      `${systemTools.length} / ${allSystemCount}개 일치 · 카드를 클릭해 설명과 파라미터 기본값을 편집하세요`,
-                    )
-                  : tr(
-                      `${allSystemCount} total; click a card to edit description and parameter defaults`,
-                      `총 ${allSystemCount}개 · 카드를 클릭해 설명과 파라미터 기본값을 편집하세요`,
-                    )}
-              </CardDescription>
+              <CardTitle className="flex items-center gap-2">
+                {tr("System tools", "시스템 도구")}
+                <span className="text-muted-foreground text-xs font-normal tabular-nums">
+                  {query.trim() ? `${systemTools.length} / ${allSystemCount}` : allSystemCount}
+                </span>
+                <InfoHint
+                  text={tr(
+                    "Click a card to edit description and parameter defaults.",
+                    "카드를 클릭해 설명과 파라미터 기본값을 편집합니다.",
+                  )}
+                />
+              </CardTitle>
             </CardHeader>
             <CardContent>
               {systemTools.length === 0 ? (
@@ -480,20 +479,18 @@ export default function ToolsPage() {
           <Card>
             <CardHeader>
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <CardTitle>{tr("Custom tools", "사용자 정의 도구")}</CardTitle>
-                  <CardDescription>
-                    {query.trim()
-                      ? tr(
-                          `shell/command/script/http, ${customTools.length} / ${allCustomCount} matching; click a card to edit`,
-                          `shell/command/script/http · ${customTools.length} / ${allCustomCount}개 일치 · 카드를 클릭해 편집`,
-                        )
-                      : tr(
-                          `shell (bash declaration) / command (command template) / script (Python) / http (API), ${allCustomCount} total; click a card to edit`,
-                          `shell / command / script(Python) / http(API) · 총 ${allCustomCount}개 · 카드를 클릭해 편집`,
-                        )}
-                  </CardDescription>
-                </div>
+                <CardTitle className="flex items-center gap-2">
+                  {tr("Custom tools", "사용자 정의 도구")}
+                  <span className="text-muted-foreground text-xs font-normal tabular-nums">
+                    {query.trim() ? `${customTools.length} / ${allCustomCount}` : allCustomCount}
+                  </span>
+                  <InfoHint
+                    text={tr(
+                      "Supports shell, command, Python script, and HTTP API tools. Click a card to edit.",
+                      "shell·command·Python script·HTTP API 도구를 지원합니다. 카드를 클릭해 편집합니다.",
+                    )}
+                  />
+                </CardTitle>
                 <Button size="sm" onClick={() => setCustomEdit("new")}>
                   <PlusIcon /> {tr("Create custom tool", "사용자 도구 추가")}
                 </Button>

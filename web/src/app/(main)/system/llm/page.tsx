@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { InfoHint } from "@/components/info-hint";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -784,14 +785,15 @@ export default function LLMPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="flex items-center gap-2">
           <h1 className="font-semibold text-xl tracking-tight">LLM</h1>
-          <p className="text-muted-foreground text-sm">
-            {tr(
-              "Format / model / rate-limit settings shared by all agents. Click a card to edit it; the starred card is the active profile.",
-              "모든 Agent가 공유하는 모델·포맷·속도 제한 설정입니다. 카드를 클릭해 편집하며, 별표가 표시된 카드가 활성 프로필입니다.",
+          <InfoHint
+            side="right"
+            text={tr(
+              "Click a card to edit. The starred card is the active profile.",
+              "카드를 클릭해 편집합니다. 별표가 표시된 카드가 활성 프로필입니다.",
             )}
-          </p>
+          />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button

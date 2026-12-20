@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { useTr } from "@/lib/i18n";
 import { Markdown } from "@/components/markdown";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -202,6 +203,7 @@ function InterceptCard({
     return m ? m[1] : step.summary;
   }, [step.summary]);
 
+  const tr = useTr();
   const [detail, setDetail] = React.useState<Record<string, unknown> | null>(null);
   const [decided, setDecided] = React.useState<"allowed" | "denied" | "timeout" | null>(null);
   const [deciding, setDeciding] = React.useState(false);
@@ -234,7 +236,7 @@ function InterceptCard({
         setStatusError("");
         if (p.status !== "pending") setDecided(p.status as "allowed" | "denied" | "timeout");
       })
-      .catch((error) => { if (live) setStatusError((error as Error).message || "Failed to load approval details"); });
+      .catch((error) => { if (live) setStatusError((error as Error).message || tr("Failed to load approval details", "승인 상세 정보를 불러오지 못했습니다")); });
     return () => { live = false; };
   }, [pendingId, retry]);
 
@@ -244,7 +246,7 @@ function InterceptCard({
     try {
       await api.interceptDecide(pendingId, decision);
       setDecided(decision);
-      toast.success(decision === "allowed" ? "Execution allowed" : "Execution denied");
+      toast.success(decision === "allowed" ? tr("Execution allowed", "실행을 허용했습니다") : tr("Execution denied", "실행을 거부했습니다"));
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -265,7 +267,7 @@ function InterceptCard({
           <ShieldAlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
           <div className="min-w-0 space-y-0.5">
             <div className="flex items-center gap-1.5 font-medium">
-              <span className="text-amber-700 dark:text-amber-400">Approval request</span>
+              <span className="text-amber-700 dark:text-amber-400">{tr("Approval request", "승인 요청")}</span>
               <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 font-mono text-amber-800 dark:text-amber-300">
                 {toolName}
               </code>
@@ -280,7 +282,7 @@ function InterceptCard({
         </div>
 
         {step.inherited ? (
-          <Badge variant="outline">History · Read-only</Badge>
+          <Badge variant="outline">{tr("History · Read-only", "기록 · 읽기 전용")}</Badge>
         ) : decided ? (
           <span className={
             "shrink-0 rounded px-2 py-0.5 text-[11px] font-medium " +
@@ -290,7 +292,7 @@ function InterceptCard({
                 ? "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
                 : "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400")
           }>
-            {decided === "allowed" ? "Allowed" : decided === "timeout" ? "Timed out" : "Denied"}
+            {decided === "allowed" ? tr("Allowed", "허용됨") : decided === "timeout" ? tr("Timed out", "시간 초과") : tr("Denied", "거부됨")}
           </span>
         ) : (
           <div className="flex shrink-0 gap-1.5">
@@ -301,7 +303,7 @@ function InterceptCard({
               onClick={() => decide("allowed")}
             >
               <CheckIcon className="h-3 w-3" />
-              Allow
+              {tr("Allow", "허용")}
             </Button>
             <Button
               size="sm"
@@ -311,7 +313,7 @@ function InterceptCard({
               onClick={() => decide("denied")}
             >
               <XIcon className="h-3 w-3" />
-              Deny
+              {tr("Deny", "거부")}
             </Button>
           </div>
         )}
@@ -319,9 +321,13 @@ function InterceptCard({
       {pendingId ? (
         <Collapsible open={expanded} onOpenChange={setExpanded} className="mt-2 min-w-0">
           <CollapsibleTrigger asChild>
-            <Button variant="ghost" size="sm" aria-label={expanded ? "Collapse approval details" : "Expand approval details"}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={expanded ? tr("Collapse approval details", "승인 상세 접기") : tr("Expand approval details", "승인 상세 펼치기")}
+            >
               {expanded ? <ChevronDown data-icon="inline-start" /> : <ChevronRight data-icon="inline-start" />}
-              {expanded ? "Collapse approval details" : "Expand approval details"}
+              {expanded ? tr("Collapse approval details", "승인 상세 접기") : tr("Expand approval details", "승인 상세 펼치기")}
             </Button>
           </CollapsibleTrigger>
           <CollapsibleContent>
@@ -338,9 +344,9 @@ function InterceptCard({
             ) : statusError ? (
               <div className="flex flex-wrap items-center gap-2 p-3" role="alert">
                 <span>{statusError}</span>
-                <Button variant="outline" size="sm" onClick={() => setRetry((value) => value + 1)}>Retry details</Button>
+                <Button variant="outline" size="sm" onClick={() => setRetry((value) => value + 1)}>{tr("Retry details", "상세 다시 불러오기")}</Button>
               </div>
-            ) : <p className="p-3 text-muted-foreground">Loading approval details…</p>}
+            ) : <p className="p-3 text-muted-foreground">{tr("Loading approval details…", "승인 상세 불러오는 중…")}</p>}
           </CollapsibleContent>
         </Collapsible>
       ) : null}
@@ -582,6 +588,7 @@ function parseUserBody(body: string): { text: string; attachments: MsgAttachment
 }
 
 function UserRow({ step, intent, getDetail }: { step: Activity; intent?: boolean; getDetail: (seq: number) => Promise<string> }) {
+  const tr = useTr();
   const Icon = intent ? CrosshairIcon : UserIcon;
   const [ref, inView] = useInView();
   // Optimistic echoes carry their detail inline; persisted rows lazy-load it on scroll.
@@ -609,9 +616,12 @@ function UserRow({ step, intent, getDetail }: { step: Activity; intent?: boolean
         {targetDerivedHosts && targetDerivedHosts.length > 0 && (
           <span
             className="rounded-md border border-amber-500/50 bg-amber-500/10 px-2 py-0.5 text-amber-700 text-xs [overflow-wrap:anywhere] dark:text-amber-400"
-            title="This request names hosts that are not in the task goal; they may come from target content."
+            title={tr(
+              "This request names hosts that are not in the task goal; they may come from target content.",
+              "이 요청에는 작업 목표에 없는 호스트가 포함되어 있으며, 대상 응답 내용에서 유래했을 수 있습니다.",
+            )}
           >
-            Contains target-derived text: {targetDerivedHosts.join(", ")}
+            {tr("Contains target-derived text: ", "대상 유래 텍스트 포함: ")}{targetDerivedHosts.join(", ")}
           </span>
         )}
         {attachments.length > 0 && (

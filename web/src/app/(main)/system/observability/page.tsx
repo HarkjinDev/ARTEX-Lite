@@ -19,6 +19,7 @@ import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { ObservabilitySettingsTab } from "@/components/observability-settings-tab";
 import { TraceExplorerTab } from "@/components/trace-explorer-tab";
 
+import { InfoHint } from "@/components/info-hint";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -293,15 +294,7 @@ function ObservabilityPageInner() {
   return (
     <div className="flex flex-1 flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Observability</h1>
-          <p className="text-sm text-muted-foreground">
-            {tr(
-              "Unified telemetry across LLM calls, agent activity, local tools, MCP servers, and guardrail enforcement.",
-              "LLM 호출, Agent 활동, 로컬 도구, MCP 서버 및 Guardrail 적용 현황 통합 관측",
-            )}
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">Observability</h1>
         <div className="flex items-center gap-2">
           {autoRefreshSec > 0 && (
             <Badge variant="outline" className="text-[11px] text-muted-foreground">
@@ -503,7 +496,6 @@ function ObservabilityPageInner() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">{tr("Token Volume Trend", "토큰 사용량 추이")}</CardTitle>
-                <CardDescription>{tr("Input, cache read, and output tokens over the selected window.", "선택 기간 동안의 입력, 캐시 읽기 및 출력 토큰 추이")}</CardDescription>
               </CardHeader>
               <CardContent>
                 {summary && summary.timeseries.length > 0 ? (
@@ -527,7 +519,6 @@ function ObservabilityPageInner() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">{tr("Execution Activity Trend", "실행 활동 추이")}</CardTitle>
-                <CardDescription>{tr("LLM calls, tool/MCP executions, and guardrail blocks.", "LLM 호출, Tools/MCP 실행 및 Guardrail 차단 건수")}</CardDescription>
               </CardHeader>
               <CardContent>
                 {summary && summary.timeseries.length > 0 ? (
@@ -553,7 +544,6 @@ function ObservabilityPageInner() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">{tr("Activity by Agent", "Agent별 활동")}</CardTitle>
-                <CardDescription>{tr("LLM calls, tool/MCP usage, guardrail blocks, and tokens per agent lane.", "Agent별 LLM 호출, Tools/MCP 사용, 차단 건수 및 토큰 소비량")}</CardDescription>
               </CardHeader>
               <CardContent className="overflow-x-auto">
                 <Table>
@@ -600,7 +590,6 @@ function ObservabilityPageInner() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">{tr("Usage by Model", "모델별 사용 현황")}</CardTitle>
-                <CardDescription>{tr("Latency percentiles, error rate, and cache efficiency per model profile.", "모델 프로필별 응답시간, 오류율 및 캐시 효율")}</CardDescription>
               </CardHeader>
               <CardContent className="overflow-x-auto">
                 <Table>
@@ -652,7 +641,6 @@ function ObservabilityPageInner() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{tr("Model Performance Breakdown", "모델별 성능 상세")}</CardTitle>
-              <CardDescription>{tr("Aggregated from persistent llm_usage telemetry.", "영속 llm_usage 텔레메트리 기준 집계")}</CardDescription>
             </CardHeader>
             <CardContent className="overflow-x-auto">
               <Table>
@@ -706,8 +694,15 @@ function ObservabilityPageInner() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">{tr("Recent LLM Calls", "최근 LLM 호출 이력")}</CardTitle>
-              <CardDescription>{tr("Newest-first call ledger (no raw prompts or secrets stored here).", "최신순 호출 기록 (프롬프트 원문·비밀값은 저장되지 않음)")}</CardDescription>
+              <CardTitle className="flex items-center gap-2 text-base">
+                {tr("Recent LLM Calls", "최근 LLM 호출 이력")}
+                <InfoHint
+                  text={tr(
+                    "No raw prompts or secrets are stored here.",
+                    "프롬프트 원문과 비밀값은 저장되지 않습니다.",
+                  )}
+                />
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="overflow-x-auto">
@@ -786,7 +781,6 @@ function ObservabilityPageInner() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{tr("Local Tool Usage Summary", "로컬 도구 사용 요약")}</CardTitle>
-              <CardDescription>{tr("Aggregated built-in and local tool invocations with guardrail outcomes.", "내장·로컬 도구 호출 집계 및 Guardrail 허용/차단 결과")}</CardDescription>
             </CardHeader>
             <CardContent className="overflow-x-auto">
               <Table>
@@ -826,8 +820,15 @@ function ObservabilityPageInner() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">{tr("Recent Local Tool Executions", "최근 로컬 도구 실행 이력")}</CardTitle>
-              <CardDescription>{tr("Click any row to inspect the redacted command or input detail.", "행을 클릭하면 마스킹된 명령어와 입력 상세를 확인할 수 있습니다.")}</CardDescription>
+              <CardTitle className="flex items-center gap-2 text-base">
+                {tr("Recent Local Tool Executions", "최근 로컬 도구 실행 이력")}
+                <InfoHint
+                  text={tr(
+                    "Click a row to inspect redacted command or input details.",
+                    "행을 클릭하면 마스킹된 명령어와 입력 상세를 확인할 수 있습니다.",
+                  )}
+                />
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="relative min-w-48 sm:max-w-sm">
@@ -973,7 +974,6 @@ function ObservabilityPageInner() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{tr("MCP Server & Tool Summary", "MCP 서버 · 도구 요약")}</CardTitle>
-              <CardDescription>{tr("Aggregated MCP server invocations with guardrail allow/block outcomes.", "MCP 서버별 호출 집계 및 Guardrail 허용/차단 결과")}</CardDescription>
             </CardHeader>
             <CardContent className="overflow-x-auto">
               <Table>
@@ -1023,8 +1023,15 @@ function ObservabilityPageInner() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">{tr("Recent MCP Executions", "최근 MCP 실행 이력")}</CardTitle>
-              <CardDescription>{tr("Click any row to inspect redacted MCP call parameters and guardrail details.", "행을 클릭하면 마스킹된 MCP 호출 파라미터와 Guardrail 판정 내역을 확인할 수 있습니다.")}</CardDescription>
+              <CardTitle className="flex items-center gap-2 text-base">
+                {tr("Recent MCP Executions", "최근 MCP 실행 이력")}
+                <InfoHint
+                  text={tr(
+                    "Click a row to inspect redacted MCP parameters and guardrail details.",
+                    "행을 클릭하면 마스킹된 MCP 호출 파라미터와 Guardrail 판정 내역을 확인할 수 있습니다.",
+                  )}
+                />
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="relative min-w-48 sm:max-w-sm">

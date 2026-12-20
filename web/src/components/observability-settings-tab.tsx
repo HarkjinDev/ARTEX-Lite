@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { InfoHint } from "@/components/info-hint";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -197,25 +198,19 @@ export function ObservabilitySettingsTab({
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{tr("Collection & Retention", "수집 및 보존 정책")}</CardTitle>
-          <CardDescription>
-            {tr(
-              "Core controls for native trace collection, span retention, and dashboard refresh.",
-              "네이티브 Trace 수집, Span 보존 기간 및 대시보드 자동 새로고침 설정",
-            )}
-          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between gap-4 rounded-md border p-3">
-            <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
               <Label htmlFor="obs-enabled" className="text-sm font-medium">
                 {tr("Native Trace Collection", "네이티브 Trace 수집")}
               </Label>
-              <p className="text-xs text-muted-foreground">
-                {tr(
+              <InfoHint
+                text={tr(
                   "Record W3C spans into PostgreSQL. Disabling never affects Guardrail enforcement or Guardrail Audit.",
                   "W3C Span을 PostgreSQL에 기록합니다. 비활성화해도 Guardrail 정책과 감사 로그는 정상 유지됩니다.",
                 )}
-              </p>
+              />
             </div>
             <Switch id="obs-enabled" checked={enabled} onCheckedChange={setEnabled} />
           </div>
@@ -312,13 +307,14 @@ export function ObservabilitySettingsTab({
           <div className="space-y-5 border-t p-4">
             {/* Section A: Model Pricing (Estimated Cost) */}
             <div className="space-y-3">
-              <div>
+              <div className="flex items-center gap-2">
                 <h3 className="text-sm font-medium">{tr("Model Pricing (per 1M tokens)", "모델 단가 설정 (100만 토큰당 USD)")}</h3>
-                <p className="text-xs text-muted-foreground">
-                  {tr("Optional rates for paid API profiles. Keep all zeros for free local Ollama models to display ", "유료 API 프로필용 선택 설정입니다. 로컬 Ollama 모델은 0으로 두면 ")}
-                  <code className="font-mono">N/A</code>
-                  {tr(".", "로 표시됩니다.")}
-                </p>
+                <InfoHint
+                  text={tr(
+                    "Optional rates for paid API profiles. Keep all zeros for free local Ollama models to display N/A.",
+                    "유료 API 프로필용 선택 설정입니다. 로컬 Ollama 모델은 0으로 두면 N/A로 표시됩니다.",
+                  )}
+                />
               </div>
               {(bundle?.pricing ?? []).length === 0 ? (
                 <p className="text-xs text-muted-foreground">{tr("No LLM profiles configured yet.", "설정된 LLM 프로필이 없습니다.")}</p>
@@ -402,14 +398,14 @@ export function ObservabilitySettingsTab({
             {/* Section B: Optional OTLP/HTTP Export */}
             <div className="space-y-3 border-t pt-4">
               <div className="flex items-center justify-between gap-2">
-                <div>
+                <div className="flex items-center gap-2">
                   <h3 className="text-sm font-medium">{tr("External OTLP/HTTP Export", "외부 OTLP/HTTP 내보내기")}</h3>
-                  <p className="text-xs text-muted-foreground">
-                    {tr(
+                  <InfoHint
+                    text={tr(
                       "Optionally forward spans as OTLP/HTTP JSON (Jaeger, Tempo, OTel Collector). Off by default for offline use.",
                       "Jaeger, Tempo, OTel Collector로 Span을 OTLP/HTTP JSON으로 전송합니다(오프라인 기본값: 꺼짐).",
                     )}
-                  </p>
+                  />
                 </div>
                 <Switch id="obs-otlp-enabled" checked={otlpEnabled} onCheckedChange={setOtlpEnabled} />
               </div>

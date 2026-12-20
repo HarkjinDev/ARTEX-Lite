@@ -301,12 +301,7 @@ export function TraceExplorerTab({ range, taskId, agent, refreshKey }: TraceExpl
       {/* Left column: Trace list */}
       <Card className="lg:col-span-4">
         <CardHeader className="space-y-2 pb-3">
-          <div>
-            <CardTitle className="text-sm font-medium">{tr("Traces", "Trace 목록")}</CardTitle>
-            <CardDescription className="text-xs">
-              {tr("Native OTel traces and reconstructed historical task timelines.", "네이티브 OTel Trace 및 기존 작업 타임라인")}
-            </CardDescription>
-          </div>
+          <CardTitle className="text-sm font-medium">{tr("Traces", "Trace 목록")}</CardTitle>
           <div className="relative">
             <SearchIcon className="pointer-events-none absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
             <Input
@@ -460,23 +455,18 @@ export function TraceExplorerTab({ range, taskId, agent, refreshKey }: TraceExpl
                     </Button>
                   ))}
                   <span className="ml-auto text-[11px] text-muted-foreground tabular-nums">
-                    Showing {visibleRows.length} of {rows.length} spans
+                    {tr(`Showing ${visibleRows.length} of ${rows.length} spans`, `Span ${visibleRows.length} / ${rows.length} 표시`)}
                   </span>
                 </div>
               </>
             ) : (
-              <div>
-                <CardTitle className="text-sm font-medium">Trace Waterfall</CardTitle>
-                <CardDescription className="text-xs">
-                  Select a trace on the left to inspect its execution timeline.
-                </CardDescription>
-              </div>
+              <CardTitle className="text-sm font-medium">{tr("Trace Waterfall", "Trace 워터폴")}</CardTitle>
             )}
           </CardHeader>
 
           <CardContent className="pt-0">
             {loadingDetail ? (
-              <p className="py-12 text-center text-xs text-muted-foreground">Loading trace spans...</p>
+              <p className="py-12 text-center text-xs text-muted-foreground">{tr("Loading trace spans...", "Trace Span 불러오는 중...")}</p>
             ) : !detail ? (
               <p className="py-12 text-center text-xs text-muted-foreground">No trace selected.</p>
             ) : (
