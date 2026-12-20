@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
+import { ObservabilitySettingsTab } from "@/components/observability-settings-tab";
 import { TraceExplorerTab } from "@/components/trace-explorer-tab";
 
 import { Badge } from "@/components/ui/badge";
@@ -66,6 +67,12 @@ function fmtLatency(ms: number): string {
   return `${ms}ms`;
 }
 
+function fmtCost(v?: number | null): string {
+  if (v === undefined || v === null) return "N/A";
+  if (v > 0 && v < 0.0001) return "<$0.0001";
+  return `$${v.toFixed(v >= 1 ? 2 : 4)}`;
+}
+
 function fmtTimestamp(ts: string): string {
   const d = new Date(ts);
   if (Number.isNaN(d.getTime())) return ts;
@@ -86,18 +93,26 @@ function ObservabilityPageInner() {
   const initialTaskId = searchParams.get("task_id") || "all";
 
   const [tab, setTab] = React.useState(
-    ["overview", "llm", "tools", "traces"].includes(initialTab) ? initialTab : "overview",
+    ["overview", "llm", "tools", "traces", "settings"].includes(initialTab) ? initialTab : "overview",
   );
   const [range, setRange] = React.useState(initialTaskId !== "all" ? "all" : "7d");
   const [taskId, setTaskId] = React.useState(initialTaskId);
   const [agent, setAgent] = React.useState("all");
   const [model, setModel] = React.useState("all");
   const [traceRefreshKey, setTraceRefreshKey] = React.useState(0);
+  const [autoRefreshSec, setAutoRefreshSec] = React.useState(0);
+
+  React.useEffect(() => {
+    api
+      .observabilitySettings()
+      .then((b) => setAutoRefreshSec(b.settings.auto_refresh_sec || 0))
+      .catch(() => {});
+  }, []);
 
   React.useEffect(() => {
     const qpTab = searchParams.get("tab");
     const qpTask = searchParams.get("task_id");
-    if (qpTab && ["overview", "llm", "tools", "traces"].includes(qpTab)) {
+    if (qpTab && ["overview", "llm", "tools", "traces", "settings"].includes(qpTab)) {
       setTab(qpTab);
     }
     if (qpTask) {
@@ -187,12 +202,22 @@ function ObservabilityPageInner() {
     if (tab === "tools") void loadTools();
   }, [tab, loadTools]);
 
-  const refreshAll = () => {
+  const refreshAll = React.useCallback(() => {
     void loadSummary();
     if (tab === "llm") void loadLlm();
     if (tab === "tools") void loadTools();
     if (tab === "traces") setTraceRefreshKey((k) => k + 1);
-  };
+  }, [loadSummary, loadLlm, loadTools, tab]);
+
+  React.useEffect(() => {
+    if (autoRefreshSec <= 0 || tab === "settings") return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        refreshAll();
+      }
+    }, autoRefreshSec * 1000);
+    return () => window.clearInterval(id);
+  }, [autoRefreshSec, tab, refreshAll]);
 
   const resetPages = () => {
     setLlmPageIdx(0);
@@ -221,10 +246,17 @@ function ObservabilityPageInner() {
             Unified telemetry across LLM calls, agent activity, local tools, MCP servers, and guardrail enforcement.
           </p>
         </div>
-        <Button size="sm" variant="outline" disabled={loadingSummary || loadingLlm || loadingTools} onClick={refreshAll}>
-          <RefreshCwIcon className={loadingSummary || loadingLlm || loadingTools ? "animate-spin" : undefined} />
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          {autoRefreshSec > 0 && (
+            <Badge variant="outline" className="text-[11px] text-muted-foreground">
+              Auto {autoRefreshSec}s
+            </Badge>
+          )}
+          <Button size="sm" variant="outline" disabled={loadingSummary || loadingLlm || loadingTools} onClick={refreshAll}>
+            <RefreshCwIcon className={loadingSummary || loadingLlm || loadingTools ? "animate-spin" : undefined} />
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {/* Common Filter Bar */}
@@ -321,6 +353,7 @@ function ObservabilityPageInner() {
           <TabsTrigger value="llm">LLM Analytics</TabsTrigger>
           <TabsTrigger value="tools">Tools &amp; MCP</TabsTrigger>
           <TabsTrigger value="traces">Trace Explorer</TabsTrigger>
+          <TabsTrigger value="settings">Settings</TabsTrigger>
         </TabsList>
 
         {/* TAB 1: OVERVIEW */}
@@ -347,7 +380,7 @@ function ObservabilityPageInner() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                Cache hit {kpis?.cache_hit_rate ?? 0}% ({fmtTokens(kpis?.cache_read_tokens ?? 0)})
+                Cache {kpis?.cache_hit_rate ?? 0}% · Est. cost {fmtCost(kpis?.estimated_cost)}
               </CardContent>
             </Card>
             <Card>
@@ -569,12 +602,13 @@ function ObservabilityPageInner() {
                     <TableHead className="text-right">Input</TableHead>
                     <TableHead className="text-right">Output</TableHead>
                     <TableHead className="text-right">Cache Hit</TableHead>
+                    <TableHead className="text-right">Est. Cost</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {!summary || summary.by_model.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={10} className="py-8 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={11} className="py-8 text-center text-sm text-muted-foreground">
                         No LLM telemetry in this range.
                       </TableCell>
                     </TableRow>
@@ -593,6 +627,9 @@ function ObservabilityPageInner() {
                         <TableCell className="text-right font-mono text-xs tabular-nums">{fmtTokens(m.input_tokens)}</TableCell>
                         <TableCell className="text-right font-mono text-xs tabular-nums">{fmtTokens(m.output_tokens)}</TableCell>
                         <TableCell className="text-right text-xs tabular-nums">{m.cache_hit_rate}%</TableCell>
+                        <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">
+                          {fmtCost(m.estimated_cost)}
+                        </TableCell>
                       </TableRow>
                     ))
                   )}
@@ -898,6 +935,14 @@ function ObservabilityPageInner() {
         {/* TAB 4: TRACE EXPLORER */}
         <TabsContent value="traces" className="space-y-4">
           <TraceExplorerTab range={range} taskId={taskId} agent={agent} refreshKey={traceRefreshKey} />
+        </TabsContent>
+
+        {/* TAB 5: SETTINGS */}
+        <TabsContent value="settings" className="space-y-4">
+          <ObservabilitySettingsTab
+            onSettingsUpdated={(cfg) => setAutoRefreshSec(cfg.auto_refresh_sec || 0)}
+            onPricingUpdated={() => void loadSummary()}
+          />
         </TabsContent>
       </Tabs>
     </div>

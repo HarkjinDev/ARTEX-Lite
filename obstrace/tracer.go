@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Autumn-27/artex/db"
@@ -37,7 +38,23 @@ type TraceContext struct {
 var (
 	recMu    sync.RWMutex
 	recorder func(db.ObsSpan) error
+	enabled  atomic.Bool
 )
+
+func init() {
+	enabled.Store(true)
+}
+
+// SetEnabled toggles span recording on or off at runtime.
+// Disabling never affects Guardrail enforcement or guardrail_audit.
+func SetEnabled(on bool) {
+	enabled.Store(on)
+}
+
+// Enabled reports whether native span collection is currently active.
+func Enabled() bool {
+	return enabled.Load()
+}
 
 // SetRecorder registers the persistent span sink (called once at server startup).
 func SetRecorder(fn func(db.ObsSpan) error) {
@@ -46,15 +63,18 @@ func SetRecorder(fn func(db.ObsSpan) error) {
 	recMu.Unlock()
 }
 
-// Record persists one completed span (best-effort; no-op when unconfigured).
+// Record persists one completed span (best-effort; no-op when unconfigured or disabled).
 func Record(s db.ObsSpan) {
+	if !enabled.Load() {
+		return
+	}
 	recMu.RLock()
 	fn := recorder
 	recMu.RUnlock()
-	if fn == nil {
-		return
+	if fn != nil {
+		_ = fn(s)
 	}
-	_ = fn(s)
+	enqueueOTLP(s)
 }
 
 // NewSpanID returns a random 16-hex W3C span identifier.

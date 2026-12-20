@@ -53,8 +53,13 @@ import type {
   GuardrailPolicy,
   GuardrailPolicyResponse,
   ObservabilityLLMPage,
+  ObservabilitySettings,
+  ObservabilitySettingsBundle,
+  ObservabilityStorageStats,
   ObservabilitySummary,
   ObservabilityToolPage,
+  ObsModelPricing,
+  ObsOTLPStatus,
   ObsTraceDetail,
   ObsTracePage,
   IntentAsset,
@@ -1494,4 +1499,23 @@ export const api = {
   },
   observabilityTraceDetail: (traceId: string) =>
     get<ObsTraceDetail>(`/observability/traces/${encodeURIComponent(traceId)}`),
+  observabilitySettings: () => get<ObservabilitySettingsBundle>(`/observability/settings`),
+  saveObservabilitySettings: (payload: Partial<ObservabilitySettings>) =>
+    put<{ settings: ObservabilitySettings; otlp_status: ObsOTLPStatus }>(`/observability/settings`, payload),
+  pruneObservabilitySpans: (retention_days?: number) =>
+    post<{ deleted: number; retention_days: number; storage: ObservabilityStorageStats }>(
+      `/observability/prune`,
+      retention_days ? { retention_days } : {},
+    ),
+  updateObservabilityPricing: (
+    profileId: number,
+    payload: {
+      price_input_per_m: number;
+      price_output_per_m: number;
+      price_cache_read_per_m: number;
+      price_cache_write_per_m: number;
+    },
+  ) => put<{ ok: boolean; pricing: ObsModelPricing[] }>(`/observability/pricing/${profileId}`, payload),
+  testObservabilityOTLP: (endpoint: string) =>
+    post<{ ok: boolean; latency_ms: number; error?: string }>(`/observability/otlp/test`, { endpoint }),
 };

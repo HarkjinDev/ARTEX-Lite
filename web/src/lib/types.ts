@@ -1792,6 +1792,7 @@ export interface ObservabilityKPIs {
   skill_loads: number;
   guardrail_blocks: number;
   guardrail_allows: number;
+  estimated_cost?: number | null;
 }
 
 export interface ObservabilityPoint {
@@ -1817,7 +1818,9 @@ export interface ObservabilityModelStat {
   input_tokens: number;
   output_tokens: number;
   cache_read_tokens: number;
+  cache_write_tokens?: number;
   cache_hit_rate: number;
+  estimated_cost?: number | null;
 }
 
 export interface ObservabilityAgentStat {
@@ -1941,4 +1944,57 @@ export interface ObsTracePage {
 export interface ObsTraceDetail {
   trace: ObsTraceSummary;
   spans: ObsSpan[];
+}
+
+export interface ObservabilitySettings {
+  enabled: boolean;
+  trace_retention_days: number;
+  auto_refresh_sec: number;
+  otlp_export_enabled: boolean;
+  otlp_endpoint: string;
+  raw_prompt_storage: boolean;
+  raw_response_storage: boolean;
+}
+
+export interface ObsTableStorage {
+  table: string;
+  label: string;
+  rows: number;
+  size_bytes: number;
+  protected: boolean;
+  note: string;
+}
+
+export interface ObservabilityStorageStats {
+  tables: ObsTableStorage[];
+  oldest_span_ts?: string;
+  newest_span_ts?: string;
+  total_bytes: number;
+}
+
+export interface ObsModelPricing {
+  profile_id: number;
+  profile_name: string;
+  format: string;
+  model: string;
+  price_input_per_m: number;
+  price_output_per_m: number;
+  price_cache_read_per_m: number;
+  price_cache_write_per_m: number;
+}
+
+export interface ObsOTLPStatus {
+  enabled: boolean;
+  endpoint: string;
+  exported: number;
+  dropped: number;
+  last_error?: string;
+  last_sent?: string;
+}
+
+export interface ObservabilitySettingsBundle {
+  settings: ObservabilitySettings;
+  storage: ObservabilityStorageStats;
+  pricing: ObsModelPricing[];
+  otlp_status: ObsOTLPStatus;
 }

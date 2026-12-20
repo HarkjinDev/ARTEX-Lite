@@ -41,8 +41,9 @@ type ObservabilityKPIs struct {
 	ToolCalls       int     `json:"tool_calls"`
 	MCPCalls        int     `json:"mcp_calls"`
 	SkillLoads      int     `json:"skill_loads"`
-	GuardrailBlocks int     `json:"guardrail_blocks"`
-	GuardrailAllows int     `json:"guardrail_allows"`
+	GuardrailBlocks int      `json:"guardrail_blocks"`
+	GuardrailAllows int      `json:"guardrail_allows"`
+	EstimatedCost   *float64 `json:"estimated_cost,omitempty"`
 }
 
 type ObservabilityPoint struct {
@@ -65,10 +66,12 @@ type ObservabilityModelStat struct {
 	AvgLatencyMS    int     `json:"avg_latency_ms"`
 	P50LatencyMS    int     `json:"p50_latency_ms"`
 	P95LatencyMS    int     `json:"p95_latency_ms"`
-	InputTokens     int64   `json:"input_tokens"`
-	OutputTokens    int64   `json:"output_tokens"`
-	CacheReadTokens int64   `json:"cache_read_tokens"`
-	CacheHitRate    float64 `json:"cache_hit_rate"`
+	InputTokens      int64    `json:"input_tokens"`
+	OutputTokens     int64    `json:"output_tokens"`
+	CacheReadTokens  int64    `json:"cache_read_tokens"`
+	CacheWriteTokens int64    `json:"cache_write_tokens"`
+	CacheHitRate     float64  `json:"cache_hit_rate"`
+	EstimatedCost    *float64 `json:"estimated_cost,omitempty"`
 }
 
 type ObservabilityAgentStat struct {
@@ -407,7 +410,24 @@ GROUP BY b ORDER BY b ASC`, trunc, auditWhere), auditArgs...); err == nil {
 		out.Timeseries = append(out.Timeseries, *bucketMap[k])
 	}
 
-	// 5. By Model
+	// 5. By Model (with optional estimated cost from llm_profiles pricing)
+	type profilePrices struct{ in, outp, cr, cw float64 }
+	priceByProfile := map[string]profilePrices{}
+	if pRows, err := d.Query(`SELECT name, COALESCE(price_input_per_m,0), COALESCE(price_output_per_m,0), COALESCE(price_cache_read_per_m,0), COALESCE(price_cache_write_per_m,0) FROM llm_profiles`); err == nil {
+		defer pRows.Close()
+		for pRows.Next() {
+			var pname string
+			var pr profilePrices
+			if pRows.Scan(&pname, &pr.in, &pr.outp, &pr.cr, &pr.cw) == nil {
+				if _, exists := priceByProfile[pname]; !exists {
+					priceByProfile[pname] = pr
+				}
+			}
+		}
+	}
+
+	var totalCost float64
+	hasAnyCost := false
 	if rows, err := d.Query(`
 SELECT COALESCE(NULLIF(model,''), 'unknown'),
        COALESCE(NULLIF(profile_name,''), '—'),
@@ -418,7 +438,8 @@ SELECT COALESCE(NULLIF(model,''), 'unknown'),
        COALESCE(percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms), 0),
        COALESCE(SUM(input_tokens), 0),
        COALESCE(SUM(output_tokens), 0),
-       COALESCE(SUM(cache_read), 0)
+       COALESCE(SUM(cache_read), 0),
+       COALESCE(SUM(cache_write), 0)
 FROM llm_usage`+llmWhere+`
 GROUP BY 1, 2
 ORDER BY 3 DESC`, llmArgs...); err == nil {
@@ -426,7 +447,7 @@ ORDER BY 3 DESC`, llmArgs...); err == nil {
 		for rows.Next() {
 			var ms ObservabilityModelStat
 			var avg, p50, p95 float64
-			if rows.Scan(&ms.Model, &ms.ProfileName, &ms.Calls, &ms.Errors, &avg, &p50, &p95, &ms.InputTokens, &ms.OutputTokens, &ms.CacheReadTokens) == nil {
+			if rows.Scan(&ms.Model, &ms.ProfileName, &ms.Calls, &ms.Errors, &avg, &p50, &p95, &ms.InputTokens, &ms.OutputTokens, &ms.CacheReadTokens, &ms.CacheWriteTokens) == nil {
 				ms.AvgLatencyMS = int(math.Round(avg))
 				ms.P50LatencyMS = int(math.Round(p50))
 				ms.P95LatencyMS = int(math.Round(p95))
@@ -436,9 +457,25 @@ ORDER BY 3 DESC`, llmArgs...); err == nil {
 				if ms.InputTokens > 0 {
 					ms.CacheHitRate = round1(float64(ms.CacheReadTokens) * 100.0 / float64(ms.InputTokens))
 				}
+				if pr, ok := priceByProfile[ms.ProfileName]; ok && (pr.in > 0 || pr.outp > 0 || pr.cr > 0 || pr.cw > 0) {
+					fresh := ms.InputTokens - ms.CacheReadTokens - ms.CacheWriteTokens
+					if fresh < 0 {
+						fresh = 0
+					}
+					c := float64(fresh)/1e6*pr.in + float64(ms.OutputTokens)/1e6*pr.outp +
+						float64(ms.CacheReadTokens)/1e6*pr.cr + float64(ms.CacheWriteTokens)/1e6*pr.cw
+					c = math.Round(c*10000) / 10000
+					ms.EstimatedCost = &c
+					totalCost += c
+					hasAnyCost = true
+				}
 				out.ByModel = append(out.ByModel, ms)
 			}
 		}
+	}
+	if hasAnyCost {
+		tc := math.Round(totalCost*10000) / 10000
+		out.KPIs.EstimatedCost = &tc
 	}
 
 	// 6. By Agent (merge llm_usage + guardrail_audit)
