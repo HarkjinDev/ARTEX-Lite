@@ -3326,9 +3326,8 @@ func (s *Server) streamLogs(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "streaming unsupported")
 		return
 	}
-	tok := extractToken(r)
-	if !s.sessionOK(tok) {
-		writeErr(w, 401, "token is invalid or expired")
+	if !s.streamAuthorized(r) {
+		writeErr(w, 403, "ARTEX Lite is restricted to loopback (127.0.0.1 / localhost) access")
 		return
 	}
 	since := int64(atoiDefault(r.URL.Query().Get("since"), 0))
@@ -3346,9 +3345,6 @@ func (s *Server) streamLogs(w http.ResponseWriter, r *http.Request) {
 	}
 	lines, cursor := logSink.recent(since, 1000)
 	for _, l := range lines {
-		if !s.sessionOK(tok) {
-			return
-		}
 		send(l)
 	}
 	if cursor > since {
@@ -3364,7 +3360,7 @@ func (s *Server) streamLogs(w http.ResponseWriter, r *http.Request) {
 		case <-ctx.Done():
 			return
 		case l, ok := <-ch:
-			if !ok || !s.sessionOK(tok) {
+			if !ok {
 				return
 			}
 			if l.Seq <= since {
@@ -3373,9 +3369,6 @@ func (s *Server) streamLogs(w http.ResponseWriter, r *http.Request) {
 			since = l.Seq
 			send(l)
 		case <-ping.C:
-			if !s.sessionOK(tok) {
-				return
-			}
 			fmt.Fprint(w, ": ping\n\n")
 			flusher.Flush()
 		}
@@ -3383,9 +3376,8 @@ func (s *Server) streamLogs(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) streamActivity(w http.ResponseWriter, r *http.Request) {
-	tok := extractToken(r)
-	if !s.sessionOK(tok) {
-		writeErr(w, 401, "token is invalid or expired")
+	if !s.streamAuthorized(r) {
+		writeErr(w, 403, "ARTEX Lite is restricted to loopback (127.0.0.1 / localhost) access")
 		return
 	}
 	t := s.m.ResolveTask(r.URL.Query().Get("task"))
@@ -3448,9 +3440,6 @@ func (s *Server) streamActivity(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, a := range items {
-			if !s.sessionOK(tok) {
-				return
-			}
 			sendSSE(a)
 		}
 		if cursor > since {
@@ -3470,7 +3459,7 @@ func (s *Server) streamActivity(w http.ResponseWriter, r *http.Request) {
 		case <-ctx.Done():
 			return
 		case a, ok := <-ch:
-			if !ok || !s.sessionOK(tok) {
+			if !ok {
 				return
 			}
 			if a.ID <= since {
@@ -3482,9 +3471,6 @@ func (s *Server) streamActivity(w http.ResponseWriter, r *http.Request) {
 			since = a.ID
 			sendSSE(a)
 		case <-ping.C:
-			if !s.sessionOK(tok) {
-				return
-			}
 			fmt.Fprint(w, ": ping\n\n")
 			flusher.Flush()
 		}

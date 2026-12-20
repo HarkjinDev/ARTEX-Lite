@@ -526,9 +526,8 @@ func (s *Server) cancelSideRequest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) sideEvents(w http.ResponseWriter, r *http.Request) {
-	tok := extractToken(r)
-	if !s.sessionOK(tok) {
-		writeErr(w, 401, "token is invalid or expired")
+	if !s.streamAuthorized(r) {
+		writeErr(w, 403, "ARTEX Lite is restricted to loopback (127.0.0.1 / localhost) access")
 		return
 	}
 	flusher, ok := w.(http.Flusher)
@@ -555,9 +554,6 @@ func (s *Server) sideEvents(w http.ResponseWriter, r *http.Request) {
 	heartbeat := time.NewTicker(15 * time.Second)
 	defer heartbeat.Stop()
 	for {
-		if !s.sessionOK(tok) {
-			return
-		}
 		e := first
 		first = nil
 		if e == nil {

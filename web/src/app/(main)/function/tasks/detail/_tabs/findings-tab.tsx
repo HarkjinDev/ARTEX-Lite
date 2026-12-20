@@ -53,11 +53,11 @@ function Row({
   const [open, setOpen] = React.useState(false);
   return (
     <div className="border-b last:border-b-0">
-      <div className="flex w-full items-center gap-3 px-4 py-3 text-sm hover:bg-accent/40">
+      <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-sm hover:bg-accent/40">
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
-          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          className="flex min-w-[16rem] flex-1 items-center gap-3 text-left"
         >
           <ChevronRightIcon
             className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")}
@@ -75,56 +75,58 @@ function Row({
             <span className="truncate text-xs text-muted-foreground">{f.summary}</span>
           </div>
         </button>
-        <Badge variant="outline">Traffic evidence {f.traffic_count ?? 0}</Badge>
-        {f.assets && f.assets.length > 0 && (
-          <div className="hidden shrink-0 flex-wrap justify-end gap-1 sm:flex">
-            {f.assets.slice(0, 2).map((a) => (
-              <code
-                key={a.id}
-                className="max-w-[10rem] truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs"
-                title={`${a.type} · ${a.label}`}
-              >
-                {a.label}
-              </code>
-            ))}
-            {f.assets.length > 2 && <span className="text-xs text-muted-foreground">+{f.assets.length - 2}</span>}
-          </div>
-        )}
-        {f.finding_id && !f.inherited ? (
-          <Select value={f.status} onValueChange={(v) => onStatus(f, v as FindingStatus)}>
-            <SelectTrigger size="sm" className="h-7 w-28 shrink-0 border-none px-1 shadow-none focus-visible:ring-0">
-              <StatusBadge domain="finding" value={f.status} dot />
-            </SelectTrigger>
-            <SelectContent position="popper" align="end">
-              <SelectGroup>
-                {FINDING_STATUSES.map((st) => (
-                  <SelectItem key={st} value={st}>
-                    {statusMeta("finding", st).label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        ) : (
-          <StatusBadge domain="finding" value={f.status} dot />
-        )}
-        <span className="hidden shrink-0 text-xs text-muted-foreground md:block">
-          {new Date(f.ts).toLocaleString("zh-CN")}
-        </span>
-        {f.finding_id && (
-          <Link
-            href={
-              f.inherited
-                ? `/function/findings/detail?id=${f.finding_id}&context_task=${contextTaskId}`
-                : `/function/findings/detail?id=${f.finding_id}`
-            }
-            className="text-muted-foreground hover:text-primary inline-flex shrink-0 items-center gap-0.5 text-xs"
-            title="View vulnerability details"
-          >
-            Details
-            <ArrowUpRightIcon className="size-3" />
-          </Link>
-        )}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          <Badge variant="outline">Traffic evidence {f.traffic_count ?? 0}</Badge>
+          {f.assets && f.assets.length > 0 && (
+            <div className="hidden shrink-0 flex-wrap justify-end gap-1.5 sm:flex">
+              {f.assets.slice(0, 2).map((a) => (
+                <code
+                  key={a.id}
+                  className="max-w-[12rem] truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs"
+                  title={`${a.type} · ${a.label}`}
+                >
+                  {a.label}
+                </code>
+              ))}
+              {f.assets.length > 2 && <span className="text-xs text-muted-foreground">+{f.assets.length - 2}</span>}
+            </div>
+          )}
+          {f.finding_id && !f.inherited ? (
+            <Select value={f.status} onValueChange={(v) => onStatus(f, v as FindingStatus)}>
+              <SelectTrigger size="sm" className="h-7 w-28 shrink-0 border-none px-1 shadow-none focus-visible:ring-0">
+                <StatusBadge domain="finding" value={f.status} dot />
+              </SelectTrigger>
+              <SelectContent position="popper" align="end">
+                <SelectGroup>
+                  {FINDING_STATUSES.map((st) => (
+                    <SelectItem key={st} value={st}>
+                      {statusMeta("finding", st).label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          ) : (
+            <StatusBadge domain="finding" value={f.status} dot />
+          )}
+          <span className="hidden shrink-0 text-xs text-muted-foreground md:block">
+            {new Date(f.ts).toLocaleString("en-US")}
+          </span>
+          {f.finding_id && (
+            <Link
+              href={
+                f.inherited
+                  ? `/function/findings/detail?id=${f.finding_id}&context_task=${contextTaskId}`
+                  : `/function/findings/detail?id=${f.finding_id}`
+              }
+              className="text-muted-foreground hover:text-primary inline-flex shrink-0 items-center gap-0.5 text-xs"
+              title="View vulnerability details"
+            >
+              Details
+              <ArrowUpRightIcon className="size-3" />
+            </Link>
+          )}
+        </div>
       </div>
       {open && (
         <div className="bg-muted/30 px-4 pb-4 pl-11">

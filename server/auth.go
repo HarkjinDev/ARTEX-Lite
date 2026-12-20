@@ -311,12 +311,18 @@ func isLoopbackRemoteAddr(remoteAddr string) bool {
 // without login or JWT authentication.
 func (s *Server) requireAuth(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !isLoopbackHostHeader(r.Host) && !isLoopbackRemoteAddr(r.RemoteAddr) {
+		if !s.streamAuthorized(r) {
 			writeErr(w, 403, "ARTEX Lite is restricted to loopback (127.0.0.1 / localhost) access")
 			return
 		}
 		h.ServeHTTP(w, r)
 	})
+}
+
+// streamAuthorized checks the same loopback-only boundary for SSE endpoints
+// without requiring a JWT session token.
+func (s *Server) streamAuthorized(r *http.Request) bool {
+	return isLoopbackHostHeader(r.Host) || isLoopbackRemoteAddr(r.RemoteAddr)
 }
 
 // GET /api/auth/status — ARTEX Lite runs as a loopback-only single local user with login disabled.

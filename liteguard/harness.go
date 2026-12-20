@@ -330,7 +330,7 @@ var destructivePatterns = []destructiveRule{
 		reason:  "mass process kill, ARTEX termination, or firewall flush command is forbidden",
 	},
 	{
-		pattern: regexp.MustCompile(`(?i)\b(?:curl|wget)\b[^\n|]*\|\s*(?:sudo\s+)?(?:env\s+)?(?:sh|bash|zsh|dash|ksh|python3?|perl|ruby)\b`),
+		pattern: regexp.MustCompile(`(?i)\b(?:curl|wget)\b[^\n|]*\|\s*(?:sudo\s+)?(?:env\s+)?(?:sh|bash|zsh|dash|ksh)\b`),
 		reason:  "remote script pipe execution (curl/wget | sh) is forbidden",
 	},
 	{
@@ -413,7 +413,61 @@ func MatchDestructive(toolName string, input []byte) (string, string, bool) {
 			return RuleHardDestructiveCmd, r.reason, true
 		}
 	}
+	if isRemoteInterpreterPipe(cmd) {
+		return RuleHardDestructiveCmd, "remote script pipe execution (curl/wget | python/perl/ruby) is forbidden", true
+	}
 	return "", "", false
+}
+
+var (
+	reCurlWgetPipeInterp = regexp.MustCompile(`(?i)\b(?:curl|wget)\b[^\n|]*\|\s*(?:sudo\s+)?(?:env\s+)?(python3?|perl|ruby)\b([^\n]*)`)
+	reDynamicExecInFlag  = regexp.MustCompile(`(?i)\b(?:exec|eval|compile|__import__|os\.system|subprocess)\s*\(`)
+)
+
+// isRemoteInterpreterPipe blocks piping downloaded remote content directly into
+// python/perl/ruby stdin as executable code (e.g. `curl url | python3`, `curl url | python3 -`,
+// or `curl url | python3 -c "exec(sys.stdin.read())"`), while allowing benign local
+// response parsing such as `curl ... | python3 -m json.tool` or `python3 -c "import sys,json; ..."`.
+func isRemoteInterpreterPipe(cmd string) bool {
+	matches := reCurlWgetPipeInterp.FindAllStringSubmatch(cmd, -1)
+	for _, m := range matches {
+		if len(m) < 3 {
+			continue
+		}
+		interp := strings.ToLower(m[1])
+		args := strings.TrimSpace(m[2])
+		// Bare interpreter (`| python3`, `| perl`, `| ruby`) or explicit stdin script (`| python3 -`) executes the remote response body.
+		if args == "" || args == "-" || strings.HasPrefix(args, "- ") {
+			return true
+		}
+		switch {
+		case strings.HasPrefix(interp, "python"):
+			if strings.HasPrefix(args, "-m ") || strings.HasPrefix(args, "-m\t") {
+				// Allow safe stdlib formatters like `python3 -m json.tool`; still block dynamic code flags.
+				if reDynamicExecInFlag.MatchString(args) {
+					return true
+				}
+				continue
+			}
+			if strings.HasPrefix(args, "-c ") || strings.HasPrefix(args, "-c\t") || strings.HasPrefix(args, "-c'") || strings.HasPrefix(args, `-c"`) {
+				if reDynamicExecInFlag.MatchString(args) {
+					return true
+				}
+				continue
+			}
+			// Any other flag combo (e.g. `-u -`) may execute stdin as a script.
+			return true
+		case interp == "perl" || interp == "ruby":
+			if strings.HasPrefix(args, "-e ") || strings.HasPrefix(args, "-ne ") || strings.HasPrefix(args, "-pe ") {
+				if reDynamicExecInFlag.MatchString(args) {
+					return true
+				}
+				continue
+			}
+			return true
+		}
+	}
+	return false
 }
 
 // CheckTargetsAgainstScope validates every extracted target against the union of
