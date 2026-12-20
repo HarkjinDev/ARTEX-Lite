@@ -28,19 +28,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
+import { useLocale, useTr } from "@/lib/i18n";
 import type { ObservabilityLLMPage, ObservabilitySummary, ObservabilityToolPage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 50;
 
 const RANGE_OPTIONS = [
-  { value: "15m", label: "Last 15m" },
-  { value: "1h", label: "Last 1h" },
-  { value: "6h", label: "Last 6h" },
-  { value: "24h", label: "Last 24h" },
-  { value: "7d", label: "Last 7d" },
-  { value: "30d", label: "Last 30d" },
-  { value: "all", label: "All time" },
+  { value: "15m", label: "Last 15m", labelKo: "최근 15분" },
+  { value: "1h", label: "Last 1h", labelKo: "최근 1시간" },
+  { value: "6h", label: "Last 6h", labelKo: "최근 6시간" },
+  { value: "24h", label: "Last 24h", labelKo: "최근 24시간" },
+  { value: "7d", label: "Last 7d", labelKo: "최근 7일" },
+  { value: "30d", label: "Last 30d", labelKo: "최근 30일" },
+  { value: "all", label: "All time", labelKo: "전체 기간" },
 ];
 
 const tokenChartConfig = {
@@ -88,6 +89,8 @@ export default function ObservabilityPage() {
 }
 
 function ObservabilityPageInner() {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab") || "overview";
   const initialTaskId = searchParams.get("task_id") || "all";
@@ -293,18 +296,21 @@ function ObservabilityPageInner() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Observability</h1>
           <p className="text-sm text-muted-foreground">
-            Unified telemetry across LLM calls, agent activity, local tools, MCP servers, and guardrail enforcement.
+            {tr(
+              "Unified telemetry across LLM calls, agent activity, local tools, MCP servers, and guardrail enforcement.",
+              "LLM 호출, Agent 활동, 로컬 도구, MCP 서버 및 Guardrail 적용 현황 통합 관측",
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2">
           {autoRefreshSec > 0 && (
             <Badge variant="outline" className="text-[11px] text-muted-foreground">
-              Auto {autoRefreshSec}s
+              {tr(`Auto ${autoRefreshSec}s`, `자동 ${autoRefreshSec}초`)}
             </Badge>
           )}
           <Button size="sm" variant="outline" disabled={loadingSummary || loadingLlm || loadingTools || loadingMcp} onClick={refreshAll}>
             <RefreshCwIcon className={loadingSummary || loadingLlm || loadingTools || loadingMcp ? "animate-spin" : undefined} />
-            Refresh
+            {tr("Refresh", "새로고침")}
           </Button>
         </div>
       </div>
@@ -324,7 +330,7 @@ function ObservabilityPageInner() {
           <SelectContent>
             {RANGE_OPTIONS.map((o) => (
               <SelectItem key={o.value} value={o.value}>
-                {o.label}
+                {ko ? o.labelKo : o.label}
               </SelectItem>
             ))}
           </SelectContent>
@@ -338,10 +344,10 @@ function ObservabilityPageInner() {
           }}
         >
           <SelectTrigger className="h-8 w-52 text-xs">
-            <SelectValue placeholder="All tasks" />
+            <SelectValue placeholder={tr("All tasks", "전체 작업")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All tasks</SelectItem>
+            <SelectItem value="all">{tr("All tasks", "전체 작업")}</SelectItem>
             {(summary?.available_tasks ?? []).map((t) => (
               <SelectItem key={t.id} value={String(t.id)}>
                 #{t.id} · {t.name}
@@ -358,10 +364,10 @@ function ObservabilityPageInner() {
           }}
         >
           <SelectTrigger className="h-8 w-36 text-xs">
-            <SelectValue placeholder="All agents" />
+            <SelectValue placeholder={tr("All agents", "전체 Agent")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All agents</SelectItem>
+            <SelectItem value="all">{tr("All agents", "전체 Agent")}</SelectItem>
             {(summary?.available_agents ?? []).map((a) => (
               <SelectItem key={a} value={a}>
                 {a}
@@ -378,10 +384,10 @@ function ObservabilityPageInner() {
           }}
         >
           <SelectTrigger className="h-8 w-56 text-xs">
-            <SelectValue placeholder="All models" />
+            <SelectValue placeholder={tr("All models", "전체 모델")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All models</SelectItem>
+            <SelectItem value="all">{tr("All models", "전체 모델")}</SelectItem>
             {(summary?.available_models ?? []).map((m) => (
               <SelectItem key={m} value={m}>
                 {m}
@@ -393,18 +399,18 @@ function ObservabilityPageInner() {
 
       {error && (
         <p role="alert" className="text-xs text-destructive">
-          Failed to load observability metrics: {error}
+          {tr("Failed to load observability metrics:", "관측 지표 로드 실패:")} {error}
         </p>
       )}
 
       <Tabs value={tab} onValueChange={setTab} className="space-y-4">
         <TabsList>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="llm">LLM Analytics</TabsTrigger>
+          <TabsTrigger value="overview">{tr("Overview", "개요")}</TabsTrigger>
+          <TabsTrigger value="llm">{tr("LLM Analytics", "LLM 분석")}</TabsTrigger>
           <TabsTrigger value="tools">Tools</TabsTrigger>
           <TabsTrigger value="mcp">MCP</TabsTrigger>
           <TabsTrigger value="traces">Trace Explorer</TabsTrigger>
-          <TabsTrigger value="settings">Settings</TabsTrigger>
+          <TabsTrigger value="settings">{tr("Settings", "설정")}</TabsTrigger>
         </TabsList>
 
         {/* TAB 1: OVERVIEW */}
@@ -413,31 +419,37 @@ function ObservabilityPageInner() {
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription className="flex items-center gap-1.5">
-                  <BrainIcon className="size-3.5" /> LLM Calls
+                  <BrainIcon className="size-3.5" /> {tr("LLM Calls", "LLM 호출")}
                 </CardDescription>
                 <CardTitle className="text-2xl tabular-nums">{kpis?.llm_calls ?? 0}</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                Error rate {kpis?.llm_error_rate ?? 0}% ({kpis?.llm_errors ?? 0} failed)
+                {tr(
+                  `Error rate ${kpis?.llm_error_rate ?? 0}% (${kpis?.llm_errors ?? 0} failed)`,
+                  `오류율 ${kpis?.llm_error_rate ?? 0}% (${kpis?.llm_errors ?? 0}건 실패)`,
+                )}
               </CardContent>
             </Card>
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription className="flex items-center gap-1.5">
-                  <ActivityIcon className="size-3.5" /> Tokens (In / Out)
+                  <ActivityIcon className="size-3.5" /> {tr("Tokens (In / Out)", "토큰 (입력 / 출력)")}
                 </CardDescription>
                 <CardTitle className="text-2xl tabular-nums">
                   {fmtTokens(kpis?.input_tokens ?? 0)} / {fmtTokens(kpis?.output_tokens ?? 0)}
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                Cache {kpis?.cache_hit_rate ?? 0}% · Est. cost {fmtCost(kpis?.estimated_cost)}
+                {tr(
+                  `Cache ${kpis?.cache_hit_rate ?? 0}% · Est. cost ${fmtCost(kpis?.estimated_cost)}`,
+                  `캐시 ${kpis?.cache_hit_rate ?? 0}% · 추정 비용 ${fmtCost(kpis?.estimated_cost)}`,
+                )}
               </CardContent>
             </Card>
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription className="flex items-center gap-1.5">
-                  <ClockIcon className="size-3.5" /> Latency (Avg / P95)
+                  <ClockIcon className="size-3.5" /> {tr("Latency (Avg / P95)", "응답시간 (평균 / P95)")}
                 </CardDescription>
                 <CardTitle className="text-2xl tabular-nums">{fmtLatency(kpis?.avg_latency_ms ?? 0)}</CardTitle>
               </CardHeader>
@@ -448,37 +460,40 @@ function ObservabilityPageInner() {
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription className="flex items-center gap-1.5">
-                  <WrenchIcon className="size-3.5" /> Tool &amp; MCP Calls
+                  <WrenchIcon className="size-3.5" /> {tr("Tool & MCP Calls", "Tools · MCP 호출")}
                 </CardDescription>
                 <CardTitle className="text-2xl tabular-nums">
                   {(kpis?.tool_calls ?? 0) + (kpis?.mcp_calls ?? 0)}
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                Local {kpis?.tool_calls ?? 0} · MCP {kpis?.mcp_calls ?? 0} · Skills {kpis?.skill_loads ?? 0}
+                {tr(
+                  `Local ${kpis?.tool_calls ?? 0} · MCP ${kpis?.mcp_calls ?? 0} · Skills ${kpis?.skill_loads ?? 0}`,
+                  `로컬 ${kpis?.tool_calls ?? 0} · MCP ${kpis?.mcp_calls ?? 0} · Skill ${kpis?.skill_loads ?? 0}`,
+                )}
               </CardContent>
             </Card>
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription className="flex items-center gap-1.5">
-                  <ShieldAlertIcon className="size-3.5" /> Guardrail Blocks
+                  <ShieldAlertIcon className="size-3.5" /> {tr("Guardrail Blocks", "Guardrail 차단")}
                 </CardDescription>
                 <CardTitle className="text-2xl tabular-nums text-destructive">{kpis?.guardrail_blocks ?? 0}</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                Allowed {kpis?.guardrail_allows ?? 0}
+                {tr(`Allowed ${kpis?.guardrail_allows ?? 0}`, `허용 ${kpis?.guardrail_allows ?? 0}건`)}
               </CardContent>
             </Card>
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription className="flex items-center gap-1.5">
-                  <BotIcon className="size-3.5" /> Tasks
+                  <BotIcon className="size-3.5" /> {tr("Tasks", "작업")}
                 </CardDescription>
                 <CardTitle className="text-2xl tabular-nums">{kpis?.total_tasks ?? 0}</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
                 <Link href="/system/guardrail-audit" className="text-primary hover:underline">
-                  Guardrail Audit →
+                  {tr("Guardrail Audit →", "Guardrail 감사 →")}
                 </Link>
               </CardContent>
             </Card>
@@ -487,8 +502,8 @@ function ObservabilityPageInner() {
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Token Volume Trend</CardTitle>
-                <CardDescription>Input, cache read, and output tokens over the selected window.</CardDescription>
+                <CardTitle className="text-base">{tr("Token Volume Trend", "토큰 사용량 추이")}</CardTitle>
+                <CardDescription>{tr("Input, cache read, and output tokens over the selected window.", "선택 기간 동안의 입력, 캐시 읽기 및 출력 토큰 추이")}</CardDescription>
               </CardHeader>
               <CardContent>
                 {summary && summary.timeseries.length > 0 ? (
@@ -504,15 +519,15 @@ function ObservabilityPageInner() {
                     </BarChart>
                   </ChartContainer>
                 ) : (
-                  <p className="py-12 text-center text-sm text-muted-foreground">No token telemetry in this range.</p>
+                  <p className="py-12 text-center text-sm text-muted-foreground">{tr("No token telemetry in this range.", "해당 기간에 토큰 기록이 없습니다.")}</p>
                 )}
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Execution Activity Trend</CardTitle>
-                <CardDescription>LLM calls, tool/MCP executions, and guardrail blocks.</CardDescription>
+                <CardTitle className="text-base">{tr("Execution Activity Trend", "실행 활동 추이")}</CardTitle>
+                <CardDescription>{tr("LLM calls, tool/MCP executions, and guardrail blocks.", "LLM 호출, Tools/MCP 실행 및 Guardrail 차단 건수")}</CardDescription>
               </CardHeader>
               <CardContent>
                 {summary && summary.timeseries.length > 0 ? (
@@ -528,7 +543,7 @@ function ObservabilityPageInner() {
                     </BarChart>
                   </ChartContainer>
                 ) : (
-                  <p className="py-12 text-center text-sm text-muted-foreground">No execution activity in this range.</p>
+                  <p className="py-12 text-center text-sm text-muted-foreground">{tr("No execution activity in this range.", "해당 기간에 실행 활동이 없습니다.")}</p>
                 )}
               </CardContent>
             </Card>
@@ -537,8 +552,8 @@ function ObservabilityPageInner() {
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Activity by Agent</CardTitle>
-                <CardDescription>LLM calls, tool/MCP usage, guardrail blocks, and tokens per agent lane.</CardDescription>
+                <CardTitle className="text-base">{tr("Activity by Agent", "Agent별 활동")}</CardTitle>
+                <CardDescription>{tr("LLM calls, tool/MCP usage, guardrail blocks, and tokens per agent lane.", "Agent별 LLM 호출, Tools/MCP 사용, 차단 건수 및 토큰 소비량")}</CardDescription>
               </CardHeader>
               <CardContent className="overflow-x-auto">
                 <Table>
@@ -548,16 +563,16 @@ function ObservabilityPageInner() {
                       <TableHead className="text-right">LLM</TableHead>
                       <TableHead className="text-right">Tools</TableHead>
                       <TableHead className="text-right">MCP</TableHead>
-                      <TableHead className="text-right">Blocks</TableHead>
-                      <TableHead className="text-right">Tokens (In/Out)</TableHead>
-                      <TableHead className="text-right">Avg Lat</TableHead>
+                      <TableHead className="text-right">{tr("Blocks", "차단")}</TableHead>
+                      <TableHead className="text-right">{tr("Tokens (In/Out)", "토큰 (입력/출력)")}</TableHead>
+                      <TableHead className="text-right">{tr("Avg Lat", "평균 지연")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {!summary || summary.by_agent.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={7} className="py-6 text-center text-sm text-muted-foreground">
-                          No agent activity recorded.
+                          {tr("No agent activity recorded.", "기록된 Agent 활동이 없습니다.")}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -584,25 +599,25 @@ function ObservabilityPageInner() {
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Usage by Model</CardTitle>
-                <CardDescription>Latency percentiles, error rate, and cache efficiency per model profile.</CardDescription>
+                <CardTitle className="text-base">{tr("Usage by Model", "모델별 사용 현황")}</CardTitle>
+                <CardDescription>{tr("Latency percentiles, error rate, and cache efficiency per model profile.", "모델 프로필별 응답시간, 오류율 및 캐시 효율")}</CardDescription>
               </CardHeader>
               <CardContent className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Model</TableHead>
-                      <TableHead className="text-right">Calls</TableHead>
-                      <TableHead className="text-right">Avg / P95</TableHead>
-                      <TableHead className="text-right">Cache Hit</TableHead>
-                      <TableHead className="text-right">Errors</TableHead>
+                      <TableHead>{tr("Model", "모델")}</TableHead>
+                      <TableHead className="text-right">{tr("Calls", "호출")}</TableHead>
+                      <TableHead className="text-right">{tr("Avg / P95", "평균 / P95")}</TableHead>
+                      <TableHead className="text-right">{tr("Cache Hit", "캐시 적중")}</TableHead>
+                      <TableHead className="text-right">{tr("Errors", "오류")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {!summary || summary.by_model.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
-                          No LLM calls recorded.
+                          {tr("No LLM calls recorded.", "기록된 LLM 호출이 없습니다.")}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -636,31 +651,31 @@ function ObservabilityPageInner() {
         <TabsContent value="llm" className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Model Performance Breakdown</CardTitle>
-              <CardDescription>Aggregated from persistent llm_usage telemetry.</CardDescription>
+              <CardTitle className="text-base">{tr("Model Performance Breakdown", "모델별 성능 상세")}</CardTitle>
+              <CardDescription>{tr("Aggregated from persistent llm_usage telemetry.", "영속 llm_usage 텔레메트리 기준 집계")}</CardDescription>
             </CardHeader>
             <CardContent className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Model</TableHead>
-                    <TableHead>Profile</TableHead>
-                    <TableHead className="text-right">Calls</TableHead>
-                    <TableHead className="text-right">Error Rate</TableHead>
-                    <TableHead className="text-right">Avg</TableHead>
+                    <TableHead>{tr("Model", "모델")}</TableHead>
+                    <TableHead>{tr("Profile", "프로필")}</TableHead>
+                    <TableHead className="text-right">{tr("Calls", "호출")}</TableHead>
+                    <TableHead className="text-right">{tr("Error Rate", "오류율")}</TableHead>
+                    <TableHead className="text-right">{tr("Avg", "평균")}</TableHead>
                     <TableHead className="text-right">P50</TableHead>
                     <TableHead className="text-right">P95</TableHead>
-                    <TableHead className="text-right">Input</TableHead>
-                    <TableHead className="text-right">Output</TableHead>
-                    <TableHead className="text-right">Cache Hit</TableHead>
-                    <TableHead className="text-right">Est. Cost</TableHead>
+                    <TableHead className="text-right">{tr("Input", "입력")}</TableHead>
+                    <TableHead className="text-right">{tr("Output", "출력")}</TableHead>
+                    <TableHead className="text-right">{tr("Cache Hit", "캐시 적중")}</TableHead>
+                    <TableHead className="text-right">{tr("Est. Cost", "추정 비용")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {!summary || summary.by_model.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={11} className="py-8 text-center text-sm text-muted-foreground">
-                        No LLM telemetry in this range.
+                        {tr("No LLM telemetry in this range.", "해당 기간에 LLM 호출 기록이 없습니다.")}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -691,30 +706,30 @@ function ObservabilityPageInner() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Recent LLM Calls</CardTitle>
-              <CardDescription>Newest-first call ledger (no raw prompts or secrets stored here).</CardDescription>
+              <CardTitle className="text-base">{tr("Recent LLM Calls", "최근 LLM 호출 이력")}</CardTitle>
+              <CardDescription>{tr("Newest-first call ledger (no raw prompts or secrets stored here).", "최신순 호출 기록 (프롬프트 원문·비밀값은 저장되지 않음)")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Time</TableHead>
-                      <TableHead>Task</TableHead>
+                      <TableHead>{tr("Time", "시각")}</TableHead>
+                      <TableHead>{tr("Task", "작업")}</TableHead>
                       <TableHead>Agent</TableHead>
-                      <TableHead>Model</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Latency</TableHead>
-                      <TableHead className="text-right">Input</TableHead>
-                      <TableHead className="text-right">Output</TableHead>
-                      <TableHead className="text-right">Cache Read</TableHead>
+                      <TableHead>{tr("Model", "모델")}</TableHead>
+                      <TableHead>{tr("Status", "상태")}</TableHead>
+                      <TableHead className="text-right">{tr("Latency", "지연")}</TableHead>
+                      <TableHead className="text-right">{tr("Input", "입력")}</TableHead>
+                      <TableHead className="text-right">{tr("Output", "출력")}</TableHead>
+                      <TableHead className="text-right">{tr("Cache Read", "캐시 읽기")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {!llmPage || llmPage.items.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={9} className="py-8 text-center text-sm text-muted-foreground">
-                          {loadingLlm ? "Loading LLM calls…" : "No LLM calls found."}
+                          {loadingLlm ? tr("Loading LLM calls…", "LLM 호출 불러오는 중…") : tr("No LLM calls found.", "조회된 LLM 호출이 없습니다.")}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -751,14 +766,14 @@ function ObservabilityPageInner() {
               </div>
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>
-                  Page {llmPageIdx + 1} of {llmTotalPages} ({llmPage?.total ?? 0} total)
+                  {tr(`Page ${llmPageIdx + 1} of ${llmTotalPages} (${llmPage?.total ?? 0} total)`, `페이지 ${llmPageIdx + 1} / ${llmTotalPages} (총 ${llmPage?.total ?? 0}건)`)}
                 </span>
                 <div className="flex gap-2">
                   <Button size="sm" variant="outline" disabled={llmPageIdx === 0 || loadingLlm} onClick={() => setLlmPageIdx((p) => Math.max(0, p - 1))}>
-                    Previous
+                    {tr("Previous", "이전")}
                   </Button>
                   <Button size="sm" variant="outline" disabled={llmPageIdx + 1 >= llmTotalPages || loadingLlm} onClick={() => setLlmPageIdx((p) => p + 1)}>
-                    Next
+                    {tr("Next", "다음")}
                   </Button>
                 </div>
               </div>
@@ -770,25 +785,25 @@ function ObservabilityPageInner() {
         <TabsContent value="tools" className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Local Tool Usage Summary</CardTitle>
-              <CardDescription>Aggregated built-in and local tool invocations with guardrail outcomes.</CardDescription>
+              <CardTitle className="text-base">{tr("Local Tool Usage Summary", "로컬 도구 사용 요약")}</CardTitle>
+              <CardDescription>{tr("Aggregated built-in and local tool invocations with guardrail outcomes.", "내장·로컬 도구 호출 집계 및 Guardrail 허용/차단 결과")}</CardDescription>
             </CardHeader>
             <CardContent className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Tool</TableHead>
-                    <TableHead className="text-right">Calls</TableHead>
-                    <TableHead className="text-right">Allowed</TableHead>
-                    <TableHead className="text-right">Blocked</TableHead>
-                    <TableHead className="text-right">Last Seen</TableHead>
+                    <TableHead className="text-right">{tr("Calls", "호출")}</TableHead>
+                    <TableHead className="text-right">{tr("Allowed", "허용")}</TableHead>
+                    <TableHead className="text-right">{tr("Blocked", "차단")}</TableHead>
+                    <TableHead className="text-right">{tr("Last Seen", "최근 실행")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {localToolSummary.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
-                        No local tool calls recorded in this range.
+                        {tr("No local tool calls recorded in this range.", "해당 기간에 기록된 로컬 도구 호출이 없습니다.")}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -811,15 +826,15 @@ function ObservabilityPageInner() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Recent Local Tool Executions</CardTitle>
-              <CardDescription>Click any row to inspect the redacted command or input detail.</CardDescription>
+              <CardTitle className="text-base">{tr("Recent Local Tool Executions", "최근 로컬 도구 실행 이력")}</CardTitle>
+              <CardDescription>{tr("Click any row to inspect the redacted command or input detail.", "행을 클릭하면 마스킹된 명령어와 입력 상세를 확인할 수 있습니다.")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="relative min-w-48 sm:max-w-sm">
                 <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   className="h-8 pl-8 text-xs"
-                  placeholder="Search tool, target, command, or reason…"
+                  placeholder={tr("Search tool, target, command, or reason…", "도구, 대상, 명령어 또는 사유 검색…")}
                   value={toolQuery}
                   onChange={(e) => {
                     setToolQuery(e.target.value);
@@ -833,19 +848,19 @@ function ObservabilityPageInner() {
                   <TableHeader>
                     <TableRow>
                       <TableHead className="w-8 px-2" aria-label="Expand" />
-                      <TableHead>Time</TableHead>
-                      <TableHead>Task</TableHead>
+                      <TableHead>{tr("Time", "시각")}</TableHead>
+                      <TableHead>{tr("Task", "작업")}</TableHead>
                       <TableHead>Agent</TableHead>
                       <TableHead>Tool</TableHead>
-                      <TableHead>Action</TableHead>
-                      <TableHead>Target</TableHead>
+                      <TableHead>{tr("Action", "판정")}</TableHead>
+                      <TableHead>{tr("Target", "대상")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {!toolPage || toolPage.items.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={7} className="py-8 text-center text-sm text-muted-foreground">
-                          {loadingTools ? "Loading executions…" : "No local tool executions found."}
+                          {loadingTools ? tr("Loading executions…", "실행 이력 불러오는 중…") : tr("No local tool executions found.", "조회된 로컬 도구 실행 이력이 없습니다.")}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -938,14 +953,14 @@ function ObservabilityPageInner() {
 
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>
-                  Page {toolPageIdx + 1} of {toolTotalPages} ({toolPage?.total ?? 0} total)
+                  {tr(`Page ${toolPageIdx + 1} of ${toolTotalPages} (${toolPage?.total ?? 0} total)`, `페이지 ${toolPageIdx + 1} / ${toolTotalPages} (총 ${toolPage?.total ?? 0}건)`)}
                 </span>
                 <div className="flex gap-2">
                   <Button size="sm" variant="outline" disabled={toolPageIdx === 0 || loadingTools} onClick={() => setToolPageIdx((p) => Math.max(0, p - 1))}>
-                    Previous
+                    {tr("Previous", "이전")}
                   </Button>
                   <Button size="sm" variant="outline" disabled={toolPageIdx + 1 >= toolTotalPages || loadingTools} onClick={() => setToolPageIdx((p) => p + 1)}>
-                    Next
+                    {tr("Next", "다음")}
                   </Button>
                 </div>
               </div>
@@ -957,26 +972,29 @@ function ObservabilityPageInner() {
         <TabsContent value="mcp" className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">MCP Server &amp; Tool Summary</CardTitle>
-              <CardDescription>Aggregated MCP server invocations with guardrail allow/block outcomes.</CardDescription>
+              <CardTitle className="text-base">{tr("MCP Server & Tool Summary", "MCP 서버 · 도구 요약")}</CardTitle>
+              <CardDescription>{tr("Aggregated MCP server invocations with guardrail allow/block outcomes.", "MCP 서버별 호출 집계 및 Guardrail 허용/차단 결과")}</CardDescription>
             </CardHeader>
             <CardContent className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>MCP Server</TableHead>
+                    <TableHead>{tr("MCP Server", "MCP 서버")}</TableHead>
                     <TableHead>Tool</TableHead>
-                    <TableHead className="text-right">Calls</TableHead>
-                    <TableHead className="text-right">Allowed</TableHead>
-                    <TableHead className="text-right">Blocked</TableHead>
-                    <TableHead className="text-right">Last Seen</TableHead>
+                    <TableHead className="text-right">{tr("Calls", "호출")}</TableHead>
+                    <TableHead className="text-right">{tr("Allowed", "허용")}</TableHead>
+                    <TableHead className="text-right">{tr("Blocked", "차단")}</TableHead>
+                    <TableHead className="text-right">{tr("Last Seen", "최근 실행")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {mcpToolSummary.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
-                        No MCP calls recorded in this range. Connect an MCP server under Configuration &gt; MCP to observe calls here.
+                        {tr(
+                          "No MCP calls recorded in this range. Connect an MCP server under Configuration > MCP to observe calls here.",
+                          "해당 기간에 기록된 MCP 호출이 없습니다. 설정 > MCP에서 서버를 연결하면 호출 내역이 표시됩니다.",
+                        )}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -1005,15 +1023,15 @@ function ObservabilityPageInner() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Recent MCP Executions</CardTitle>
-              <CardDescription>Click any row to inspect redacted MCP call parameters and guardrail details.</CardDescription>
+              <CardTitle className="text-base">{tr("Recent MCP Executions", "최근 MCP 실행 이력")}</CardTitle>
+              <CardDescription>{tr("Click any row to inspect redacted MCP call parameters and guardrail details.", "행을 클릭하면 마스킹된 MCP 호출 파라미터와 Guardrail 판정 내역을 확인할 수 있습니다.")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="relative min-w-48 sm:max-w-sm">
                 <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   className="h-8 pl-8 text-xs"
-                  placeholder="Search MCP server, tool, target, or reason…"
+                  placeholder={tr("Search MCP server, tool, target, or reason…", "MCP 서버, 도구, 대상 또는 사유 검색…")}
                   value={mcpQuery}
                   onChange={(e) => {
                     setMcpQuery(e.target.value);
@@ -1027,20 +1045,20 @@ function ObservabilityPageInner() {
                   <TableHeader>
                     <TableRow>
                       <TableHead className="w-8 px-2" aria-label="Expand" />
-                      <TableHead>Time</TableHead>
-                      <TableHead>Task</TableHead>
+                      <TableHead>{tr("Time", "시각")}</TableHead>
+                      <TableHead>{tr("Task", "작업")}</TableHead>
                       <TableHead>Agent</TableHead>
-                      <TableHead>MCP Server</TableHead>
+                      <TableHead>{tr("MCP Server", "MCP 서버")}</TableHead>
                       <TableHead>Tool</TableHead>
-                      <TableHead>Action</TableHead>
-                      <TableHead>Target</TableHead>
+                      <TableHead>{tr("Action", "판정")}</TableHead>
+                      <TableHead>{tr("Target", "대상")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {!mcpPage || mcpPage.items.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">
-                          {loadingMcp ? "Loading MCP executions…" : "No MCP executions found."}
+                          {loadingMcp ? tr("Loading MCP executions…", "MCP 실행 이력 불러오는 중…") : tr("No MCP executions found.", "조회된 MCP 실행 이력이 없습니다.")}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -1136,14 +1154,14 @@ function ObservabilityPageInner() {
 
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>
-                  Page {mcpPageIdx + 1} of {mcpTotalPages} ({mcpPage?.total ?? 0} total)
+                  {tr(`Page ${mcpPageIdx + 1} of ${mcpTotalPages} (${mcpPage?.total ?? 0} total)`, `페이지 ${mcpPageIdx + 1} / ${mcpTotalPages} (총 ${mcpPage?.total ?? 0}건)`)}
                 </span>
                 <div className="flex gap-2">
                   <Button size="sm" variant="outline" disabled={mcpPageIdx === 0 || loadingMcp} onClick={() => setMcpPageIdx((p) => Math.max(0, p - 1))}>
-                    Previous
+                    {tr("Previous", "이전")}
                   </Button>
                   <Button size="sm" variant="outline" disabled={mcpPageIdx + 1 >= mcpTotalPages || loadingMcp} onClick={() => setMcpPageIdx((p) => p + 1)}>
-                    Next
+                    {tr("Next", "다음")}
                   </Button>
                 </div>
               </div>

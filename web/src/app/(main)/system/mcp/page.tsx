@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
+import { useTr } from "@/lib/i18n";
 import type { MCPServer, MCPTool, Agent } from "@/lib/types";
 
 type Transport = "stdio" | "http" | "sse";
@@ -47,6 +48,7 @@ const emptyForm: FormState = {
 };
 
 export default function MCPPage() {
+  const tr = useTr();
   const [servers, setServers] = React.useState<MCPServer[]>([]);
   const [agents, setAgents] = React.useState<Agent[]>([]);
   const [visibility, setVisibility] = React.useState<Record<number, string[]>>({});
@@ -244,33 +246,33 @@ export default function MCPPage() {
     return (
       <div className="grid gap-4 py-4">
         <div className="grid gap-2">
-          <Label>Transport</Label>
+          <Label>{tr("Transport", "전송 방식 (Transport)")}</Label>
           <div className="flex gap-2">
             <Button
               type="button"
               variant={form.transport === "stdio" ? "default" : "outline"}
               onClick={() => setF({ transport: "stdio" })}
             >
-              stdio (local)
+              {tr("stdio (local)", "stdio (로컬)")}
             </Button>
             <Button
               type="button"
               variant={form.transport === "http" ? "default" : "outline"}
               onClick={() => setF({ transport: "http" })}
             >
-              http (remote)
+              {tr("http (remote)", "http (원격)")}
             </Button>
             <Button
               type="button"
               variant={form.transport === "sse" ? "default" : "outline"}
               onClick={() => setF({ transport: "sse" })}
             >
-              sse (legacy)
+              {tr("sse (legacy)", "sse (구형)")}
             </Button>
           </div>
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="m-name">Name</Label>
+          <Label htmlFor="m-name">{tr("Name", "이름")}</Label>
           <Input
             id="m-name"
             placeholder="filesystem"
@@ -281,7 +283,7 @@ export default function MCPPage() {
         {form.transport === "stdio" ? (
           <>
             <div className="grid gap-2">
-              <Label htmlFor="m-cmd">Command</Label>
+              <Label htmlFor="m-cmd">{tr("Command", "실행 명령어")}</Label>
               <Input
                 id="m-cmd"
                 className="font-mono"
@@ -291,7 +293,7 @@ export default function MCPPage() {
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="m-args">Arguments (space-separated)</Label>
+              <Label htmlFor="m-args">{tr("Arguments (space-separated)", "인자 (공백 구분)")}</Label>
               <Input
                 id="m-args"
                 className="font-mono"
@@ -303,7 +305,7 @@ export default function MCPPage() {
           </>
         ) : (
           <div className="grid gap-2">
-            <Label htmlFor="m-url">Remote URL</Label>
+            <Label htmlFor="m-url">{tr("Remote URL", "원격 URL")}</Label>
             <Input
               id="m-url"
               className="font-mono"
@@ -316,9 +318,9 @@ export default function MCPPage() {
                 checked={form.insecure}
                 onCheckedChange={(v) => setF({ insecure: v === true })}
               />
-              Skip TLS certificate verification (self-signed certs)
+              {tr("Skip TLS certificate verification (self-signed certs)", "TLS 인증서 검증 생략 (자체 서명 인증서)")}
             </label>
-            <Label htmlFor="m-timeout">Request timeout (seconds, default 120)</Label>
+            <Label htmlFor="m-timeout">{tr("Request timeout (seconds, default 120)", "요청 타임아웃 (초, 기본 120)")}</Label>
             <Input
               id="m-timeout"
               type="number"
@@ -332,8 +334,8 @@ export default function MCPPage() {
         <div className="grid gap-2">
           <Label htmlFor="m-env">
             {form.transport !== "stdio"
-              ? "Request headers (one KEY=VALUE per line, e.g. Authorization=Bearer xxx)"
-              : "Environment variables (one KEY=VALUE per line)"}
+              ? tr("Request headers (one KEY=VALUE per line, e.g. Authorization=Bearer xxx)", "요청 헤더 (줄당 KEY=VALUE 형식, 예: Authorization=Bearer xxx)")
+              : tr("Environment variables (one KEY=VALUE per line)", "환경 변수 (줄당 KEY=VALUE 형식)")}
           </Label>
           <Textarea
             id="m-env"
@@ -347,12 +349,15 @@ export default function MCPPage() {
         </div>
         {!editing ? (
           <div className="grid gap-2">
-            <Label>Initial agents (optional)</Label>
+            <Label>{tr("Initial agents (optional)", "초기 허용 Agent (선택)")}</Label>
             <p className="text-muted-foreground text-xs">
-              Selected agents will get access once created. Change later in Agent.
+              {tr(
+                "Selected agents will get access once created. Change later in Agent.",
+                "생성 즉시 선택한 Agent에 접근 권한이 부여됩니다. 이후에는 Agent 메뉴에서 변경할 수 있습니다.",
+              )}
             </p>
             {agents.length === 0 ? (
-              <span className="text-muted-foreground text-xs">(no agents)</span>
+              <span className="text-muted-foreground text-xs">{tr("(no agents)", "(등록된 Agent 없음)")}</span>
             ) : (
               <div className="flex flex-wrap gap-x-4 gap-y-2">
                 {agents.map((a) => (
@@ -370,12 +375,12 @@ export default function MCPPage() {
         ) : (
           <div className="grid gap-2">
             <div className="flex items-center justify-between gap-2">
-              <Label className="text-muted-foreground text-xs">Assigned agents</Label>
+              <Label className="text-muted-foreground text-xs">{tr("Assigned agents", "할당된 Agent")}</Label>
               <Link
                 href="/system/agents"
                 className="text-primary text-xs underline-offset-4 hover:underline"
               >
-                Manage in Agent →
+                {tr("Manage in Agent →", "Agent에서 관리 →")}
               </Link>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -387,7 +392,7 @@ export default function MCPPage() {
                   </Badge>
                 ))}
               {agents.filter((a) => (visibility[editing.id] ?? []).includes(a.id)).length === 0 && (
-                <span className="text-muted-foreground text-xs">(none)</span>
+                <span className="text-muted-foreground text-xs">{tr("(none)", "(없음)")}</span>
               )}
             </div>
           </div>
@@ -400,15 +405,15 @@ export default function MCPPage() {
     return (
       <div className="flex flex-col gap-3 py-4">
         <div className="flex items-center justify-between">
-          <span className="text-muted-foreground text-sm">{tools.length} tools</span>
+          <span className="text-muted-foreground text-sm">{tr(`${tools.length} tools`, `도구 ${tools.length}개`)}</span>
           <Button size="sm" variant="outline" disabled={refreshing} onClick={refreshTools}>
-            <RefreshCwIcon className={refreshing ? "animate-spin" : ""} /> Refresh
+            <RefreshCwIcon className={refreshing ? "animate-spin" : ""} /> {tr("Refresh", "새로고침")}
           </Button>
         </div>
         {toolsLoading ? (
-          <p className="text-muted-foreground text-sm">Loading…</p>
+          <p className="text-muted-foreground text-sm">{tr("Loading…", "불러오는 중…")}</p>
         ) : tools.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No tools discovered yet; click refresh to fetch again.</p>
+          <p className="text-muted-foreground text-sm">{tr("No tools discovered yet; click refresh to fetch again.", "검색된 도구가 없습니다. 새로고침을 클릭해 다시 조회하세요.")}</p>
         ) : (
           <div className="flex flex-col divide-y">
             {tools.map((t) => (
@@ -431,7 +436,9 @@ export default function MCPPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">MCP</h1>
-        <p className="text-muted-foreground text-sm">External MCP tool servers · manage agent access in Agent</p>
+        <p className="text-muted-foreground text-sm">
+          {tr("External MCP tool servers · manage agent access in Agent", "외부 MCP 도구 서버 · Agent 접근 권한은 Agent 메뉴에서 관리")}
+        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -441,7 +448,7 @@ export default function MCPPage() {
           className="text-foreground/70 border-foreground/70 hover:bg-muted/60 hover:shadow-sm flex min-h-[116px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed transition"
         >
           <PlusIcon className="size-6" />
-          <span className="text-sm">Add MCP</span>
+          <span className="text-sm">{tr("Add MCP", "MCP 추가")}</span>
         </button>
 
         {servers.map((s) => (
@@ -489,23 +496,23 @@ export default function MCPPage() {
                   </Badge>
                 ) : (
                   <Badge variant="outline" className="text-muted-foreground text-[11px] font-normal">
-                    not connected yet
+                    {tr("not connected yet", "미연결")}
                   </Badge>
                 )}
               </div>
             </CardHeader>
             <CardContent className="grid gap-3">
               <p className="text-muted-foreground text-sm">
-                {s.tools && s.tools.length > 0 ? `${s.tools.length} tools` : "No tools discovered yet"}
+                {s.tools && s.tools.length > 0 ? tr(`${s.tools.length} tools`, `도구 ${s.tools.length}개`) : tr("No tools discovered yet", "검색된 도구 없음")}
               </p>
               <div className="grid gap-2" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground text-xs">Assigned agents</span>
+                  <span className="text-muted-foreground text-xs">{tr("Assigned agents", "할당된 Agent")}</span>
                   <Link
                     href="/system/agents"
                     className="text-primary text-xs underline-offset-4 hover:underline"
                   >
-                    Manage in Agent →
+                    {tr("Manage in Agent →", "Agent에서 관리 →")}
                   </Link>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -517,7 +524,7 @@ export default function MCPPage() {
                       </Badge>
                     ))}
                   {agents.filter((a) => (visibility[s.id] ?? []).includes(a.id)).length === 0 && (
-                    <span className="text-muted-foreground text-xs">(none)</span>
+                    <span className="text-muted-foreground text-xs">{tr("(none)", "(없음)")}</span>
                   )}
                 </div>
               </div>
@@ -532,9 +539,9 @@ export default function MCPPage() {
           className="w-full data-[side=right]:sm:max-w-lg"
         >
           <SheetHeader>
-            <SheetTitle>{editing ? editing.name : "Add MCP server"}</SheetTitle>
+            <SheetTitle>{editing ? editing.name : tr("Add MCP server", "MCP 서버 추가")}</SheetTitle>
             <SheetDescription>
-              stdio (local process) or http (remote Streamable HTTP)
+              {tr("stdio (local process) or http (remote Streamable HTTP)", "stdio(로컬 프로세스) 또는 http(원격 Streamable HTTP)")}
             </SheetDescription>
           </SheetHeader>
 
@@ -545,7 +552,7 @@ export default function MCPPage() {
               className="flex min-h-0 flex-1 flex-col px-4"
             >
               <TabsList>
-                <TabsTrigger value="config">Config</TabsTrigger>
+                <TabsTrigger value="config">{tr("Config", "설정")}</TabsTrigger>
                 <TabsTrigger value="tools">
                   Tools{tools.length ? ` (${tools.length})` : ""}
                 </TabsTrigger>
@@ -554,7 +561,7 @@ export default function MCPPage() {
                 {renderForm()}
                 <div className="flex gap-2 pt-2 pb-6">
                   <Button onClick={saveForm} disabled={saving}>
-                    Save
+                    {tr("Save", "저장")}
                   </Button>
                 </div>
               </TabsContent>
@@ -567,7 +574,7 @@ export default function MCPPage() {
               {renderForm()}
               <div className="pt-2 pb-6">
                 <Button onClick={saveForm} disabled={saving}>
-                  <PlusIcon /> Add
+                  <PlusIcon /> {tr("Add", "추가")}
                 </Button>
               </div>
             </div>

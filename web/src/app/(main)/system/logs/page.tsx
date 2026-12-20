@@ -4,6 +4,7 @@ import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { sseUrl } from "@/lib/api";
+import { useTr } from "@/lib/i18n";
 import type { LogLine } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +27,7 @@ function fmtTime(ts: string) {
 }
 
 export default function LogsPage() {
+  const tr = useTr();
   const [lines, setLines] = React.useState<LogLine[]>([]);
   const [q, setQ] = React.useState("");
   const [level, setLevel] = React.useState<"all" | LogLine["level"]>("all");
@@ -121,13 +123,18 @@ export default function LogsPage() {
   return (
     <div className="flex flex-1 flex-col gap-3">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">System Logs</h1>
-        <p className="text-sm text-muted-foreground">Live backend log stream (planner, worker, engine, guardrail, and database)</p>
+        <h1 className="text-xl font-semibold tracking-tight">{tr("System Logs", "시스템 로그")}</h1>
+        <p className="text-sm text-muted-foreground">
+          {tr(
+            "Live backend log stream (planner, worker, engine, guardrail, and database)",
+            "실시간 백엔드 로그 스트림 (Planner, Worker, 엔진, Guardrail, 데이터베이스)",
+          )}
+        </p>
       </div>
       <div className="flex flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Input
-            placeholder="Filter (text / tag)…"
+            placeholder={tr("Filter (text / tag)…", "필터 (내용 / 태그)…")}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             className="h-8 max-w-xs"
@@ -141,7 +148,7 @@ export default function LogsPage() {
                 className="h-8"
                 onClick={() => setLevel(lv)}
               >
-                {lv === "all" ? "All" : lv}
+                {lv === "all" ? tr("All", "전체") : lv}
               </Button>
             ))}
           </div>
@@ -151,15 +158,15 @@ export default function LogsPage() {
             className="h-8"
             onClick={() => setPaused((p) => !p)}
           >
-            {paused ? "Paused" : "Pause"}
+            {paused ? tr("Paused", "일시정지됨") : tr("Pause", "일시정지")}
           </Button>
           <Button size="sm" variant="outline" className="h-8" onClick={() => setLines([])}>
-            Clear
+            {tr("Clear", "비우기")}
           </Button>
           <span className="ml-auto text-xs text-muted-foreground">
-            {counts.total} lines ·{" "}
-            <span className="text-amber-600 dark:text-amber-400">{counts.warn} warnings</span> ·{" "}
-            <span className="text-red-600 dark:text-red-400">{counts.error} errors</span>
+            {tr(`${counts.total} lines`, `${counts.total}줄`)} ·{" "}
+            <span className="text-amber-600 dark:text-amber-400">{tr(`${counts.warn} warnings`, `경고 ${counts.warn}`)}</span> ·{" "}
+            <span className="text-red-600 dark:text-red-400">{tr(`${counts.error} errors`, `오류 ${counts.error}`)}</span>
           </span>
         </div>
 
@@ -179,12 +186,12 @@ export default function LogsPage() {
                 disabled={loadingHistory}
                 onClick={loadOlderHistory}
               >
-                {loadingHistory ? "Loading…" : "Load older logs"}
+                {loadingHistory ? tr("Loading…", "불러오는 중…") : tr("Load older logs", "이전 로그 불러오기")}
               </Button>
             </div>
           )}
           {filtered.length === 0 ? (
-            <p className="py-10 text-center text-muted-foreground">No logs yet.</p>
+            <p className="py-10 text-center text-muted-foreground">{tr("No logs yet.", "표시할 로그가 없습니다.")}</p>
           ) : (
             filtered.map((l) => {
               const body =

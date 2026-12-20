@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/api";
+import { useTr } from "@/lib/i18n";
 import type {
   ObservabilitySettings,
   ObservabilitySettingsBundle,
@@ -42,6 +43,7 @@ export function ObservabilitySettingsTab({
   onSettingsUpdated,
   onPricingUpdated,
 }: ObservabilitySettingsTabProps) {
+  const tr = useTr();
   const [bundle, setBundle] = React.useState<ObservabilitySettingsBundle | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
@@ -181,7 +183,7 @@ export function ObservabilitySettingsTab({
   };
 
   if (loading && !bundle) {
-    return <p className="py-8 text-center text-xs text-muted-foreground">Loading observability settings...</p>;
+    return <p className="py-8 text-center text-xs text-muted-foreground">{tr("Loading observability settings...", "관측 설정 불러오는 중...")}</p>;
   }
 
   const storage = bundle?.storage;
@@ -194,19 +196,25 @@ export function ObservabilitySettingsTab({
       {/* Core Card: Collection, Retention & Storage Summary */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Collection &amp; Retention</CardTitle>
+          <CardTitle className="text-base">{tr("Collection & Retention", "수집 및 보존 정책")}</CardTitle>
           <CardDescription>
-            Core controls for native trace collection, span retention, and dashboard refresh.
+            {tr(
+              "Core controls for native trace collection, span retention, and dashboard refresh.",
+              "네이티브 Trace 수집, Span 보존 기간 및 대시보드 자동 새로고침 설정",
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between gap-4 rounded-md border p-3">
             <div className="space-y-0.5">
               <Label htmlFor="obs-enabled" className="text-sm font-medium">
-                Native Trace Collection
+                {tr("Native Trace Collection", "네이티브 Trace 수집")}
               </Label>
               <p className="text-xs text-muted-foreground">
-                Record W3C spans into PostgreSQL. Disabling never affects Guardrail enforcement or Guardrail Audit.
+                {tr(
+                  "Record W3C spans into PostgreSQL. Disabling never affects Guardrail enforcement or Guardrail Audit.",
+                  "W3C Span을 PostgreSQL에 기록합니다. 비활성화해도 Guardrail 정책과 감사 로그는 정상 유지됩니다.",
+                )}
               </p>
             </div>
             <Switch id="obs-enabled" checked={enabled} onCheckedChange={setEnabled} />
@@ -215,7 +223,7 @@ export function ObservabilitySettingsTab({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="obs-retention" className="text-xs">
-                Trace Retention (days)
+                {tr("Trace Retention (days)", "Trace 보존 기간 (일)")}
               </Label>
               <Input
                 id="obs-retention"
@@ -227,27 +235,29 @@ export function ObservabilitySettingsTab({
                 className="h-8 text-xs"
               />
               <p className="text-[11px] text-muted-foreground">
-                Automatically prunes expired <code className="font-mono">obs_spans</code> only (1–365 days).
+                {tr("Automatically prunes expired ", "만료된 ")}
+                <code className="font-mono">obs_spans</code>
+                {tr(" only (1–365 days).", " 데이터만 자동 정리합니다 (1~365일).")}
               </p>
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="obs-refresh" className="text-xs">
-                Dashboard Auto Refresh
+                {tr("Dashboard Auto Refresh", "대시보드 자동 새로고침")}
               </Label>
               <Select value={String(autoRefreshSec)} onValueChange={(v) => setAutoRefreshSec(Number(v))}>
                 <SelectTrigger id="obs-refresh" className="h-8 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="0">Off (manual)</SelectItem>
-                  <SelectItem value="10">Every 10s</SelectItem>
-                  <SelectItem value="30">Every 30s</SelectItem>
-                  <SelectItem value="60">Every 60s</SelectItem>
+                  <SelectItem value="0">{tr("Off (manual)", "끄기 (수동)")}</SelectItem>
+                  <SelectItem value="10">{tr("Every 10s", "10초마다")}</SelectItem>
+                  <SelectItem value="30">{tr("Every 30s", "30초마다")}</SelectItem>
+                  <SelectItem value="60">{tr("Every 60s", "60초마다")}</SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-[11px] text-muted-foreground">
-                Auto-refreshes metrics while this page is visible.
+                {tr("Auto-refreshes metrics while this page is visible.", "이 화면이 열려 있는 동안 지표를 자동 갱신합니다.")}
               </p>
             </div>
           </div>
@@ -258,27 +268,30 @@ export function ObservabilitySettingsTab({
               <DatabaseIcon className="mt-0.5 size-3.5 shrink-0" />
               <div className="space-y-0.5">
                 <div className="text-foreground">
-                  <span className="font-medium">Trace spans:</span>{" "}
+                  <span className="font-medium">{tr("Trace spans:", "Trace Span:")}</span>{" "}
                   <span className="font-mono">{(spanTable?.rows ?? 0).toLocaleString()}</span> ({fmtBytes(spanTable?.size_bytes ?? 0)})
                   {" · "}
-                  <span className="font-medium">Total telemetry:</span>{" "}
+                  <span className="font-medium">{tr("Total telemetry:", "전체 관측 용량:")}</span>{" "}
                   <span className="font-mono">{fmtBytes(storage?.total_bytes ?? 0)}</span>
                 </div>
                 <div className="text-[11px]">
-                  Guardrail Audit ({(auditTable?.rows ?? 0).toLocaleString()} rows) is protected and never pruned. Raw prompts/responses are never stored.
+                  {tr(
+                    `Guardrail Audit (${(auditTable?.rows ?? 0).toLocaleString()} rows) is protected and never pruned. Raw prompts/responses are never stored.`,
+                    `Guardrail 감사(${(auditTable?.rows ?? 0).toLocaleString()}건)는 보호되어 삭제되지 않으며, 프롬프트/응답 원문은 저장하지 않습니다.`,
+                  )}
                 </div>
               </div>
             </div>
             <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" disabled={pruning} onClick={handlePrune}>
               <Trash2Icon className="size-3.5" />
-              {pruning ? "Pruning..." : `Prune >${retentionDays}d`}
+              {pruning ? tr("Pruning...", "정리 중...") : tr(`Prune >${retentionDays}d`, `${retentionDays}일 초과 정리`)}
             </Button>
           </div>
 
           <div className="flex justify-end">
             <Button size="sm" disabled={saving} onClick={handleSaveSettings}>
               <SaveIcon className="size-3.5" />
-              {saving ? "Saving..." : "Save Settings"}
+              {saving ? tr("Saving...", "저장 중...") : tr("Save Settings", "설정 저장")}
             </Button>
           </div>
         </CardContent>
@@ -291,7 +304,7 @@ export function ObservabilitySettingsTab({
           onClick={() => setShowAdvanced((v) => !v)}
           className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/30 hover:text-foreground"
         >
-          <span>Advanced settings (Model pricing &amp; optional OTLP/HTTP export)</span>
+          <span>{tr("Advanced settings (Model pricing & optional OTLP/HTTP export)", "고급 설정 (모델 단가 · 선택적 OTLP/HTTP 내보내기)")}</span>
           <ChevronDownIcon className={cn("size-4 transition-transform", showAdvanced && "rotate-180")} />
         </button>
 
@@ -300,13 +313,15 @@ export function ObservabilitySettingsTab({
             {/* Section A: Model Pricing (Estimated Cost) */}
             <div className="space-y-3">
               <div>
-                <h3 className="text-sm font-medium">Model Pricing (per 1M tokens)</h3>
+                <h3 className="text-sm font-medium">{tr("Model Pricing (per 1M tokens)", "모델 단가 설정 (100만 토큰당 USD)")}</h3>
                 <p className="text-xs text-muted-foreground">
-                  Optional rates for paid API profiles. Keep all zeros for free local Ollama models to display <code className="font-mono">N/A</code>.
+                  {tr("Optional rates for paid API profiles. Keep all zeros for free local Ollama models to display ", "유료 API 프로필용 선택 설정입니다. 로컬 Ollama 모델은 0으로 두면 ")}
+                  <code className="font-mono">N/A</code>
+                  {tr(".", "로 표시됩니다.")}
                 </p>
               </div>
               {(bundle?.pricing ?? []).length === 0 ? (
-                <p className="text-xs text-muted-foreground">No LLM profiles configured yet.</p>
+                <p className="text-xs text-muted-foreground">{tr("No LLM profiles configured yet.", "설정된 LLM 프로필이 없습니다.")}</p>
               ) : (
                 <div className="space-y-2.5">
                   {(bundle?.pricing ?? []).map((p) => {
@@ -328,7 +343,7 @@ export function ObservabilitySettingsTab({
                             disabled={savingPricingId === p.profile_id}
                             onClick={() => void handleSavePricing(p.profile_id)}
                           >
-                            {savingPricingId === p.profile_id ? "Saving..." : "Save"}
+                            {savingPricingId === p.profile_id ? tr("Saving...", "저장 중...") : tr("Save", "저장")}
                           </Button>
                         </div>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -388,9 +403,12 @@ export function ObservabilitySettingsTab({
             <div className="space-y-3 border-t pt-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-medium">External OTLP/HTTP Export</h3>
+                  <h3 className="text-sm font-medium">{tr("External OTLP/HTTP Export", "외부 OTLP/HTTP 내보내기")}</h3>
                   <p className="text-xs text-muted-foreground">
-                    Optionally forward spans as OTLP/HTTP JSON (Jaeger, Tempo, OTel Collector). Off by default for offline use.
+                    {tr(
+                      "Optionally forward spans as OTLP/HTTP JSON (Jaeger, Tempo, OTel Collector). Off by default for offline use.",
+                      "Jaeger, Tempo, OTel Collector로 Span을 OTLP/HTTP JSON으로 전송합니다(오프라인 기본값: 꺼짐).",
+                    )}
                   </p>
                 </div>
                 <Switch id="obs-otlp-enabled" checked={otlpEnabled} onCheckedChange={setOtlpEnabled} />
@@ -405,10 +423,10 @@ export function ObservabilitySettingsTab({
                   className="h-8 font-mono text-xs"
                 />
                 <Button size="sm" variant="outline" className="h-8 shrink-0 text-xs" disabled={testingOTLP} onClick={handleTestOTLP}>
-                  {testingOTLP ? "Testing..." : "Test Endpoint"}
+                  {testingOTLP ? tr("Testing...", "테스트 중...") : tr("Test Endpoint", "연결 테스트")}
                 </Button>
                 <Button size="sm" className="h-8 shrink-0 text-xs" disabled={saving} onClick={handleSaveSettings}>
-                  Save
+                  {tr("Save", "저장")}
                 </Button>
               </div>
               {otlpTestResult && (

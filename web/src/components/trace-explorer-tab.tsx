@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
+import { useTr } from "@/lib/i18n";
 import type { ObsSpan, ObsTraceDetail, ObsTraceSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -166,6 +167,7 @@ function buildTreeRows(spans: ObsSpan[], collapsed: Set<string>, filter: KindFil
 }
 
 export function TraceExplorerTab({ range, taskId, agent, refreshKey }: TraceExplorerTabProps) {
+  const tr = useTr();
   const [query, setQuery] = React.useState("");
   const [traces, setTraces] = React.useState<ObsTraceSummary[]>([]);
   const [loadingList, setLoadingList] = React.useState(true);
@@ -300,9 +302,9 @@ export function TraceExplorerTab({ range, taskId, agent, refreshKey }: TraceExpl
       <Card className="lg:col-span-4">
         <CardHeader className="space-y-2 pb-3">
           <div>
-            <CardTitle className="text-sm font-medium">Traces</CardTitle>
+            <CardTitle className="text-sm font-medium">{tr("Traces", "Trace 목록")}</CardTitle>
             <CardDescription className="text-xs">
-              Native OTel traces and reconstructed historical task timelines.
+              {tr("Native OTel traces and reconstructed historical task timelines.", "네이티브 OTel Trace 및 기존 작업 타임라인")}
             </CardDescription>
           </div>
           <div className="relative">
@@ -310,17 +312,17 @@ export function TraceExplorerTab({ range, taskId, agent, refreshKey }: TraceExpl
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search task, session, trace ID..."
+              placeholder={tr("Search task, session, trace ID...", "작업, 세션, Trace ID 검색...")}
               className="h-8 pl-8 text-xs"
             />
           </div>
         </CardHeader>
         <CardContent className="max-h-[680px] space-y-2 overflow-y-auto pt-0">
           {loadingList ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">Loading traces...</p>
+            <p className="py-6 text-center text-xs text-muted-foreground">{tr("Loading traces...", "Trace 불러오는 중...")}</p>
           ) : traces.length === 0 ? (
             <p className="py-6 text-center text-xs text-muted-foreground">
-              No traces found for the selected range and filters.
+              {tr("No traces found for the selected range and filters.", "선택한 기간과 필터에 해당하는 Trace가 없습니다.")}
             </p>
           ) : (
             traces.map((t) => {
@@ -434,12 +436,12 @@ export function TraceExplorerTab({ range, taskId, agent, refreshKey }: TraceExpl
                     <Button asChild size="sm" variant="outline" className="h-7 px-2.5 text-xs">
                       <Link href="/system/guardrail-audit">
                         <ShieldAlertIcon className="size-3.5" />
-                        Audit
+                        {tr("Audit", "감사")}
                       </Link>
                     </Button>
                     <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={exportTraceJson}>
                       <DownloadIcon className="size-3.5" />
-                      Export JSON
+                      {tr("Export JSON", "JSON 내보내기")}
                     </Button>
                   </div>
                 </div>

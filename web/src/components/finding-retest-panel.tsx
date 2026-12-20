@@ -16,7 +16,17 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
+import { useLocale, useTr } from "@/lib/i18n";
 import type { FindingRetest } from "@/lib/types";
+
+const statusLabelsKo = {
+  pending: "시작 대기",
+  running: "재검증 중",
+  completed: "완료",
+  failed: "재검증 실패",
+  stopped: "중지됨",
+};
+const verdictLabelsKo = { reproduced: "여전히 재현됨", fixed: "수정 완료", inconclusive: "판단 불가" };
 
 const statusLabels = {
   pending: "Waiting to start",
@@ -42,6 +52,8 @@ export function FindingRetestPanel({
   readOnly?: boolean;
   onCompleted?: () => void;
 }) {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const [items, setItems] = React.useState<FindingRetest[] | null>(null);
   const [error, setError] = React.useState("");
   const [open, setOpen] = React.useState(false);
@@ -84,21 +96,26 @@ export function FindingRetestPanel({
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1.5">
-          <CardTitle>Vulnerability retest</CardTitle>
-          <CardDescription>Verifies the current state in a separate session, keeping each retest's verdict and evidence.</CardDescription>
+          <CardTitle>{tr("Vulnerability retest", "취약점 재검증")}</CardTitle>
+          <CardDescription>
+            {tr(
+              "Verifies the current state in a separate session, keeping each retest's verdict and evidence.",
+              "별도 세션에서 현재 상태를 다시 검증하고 각 재검증 판정과 증거를 기록합니다.",
+            )}
+          </CardDescription>
         </div>
         {running?.conversation_id != null ? (
           <Button asChild variant="outline" size="sm">
-            <Link href={`/chat?c=${running.conversation_id}`} title="View the running retest session">
+            <Link href={`/chat?c=${running.conversation_id}`} title={tr("View the running retest session", "진행 중인 재검증 세션 보기")}>
               <Spinner data-icon="inline-start" aria-hidden="true" />
-              Retesting
+              {tr("Retesting", "재검증 중")}
             </Link>
           </Button>
         ) : null}
         {!running && !readOnly ? (
           <Button size="sm" onClick={() => setOpen(true)} disabled={items === null || !!error}>
             <RotateCcwIcon data-icon="inline-start" />
-            Start retest
+            {tr("Start retest", "재검증 시작")}
           </Button>
         ) : null}
       </CardHeader>
@@ -106,9 +123,9 @@ export function FindingRetestPanel({
         {error ? (
           <Alert variant="destructive">
             <AlertDescription>
-              Failed to load retest records: {error}
+              {tr("Failed to load retest records:", "재검증 이력 로드 실패:")} {error}
               <Button variant="outline" size="sm" onClick={() => void load()}>
-                Retry
+                {tr("Retry", "다시 시도")}
               </Button>
             </AlertDescription>
           </Alert>
@@ -117,8 +134,13 @@ export function FindingRetestPanel({
         {!error && items?.length === 0 ? (
           <Empty>
             <EmptyHeader>
-              <EmptyTitle>No retest records</EmptyTitle>
-              <EmptyDescription>Once the fix is deployed, start a retest to compare new and old evidence.</EmptyDescription>
+              <EmptyTitle>{tr("No retest records", "재검증 기록이 없습니다")}</EmptyTitle>
+              <EmptyDescription>
+                {tr(
+                  "Once the fix is deployed, start a retest to compare new and old evidence.",
+                  "패치가 적용된 후 재검증을 시작해 기존·신규 증거를 비교할 수 있습니다.",
+                )}
+              </EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : null}
@@ -130,18 +152,18 @@ export function FindingRetestPanel({
                     variant={item.status === "completed" && item.verdict === "reproduced" ? "destructive" : "secondary"}
                   >
                     {item.status === "completed" && item.verdict
-                      ? verdictLabels[item.verdict]
-                      : statusLabels[item.status]}
+                      ? (ko ? verdictLabelsKo[item.verdict] : verdictLabels[item.verdict])
+                      : (ko ? statusLabelsKo[item.status] : statusLabels[item.status])}
                   </Badge>
                   <span className="text-muted-foreground text-xs">
-                    #{item.id} · {new Date(item.created_at).toLocaleString("zh-CN")}
+                    #{item.id} · {new Date(item.created_at).toLocaleString(ko ? "ko-KR" : "en-US")}
                   </span>
                   {item.conversation_id != null ? (
                     <Button asChild variant="ghost" size="sm" className="ml-auto">
-                      <Link href={`/chat?c=${item.conversation_id}`}>View session</Link>
+                      <Link href={`/chat?c=${item.conversation_id}`}>{tr("View session", "세션 보기")}</Link>
                     </Button>
                   ) : (
-                    <span className="text-muted-foreground text-xs">Conversation deleted</span>
+                    <span className="text-muted-foreground text-xs">{tr("Conversation deleted", "대화 삭제됨")}</span>
                   )}
                 </div>
                 {item.status === "completed" && item.summary ? (
@@ -152,12 +174,12 @@ export function FindingRetestPanel({
                 ) : null}
                 {item.notes ? (
                   <p className="whitespace-pre-wrap break-words text-muted-foreground text-xs">
-                    Notes: {item.notes}
+                    {tr("Notes:", "메모:")} {item.notes}
                   </p>
                 ) : null}
                 {item.status === "completed" && item.evidence ? (
                   <details className="min-w-0">
-                    <summary className="cursor-pointer text-sm">Retest evidence</summary>
+                    <summary className="cursor-pointer text-sm">{tr("Retest evidence", "재검증 증거")}</summary>
                     <div className="mt-3 overflow-x-auto">
                       <Markdown text={item.evidence} />
                     </div>

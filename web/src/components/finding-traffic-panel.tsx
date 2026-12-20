@@ -25,7 +25,15 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
+import { useLocale, useTr } from "@/lib/i18n";
 import type { FindingTraffic, FindingTrafficBinding, TrafficEvidenceRole } from "@/lib/types";
+
+const ROLES_KO: Record<TrafficEvidenceRole, string> = {
+  baseline: "기준 요청",
+  proof: "취약점 증명",
+  verification: "추가 검증",
+  supporting: "보조 증거",
+};
 
 const ROLES: Record<TrafficEvidenceRole, string> = {
   baseline: "Baseline",
@@ -45,6 +53,9 @@ export function FindingTrafficPanel({
   readOnly?: boolean;
   onChanged: () => void;
 }) {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
+  const roles = ko ? ROLES_KO : ROLES;
   const [data, setData] = React.useState<FindingTraffic | null>(null);
   const [error, setError] = React.useState("");
   const [adding, setAdding] = React.useState(false);
@@ -99,17 +110,22 @@ export function FindingTrafficPanel({
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle>Linked traffic {data ? `(${data.bindings.length})` : ""}</CardTitle>
+            <CardTitle>{tr("Linked traffic", "연결된 트래픽")} {data ? `(${data.bindings.length})` : ""}</CardTitle>
             {!readOnly ? (
               <Button variant="outline" size="sm" disabled={!data || busy} onClick={() => setAdding(true)}>
                 <PlusIcon data-icon="inline-start" />
-                Link traffic
+                {tr("Link traffic", "트래픽 연결")}
               </Button>
             ) : (
-              <Badge variant="outline">Inherited evidence · read-only</Badge>
+              <Badge variant="outline">{tr("Inherited evidence · read-only", "상속된 증거 · 읽기 전용")}</Badge>
             )}
           </div>
-          <CardDescription>Requests and responses organized in reproduction order. Bound evidence is kept even after raw traffic is purged.</CardDescription>
+          <CardDescription>
+            {tr(
+              "Requests and responses organized in reproduction order. Bound evidence is kept even after raw traffic is purged.",
+              "재현 순서대로 정리된 요청/응답입니다. 연결된 증거는 원본 트래픽이 정리되어도 보존됩니다.",
+            )}
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {error ? (
@@ -117,7 +133,7 @@ export function FindingTrafficPanel({
               <AlertDescription>
                 {error}
                 <Button variant="link" onClick={() => setReload((n) => n + 1)}>
-                  Retry
+                  {tr("Retry", "다시 시도")}
                 </Button>
               </AlertDescription>
             </Alert>
@@ -127,8 +143,13 @@ export function FindingTrafficPanel({
           ) : data.bindings.length === 0 ? (
             <Empty>
               <EmptyHeader>
-                <EmptyTitle>No linked traffic</EmptyTitle>
-                <EmptyDescription>Link baseline, vulnerability proof, and supplementary verification requests.</EmptyDescription>
+                <EmptyTitle>{tr("No linked traffic", "연결된 트래픽이 없습니다")}</EmptyTitle>
+                <EmptyDescription>
+                  {tr(
+                    "Link baseline, vulnerability proof, and supplementary verification requests.",
+                    "기준 요청, 취약점 증명 및 추가 검증 요청을 연결할 수 있습니다.",
+                  )}
+                </EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : (
@@ -136,12 +157,12 @@ export function FindingTrafficPanel({
               <div key={b.id} className="flex min-w-0 flex-col gap-2 rounded-md border p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="outline">
-                    {index + 1}. {ROLES[b.role]}
+                    {index + 1}. {roles[b.role]}
                   </Badge>
                   <Badge variant="secondary">
                     {b.snapshot.method} · {b.snapshot.status}
                   </Badge>
-                  <span className="text-xs text-muted-foreground">Evidence #{b.id}</span>
+                  <span className="text-xs text-muted-foreground">{tr(`Evidence #${b.id}`, `증거 #${b.id}`)}</span>
                 </div>
                 <Button
                   variant="link"
@@ -153,11 +174,11 @@ export function FindingTrafficPanel({
                 {b.note ? <p className="text-sm whitespace-pre-wrap">{b.note}</p> : null}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs text-muted-foreground">
-                    {new Date(b.snapshot.captured_at * 1000).toLocaleString("zh-CN")}
+                    {new Date(b.snapshot.captured_at * 1000).toLocaleString(ko ? "ko-KR" : "en-US")}
                   </span>
                   <div className="flex flex-wrap gap-1">
                     <Button variant="outline" size="sm" onClick={() => setPreview(b.id)}>
-                      View message
+                      {tr("View message", "전문 보기")}
                     </Button>
                     {!readOnly ? (
                       <>
@@ -171,7 +192,7 @@ export function FindingTrafficPanel({
                             setNote(b.note);
                           }}
                         >
-                          Edit note
+                          {tr("Edit note", "메모 편집")}
                         </Button>
                         <Button
                           variant="ghost"
@@ -199,7 +220,7 @@ export function FindingTrafficPanel({
                             void mutate(() => api.removeFindingTraffic(findingId, b.id, data.version, contextTask))
                           }
                         >
-                          Unlink
+                          {tr("Unlink", "연결 해제")}
                         </Button>
                       </>
                     ) : null}
@@ -236,19 +257,24 @@ export function FindingTrafficPanel({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit traffic evidence</DialogTitle>
-            <DialogDescription>Explain how this set of requests/responses supports the vulnerability conclusion.</DialogDescription>
+            <DialogTitle>{tr("Edit traffic evidence", "트래픽 증거 편집")}</DialogTitle>
+            <DialogDescription>
+              {tr(
+                "Explain how this set of requests/responses supports the vulnerability conclusion.",
+                "이 요청/응답이 취약점 결론을 어떻게 뒷받침하는지 설명하세요.",
+              )}
+            </DialogDescription>
           </DialogHeader>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="evidence-role">Role</FieldLabel>
+              <FieldLabel htmlFor="evidence-role">{tr("Role", "역할")}</FieldLabel>
               <Select value={role} onValueChange={(v) => setRole(v as TrafficEvidenceRole)}>
                 <SelectTrigger id="evidence-role">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    {Object.entries(ROLES).map(([value, label]) => (
+                    {Object.entries(roles).map(([value, label]) => (
                       <SelectItem key={value} value={value}>
                         {label}
                       </SelectItem>
@@ -258,13 +284,13 @@ export function FindingTrafficPanel({
               </Select>
             </Field>
             <Field>
-              <FieldLabel htmlFor="evidence-note">Evidence note</FieldLabel>
+              <FieldLabel htmlFor="evidence-note">{tr("Evidence note", "증거 메모")}</FieldLabel>
               <Textarea id="evidence-note" value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
           </FieldGroup>
           <DialogFooter>
             <Button variant="outline" disabled={busy} onClick={() => setEditing(null)}>
-              Cancel
+              {tr("Cancel", "취소")}
             </Button>
             <Button
               disabled={busy || !editing || !data}
@@ -275,7 +301,7 @@ export function FindingTrafficPanel({
                   );
               }}
             >
-              Save note
+              {tr("Save note", "메모 저장")}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -26,6 +26,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/api";
+import { useLocale, useTr } from "@/lib/i18n";
 import type { LLMPoolMember, LLMPoolStatus, LLMProfile, LLMRetryOverride } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -79,29 +80,29 @@ function cooldownText(secs: number) {
 }
 
 type Health = { label: string; cls: string; hint?: string };
-function healthOf(p: LLMProfile, m?: LLMPoolMember): Health {
+function healthOf(p: LLMProfile, m?: LLMPoolMember, ko = false): Health {
   if (!p.api_key_hint && p.format !== "ollama") {
     return {
-      label: "No Key configured",
+      label: ko ? "API Key 미설정" : "No Key configured",
       cls: "border-muted-foreground/40 text-muted-foreground",
-      hint: "No API Key set; cannot be called",
+      hint: ko ? "API Key가 설정되지 않아 호출할 수 없습니다" : "No API Key set; cannot be called",
     };
   }
   if (m?.state === "tripped") {
     return {
-      label: m.cooldown_secs > 0 ? `Tripped · ${cooldownText(m.cooldown_secs)}` : "Tripped",
+      label: m.cooldown_secs > 0 ? `${ko ? "차단됨" : "Tripped"} · ${cooldownText(m.cooldown_secs)}` : ko ? "차단됨" : "Tripped",
       cls: "border-destructive/50 text-destructive",
       hint: m.last_error,
     };
   }
   if (m?.state === "degraded") {
     return {
-      label: `Degraded · failed ${m.fails} times`,
+      label: ko ? `저하됨 · ${m.fails}회 실패` : `Degraded · failed ${m.fails} times`,
       cls: "border-amber-500/50 text-amber-600 dark:text-amber-400",
       hint: m.last_error,
     };
   }
-  return { label: "Healthy", cls: "border-emerald-500/50 text-emerald-600 dark:text-emerald-400" };
+  return { label: ko ? "정상" : "Healthy", cls: "border-emerald-500/50 text-emerald-600 dark:text-emerald-400" };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -119,6 +120,7 @@ function ProfileSheet({
   onOpenChange: (o: boolean) => void;
   onSaved: (id: string) => void;
 }) {
+  const tr = useTr();
   const isNew = !profile;
   const [name, setName] = React.useState("");
   const [format, setFormat] = React.useState<ProfileFormat>("anthropic");
@@ -299,9 +301,9 @@ function ProfileSheet({
 
   let keyPlaceholder = format === "openrouter" ? "sk-or-v1-…" : "sk-…";
   if (format === "ollama") {
-    keyPlaceholder = "optional — a local Ollama server runs keyless";
+    keyPlaceholder = tr("optional — a local Ollama server runs keyless", "선택 사항 — 로컬 Ollama 서버는 키 없이 동작합니다");
   } else if (keyHint) {
-    keyPlaceholder = `Set (${keyHint}); leave empty to keep it`;
+    keyPlaceholder = tr(`Set (${keyHint}); leave empty to keep it`, `설정됨 (${keyHint}) · 유지하려면 비워 두세요`);
   }
 
   return (
@@ -312,17 +314,23 @@ function ProfileSheet({
       >
         <SheetHeader className="px-4">
           <SheetTitle className="flex items-center gap-2">
-            {isNew ? "New model profile" : `Edit: ${profile?.name}`}
+            {isNew ? tr("New model profile", "새 모델 프로필") : tr(`Edit: ${profile?.name}`, `편집: ${profile?.name}`)}
             {profile?.is_default && (
               <Badge variant="outline" className="border-amber-400/50 text-amber-500">
-                Active
+                {tr("Active", "활성")}
               </Badge>
             )}
           </SheetTitle>
           <SheetDescription>
             {isNew
-              ? "New profiles are not activated automatically; use 'Set as active' on its card to enable it."
-              : "Click save after editing; saving the active profile takes effect immediately for all agents."}
+              ? tr(
+                  "New profiles are not activated automatically; use 'Set as active' on its card to enable it.",
+                  "새 프로필은 자동 활성화되지 않습니다. 생성 후 카드의 '활성으로 설정'을 클릭하세요.",
+                )
+              : tr(
+                  "Click save after editing; saving the active profile takes effect immediately for all agents.",
+                  "수정 후 저장하세요. 활성 프로필은 저장 즉시 모든 Agent에 반영됩니다.",
+                )}
           </SheetDescription>
         </SheetHeader>
 
@@ -330,33 +338,33 @@ function ProfileSheet({
           {/* Core 6 fields */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
-              <Label htmlFor="p-name">Name</Label>
+              <Label htmlFor="p-name">{tr("Name", "이름")}</Label>
               <Input
                 id="p-name"
-                placeholder="e.g. Local Ollama"
+                placeholder={tr("e.g. Local Ollama", "예: Local Ollama")}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
             <div className="grid gap-2">
-              <Label>Format</Label>
+              <Label>{tr("Format", "포맷 (Format)")}</Label>
               <Select value={format} onValueChange={(v) => handleFormatChange(v as ProfileFormat)}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select a format" />
+                  <SelectValue placeholder={tr("Select a format", "포맷 선택")} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="anthropic">Anthropic</SelectItem>
                   <SelectItem value="openai">OpenAI (Chat Completions)</SelectItem>
                   <SelectItem value="openai-responses">OpenAI (Responses API)</SelectItem>
                   <SelectItem value="openrouter">OpenRouter</SelectItem>
-                  <SelectItem value="ollama">Ollama (local, no key needed)</SelectItem>
+                  <SelectItem value="ollama">{tr("Ollama (local, no key needed)", "Ollama (로컬, API Key 불필요)")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="p-model">Model</Label>
+            <Label htmlFor="p-model">{tr("Model", "모델 (Model)")}</Label>
             <div className="flex gap-2">
               <Input
                 id="p-model"
@@ -433,7 +441,7 @@ function ProfileSheet({
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="p-base-url">Base URL (optional)</Label>
+            <Label htmlFor="p-base-url">{tr("Base URL (optional)", "Base URL (선택)")}</Label>
             <Input
               id="p-base-url"
               className="font-mono"
@@ -451,7 +459,7 @@ function ProfileSheet({
 
           <div className="grid gap-2">
             <Label htmlFor="p-api-key">
-              {format === "ollama" ? "API Key (optional for Ollama)" : "API Key"}
+              {format === "ollama" ? tr("API Key (optional for Ollama)", "API Key (Ollama 선택 사항)") : "API Key"}
             </Label>
             <Input
               id="p-api-key"
@@ -467,7 +475,7 @@ function ProfileSheet({
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="p-cw">Context window (K)</Label>
+            <Label htmlFor="p-cw">{tr("Context window (K)", "컨텍스트 크기 (K)")}</Label>
             <Input
               id="p-cw"
               type="number"
@@ -478,7 +486,10 @@ function ProfileSheet({
               placeholder="200"
             />
             <p className="text-muted-foreground text-xs">
-              In thousand tokens (0 = default 200K, capped at 1000). Used to trigger conversation compression.
+              {tr(
+                "In thousand tokens (0 = default 200K, capped at 1000). Used to trigger conversation compression.",
+                "천 토큰 단위(0 = 기본 200K, 최대 1000). 대화 압축 기준점으로 사용됩니다.",
+              )}
             </p>
           </div>
 
@@ -490,7 +501,7 @@ function ProfileSheet({
               aria-expanded={advancedOpen}
               className="flex w-full items-center justify-between px-3 py-2.5 text-left font-medium text-sm transition-colors hover:bg-muted/50"
             >
-              <span>Advanced settings</span>
+              <span>{tr("Advanced settings", "고급 설정")}</span>
               {advancedOpen ? (
                 <ChevronDownIcon className="size-4 text-muted-foreground" />
               ) : (
@@ -502,11 +513,11 @@ function ProfileSheet({
               <div className="grid gap-4 border-t p-3">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="grid gap-2">
-                    <Label htmlFor="p-rps">Rate limit per second</Label>
+                    <Label htmlFor="p-rps">{tr("Rate limit per second", "초당 호출 제한 (RPS)")}</Label>
                     <Input id="p-rps" type="number" min={0} value={rps} onChange={(e) => setRps(e.target.value)} />
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="p-rpm">Rate limit per minute</Label>
+                    <Label htmlFor="p-rpm">{tr("Rate limit per minute", "분당 호출 제한 (RPM)")}</Label>
                     <Input id="p-rpm" type="number" min={0} value={rpm} onChange={(e) => setRpm(e.target.value)} />
                   </div>
                 </div>
@@ -515,10 +526,10 @@ function ProfileSheet({
                   <div className="flex items-center justify-between gap-4">
                     <div className="grid gap-0.5">
                       <Label htmlFor="p-priority" className="text-sm">
-                        Pool priority
+                        {tr("Pool priority", "Pool 우선순위")}
                       </Label>
                       <p className="text-muted-foreground text-xs">
-                        Higher numbers are tried first when Pool settings is On.
+                        {tr("Higher numbers are tried first when Pool settings is On.", "Pool 설정이 On일 때 높은 숫자부터 우선 시도됩니다.")}
                       </p>
                     </div>
                     <Input
@@ -531,18 +542,18 @@ function ProfileSheet({
                   </div>
                   <div className="flex items-center justify-between gap-4 border-t pt-3">
                     <div className="grid gap-0.5">
-                      <Label className="text-sm">Excluded from pool</Label>
+                      <Label className="text-sm">{tr("Excluded from pool", "Pool 제외")}</Label>
                       <p className="text-muted-foreground text-xs">
-                        Never use this profile as an automatic failover target.
+                        {tr("Never use this profile as an automatic failover target.", "자동 장애 조치(Failover) 대상으로 사용하지 않습니다.")}
                       </p>
                     </div>
                     <Switch checked={poolExclude} onCheckedChange={setPoolExclude} aria-label="Excluded from pool" />
                   </div>
                   <div className="flex items-center justify-between gap-4 border-t pt-3">
                     <div className="grid gap-0.5">
-                      <Label className="text-sm">Streaming output</Label>
+                      <Label className="text-sm">{tr("Streaming output", "스트리밍 출력")}</Label>
                       <p className="text-muted-foreground text-xs">
-                        On (default) streams over SSE. Turn off only for gateways with broken SSE.
+                        {tr("On (default) streams over SSE. Turn off only for gateways with broken SSE.", "켜짐(기본값) 시 SSE 스트리밍을 사용합니다.")}
                       </p>
                     </div>
                     <Switch checked={streaming} onCheckedChange={setStreaming} aria-label="Streaming output" />
@@ -553,10 +564,10 @@ function ProfileSheet({
                   <div className="flex items-center justify-between gap-4">
                     <div className="grid gap-0.5">
                       <Label htmlFor="p-max-tokens" className="text-sm">
-                        Output cap · max tokens
+                        {tr("Output cap · max tokens", "최대 출력 토큰 (max_tokens)")}
                       </Label>
                       <p className="text-muted-foreground text-xs">
-                        Max tokens per reply (0 = leave to provider default).
+                        {tr("Max tokens per reply (0 = leave to provider default).", "응답당 최대 토큰 수 (0 = 제공자 기본값).")}
                       </p>
                     </div>
                     <Input
@@ -672,12 +683,12 @@ function ProfileSheet({
         <div className="flex gap-2 border-t px-4 py-3">
           <Button variant="outline" onClick={testConnection} disabled={testing}>
             {testing ? <Loader2Icon className="animate-spin" /> : <PlugZapIcon />}
-            {testing ? "Testing…" : "Test connection"}
+            {testing ? tr("Testing…", "테스트 중…") : tr("Test connection", "연결 테스트")}
           </Button>
           <Button onClick={save} disabled={saving} className="flex-1">
             {saving && <Loader2Icon className="animate-spin" />}
             {!saving && (isNew ? <PlusIcon /> : <SaveIcon />)}
-            {isNew ? "Create" : "Save"}
+            {isNew ? tr("Create", "생성") : tr("Save", "저장")}
           </Button>
         </div>
       </SheetContent>
@@ -688,6 +699,8 @@ function ProfileSheet({
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function LLMPage() {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const [profiles, setProfiles] = React.useState<LLMProfile[]>([]);
   const [pool, setPool] = React.useState<LLMPoolStatus | null>(null);
   const [poolBusy, setPoolBusy] = React.useState(false);
@@ -774,7 +787,10 @@ export default function LLMPage() {
         <div>
           <h1 className="font-semibold text-xl tracking-tight">LLM</h1>
           <p className="text-muted-foreground text-sm">
-            Format / model / rate-limit settings shared by all agents. Click a card to edit it; the starred card is the active profile.
+            {tr(
+              "Format / model / rate-limit settings shared by all agents. Click a card to edit it; the starred card is the active profile.",
+              "모든 Agent가 공유하는 모델·포맷·속도 제한 설정입니다. 카드를 클릭해 편집하며, 별표가 표시된 카드가 활성 프로필입니다.",
+            )}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -794,7 +810,7 @@ export default function LLMPage() {
             ) : (
               <ZapIcon className={cn(!poolOn && "text-muted-foreground/70")} />
             )}
-            Pool settings
+            {tr("Pool settings", "Pool 설정")}
             <Badge
               variant="outline"
               className={cn(
@@ -808,14 +824,14 @@ export default function LLMPage() {
             </Badge>
           </Button>
           <Button size="sm" variant="outline" onClick={() => openEditor(null)}>
-            <PlusIcon /> Create
+            <PlusIcon /> {tr("Create", "추가")}
           </Button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {profiles.map((p) => {
-          const h = healthOf(p, health.get(p.id));
+          const h = healthOf(p, health.get(p.id), ko);
           return (
             // biome-ignore lint/a11y/useSemanticElements: the card contains its own action buttons; a native <button> would nest buttons (invalid HTML)
             <Card
@@ -867,7 +883,7 @@ export default function LLMPage() {
                   )}
                   {poolOn &&
                     !p.is_default &&
-                    (p.pool_exclude ? <span>Excluded from pool</span> : <span>Priority {p.priority ?? 0}</span>)}
+                    (p.pool_exclude ? <span>{tr("Excluded from pool", "Pool 제외")}</span> : <span>{tr("Priority", "우선순위")} {p.priority ?? 0}</span>)}
                 </div>
 
                 <div className="mt-1 flex gap-2">
@@ -881,12 +897,12 @@ export default function LLMPage() {
                       void activate(p.id, p.name);
                     }}
                   >
-                    {p.is_default ? "Active" : "Set as active"}
+                    {p.is_default ? tr("Active", "활성") : tr("Set as active", "활성으로 설정")}
                   </Button>
                   <Button
                     size="icon"
                     variant="outline"
-                    aria-label="Delete profile"
+                    aria-label={tr("Delete profile", "프로필 삭제")}
                     onClick={(e) => {
                       e.stopPropagation();
                       void remove(p);
@@ -901,7 +917,10 @@ export default function LLMPage() {
         })}
         {profiles.length === 0 && (
           <div className="col-span-full rounded-lg border border-dashed p-10 text-center text-muted-foreground text-sm">
-            No model profiles yet — click "Create" in the top right to add the first one.
+            {tr(
+              'No model profiles yet — click "Create" in the top right to add the first one.',
+              '등록된 모델 프로필이 없습니다. 우측 상단의 "추가" 버튼을 눌러 추가하세요.',
+            )}
           </div>
         )}
       </div>

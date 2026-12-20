@@ -36,6 +36,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { api } from "@/lib/api";
+import { useTr } from "@/lib/i18n";
 import type { Agent, Tool } from "@/lib/types";
 
 // Traffic tools are host tools gated by the global traffic capture switch: bindable, but
@@ -155,6 +156,7 @@ function ToolEditor({
   onSaved: () => void;
   onClose: () => void;
 }) {
+  const tr = useTr();
   // traffic tools can't be bound/enabled until the global traffic capture switch is on.
   const trafficGated = TRAFFIC_TOOL_KEYS.has(tool.key) && !captureOn;
   const [description, setDescription] = React.useState(tool.description);
@@ -199,19 +201,22 @@ function ToolEditor({
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
         {trafficGated && (
           <div className="border-amber-500/40 bg-amber-500/10 text-muted-foreground rounded-md border px-3 py-2 text-xs">
-            This tool depends on <b>traffic capture</b>. Enable traffic capture under "System settings" first before binding it to agents and enabling it.
+            {tr(
+              'This tool depends on traffic capture. Enable traffic capture under "System settings" first before binding it to agents and enabling it.',
+              '이 도구는 트래픽 캡처에 의존합니다. 먼저 "시스템 설정"에서 트래픽 캡처를 활성화한 뒤 Agent에 바인딩하세요.',
+            )}
           </div>
         )}
         {/* read-only assigned agents + enable switch */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="grid flex-1 gap-1.5">
             <div className="flex items-center justify-between gap-2">
-              <Label className="text-muted-foreground text-xs">Assigned agents</Label>
+              <Label className="text-muted-foreground text-xs">{tr("Assigned agents", "할당된 Agent")}</Label>
               <Link
                 href="/system/agents"
                 className="text-primary text-xs underline-offset-4 hover:underline"
               >
-                Manage in Agent →
+                {tr("Manage in Agent →", "Agent에서 관리 →")}
               </Link>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -224,21 +229,21 @@ function ToolEditor({
                 );
               })}
               {tool.agents.length === 0 && (
-                <span className="text-muted-foreground text-xs">(none)</span>
+                <span className="text-muted-foreground text-xs">{tr("(none)", "(없음)")}</span>
               )}
             </div>
           </div>
           <div className="flex items-center gap-2 pt-1">
             <Switch checked={enabled} onCheckedChange={setEnabled} id={`en-${tool.key}`} />
             <Label htmlFor={`en-${tool.key}`} className="text-sm">
-              Enable
+              {tr("Enable", "활성화")}
             </Label>
           </div>
         </div>
 
         {/* description */}
         <div className="grid gap-1.5">
-          <Label className="text-muted-foreground text-xs">Tool description (sent to the model)</Label>
+          <Label className="text-muted-foreground text-xs">{tr("Tool description (sent to the model)", "도구 설명 (모델에 전달됨)")}</Label>
           <Textarea
             className="font-mono text-xs"
             rows={6}
@@ -250,9 +255,12 @@ function ToolEditor({
         {/* params */}
         <div className="grid gap-2">
           <Label className="text-muted-foreground text-xs">
-            Parameters (name / type / required are read-only; description and default are editable)
+            {tr(
+              "Parameters (name / type / required are read-only; description and default are editable)",
+              "파라미터 (이름·타입·필수 여부는 읽기 전용이며 설명과 기본값만 편집 가능)",
+            )}
           </Label>
-          {rows.length === 0 && <span className="text-muted-foreground text-xs">(no parameters)</span>}
+          {rows.length === 0 && <span className="text-muted-foreground text-xs">{tr("(no parameters)", "(파라미터 없음)")}</span>}
           {rows.map((r, i) => (
             <div
               key={(r.parentKey ?? "") + "." + r.name}
@@ -304,10 +312,10 @@ function ToolEditor({
       <Separator className="mt-4" />
       <div className="flex flex-wrap gap-2 p-4">
         <Button size="sm" onClick={save} disabled={saving}>
-          <SaveIcon /> Save
+          <SaveIcon /> {tr("Save", "저장")}
         </Button>
         <Button size="sm" variant="outline" onClick={reset}>
-          <RotateCcwIcon /> Restore defaults
+          <RotateCcwIcon /> {tr("Restore defaults", "기본값 복원")}
         </Button>
       </div>
     </div>
@@ -316,6 +324,7 @@ function ToolEditor({
 
 // ToolGridCard is one clickable tile in the catalog grid.
 function ToolGridCard({ tool, onClick }: { tool: Tool; onClick: () => void }) {
+  const tr = useTr();
   return (
     <button
       type="button"
@@ -326,11 +335,11 @@ function ToolGridCard({ tool, onClick }: { tool: Tool; onClick: () => void }) {
         <span className="font-mono text-sm font-medium">{tool.key}</span>
         {tool.system ? (
           <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-            System
+            {tr("System", "시스템")}
           </Badge>
         ) : (
           <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-            Custom · {tool.kind}
+            {tr("Custom", "사용자 정의")} · {tool.kind}
           </Badge>
         )}
         {tool.deferred && (
@@ -340,23 +349,23 @@ function ToolGridCard({ tool, onClick }: { tool: Tool; onClick: () => void }) {
         )}
         {!tool.enabled && (
           <Badge variant="outline" className="text-destructive px-1.5 py-0 text-[10px]">
-            Disabled
+            {tr("Disabled", "비활성")}
           </Badge>
         )}
         <Badge
           variant="secondary"
           className="ml-auto px-1.5 py-0 text-[10px] tabular-nums"
-          title={`${tool.calls ?? 0} calls in total`}
+          title={tr(`${tool.calls ?? 0} calls in total`, `총 ${tool.calls ?? 0}회 호출`)}
         >
-          {tool.calls ?? 0} calls
+          {tr(`${tool.calls ?? 0} calls`, `${tool.calls ?? 0}회`)}
         </Badge>
       </div>
       <p className="text-muted-foreground line-clamp-1 h-4 text-xs">
-        {tool.description || "(no description)"}
+        {tool.description || tr("(no description)", "(설명 없음)")}
       </p>
       <div className="mt-auto flex flex-wrap gap-1 pt-1">
         {tool.agents.length === 0 && (
-          <span className="text-muted-foreground text-[10px]">(no agents bound)</span>
+          <span className="text-muted-foreground text-[10px]">{tr("(no agents bound)", "(바인딩된 Agent 없음)")}</span>
         )}
         {tool.agents.map((a) => (
           <Badge key={a} variant="outline" className="px-1.5 py-0 text-[10px]">
@@ -369,6 +378,7 @@ function ToolGridCard({ tool, onClick }: { tool: Tool; onClick: () => void }) {
 }
 
 export default function ToolsPage() {
+  const tr = useTr();
   const [tools, setTools] = React.useState<Tool[]>([]);
   const [agents, setAgents] = React.useState<Agent[]>([]);
   const [captureOn, setCaptureOn] = React.useState(false);
@@ -408,13 +418,18 @@ export default function ToolsPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Tools</h1>
-          <p className="text-muted-foreground text-sm">System tools & custom tools (command/script/http) · manage agent bindings in Agent</p>
+          <p className="text-muted-foreground text-sm">
+            {tr(
+              "System tools & custom tools (command/script/http) · manage agent bindings in Agent",
+              "시스템 도구 및 사용자 정의 도구(command/script/http) · Agent 바인딩은 Agent 메뉴에서 관리",
+            )}
+          </p>
         </div>
         <div className="relative w-64">
           <SearchIcon className="text-muted-foreground absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2" />
           <Input
             className="h-8 pl-8 text-sm"
-            placeholder="Search tool name, description, agent…"
+            placeholder={tr("Search tool name, description, agent…", "도구명, 설명, Agent 검색…")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -423,24 +438,32 @@ export default function ToolsPage() {
 
       <Tabs defaultValue="system">
         <TabsList>
-          <TabsTrigger value="system">System tools</TabsTrigger>
-          <TabsTrigger value="custom">Custom tools</TabsTrigger>
+          <TabsTrigger value="system">{tr("System tools", "시스템 도구")}</TabsTrigger>
+          <TabsTrigger value="custom">{tr("Custom tools", "사용자 정의 도구")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="system">
           <Card>
             <CardHeader>
-              <CardTitle>System tools</CardTitle>
+              <CardTitle>{tr("System tools", "시스템 도구")}</CardTitle>
               <CardDescription>
                 {query.trim()
-                  ? `${systemTools.length} / ${allSystemCount} matching; click a card to edit description and parameter defaults`
-                  : `${allSystemCount} total; click a card to edit description and parameter defaults`}
+                  ? tr(
+                      `${systemTools.length} / ${allSystemCount} matching; click a card to edit description and parameter defaults`,
+                      `${systemTools.length} / ${allSystemCount}개 일치 · 카드를 클릭해 설명과 파라미터 기본값을 편집하세요`,
+                    )
+                  : tr(
+                      `${allSystemCount} total; click a card to edit description and parameter defaults`,
+                      `총 ${allSystemCount}개 · 카드를 클릭해 설명과 파라미터 기본값을 편집하세요`,
+                    )}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {systemTools.length === 0 ? (
                 <p className="text-muted-foreground py-6 text-center text-sm">
-                  {query.trim() ? "No matching system tools" : "(no system tools yet, waiting for the backend seed)"}
+                  {query.trim()
+                    ? tr("No matching system tools", "일치하는 시스템 도구가 없습니다")
+                    : tr("(no system tools yet, waiting for the backend seed)", "(시스템 도구가 아직 없습니다)")}
                 </p>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -458,22 +481,30 @@ export default function ToolsPage() {
             <CardHeader>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <CardTitle>Custom tools</CardTitle>
+                  <CardTitle>{tr("Custom tools", "사용자 정의 도구")}</CardTitle>
                   <CardDescription>
                     {query.trim()
-                      ? `shell/command/script/http, ${customTools.length} / ${allCustomCount} matching; click a card to edit`
-                      : `shell (bash declaration) / command (command template) / script (Python) / http (API), ${allCustomCount} total; click a card to edit`}
+                      ? tr(
+                          `shell/command/script/http, ${customTools.length} / ${allCustomCount} matching; click a card to edit`,
+                          `shell/command/script/http · ${customTools.length} / ${allCustomCount}개 일치 · 카드를 클릭해 편집`,
+                        )
+                      : tr(
+                          `shell (bash declaration) / command (command template) / script (Python) / http (API), ${allCustomCount} total; click a card to edit`,
+                          `shell / command / script(Python) / http(API) · 총 ${allCustomCount}개 · 카드를 클릭해 편집`,
+                        )}
                   </CardDescription>
                 </div>
                 <Button size="sm" onClick={() => setCustomEdit("new")}>
-                  <PlusIcon /> Create custom tool
+                  <PlusIcon /> {tr("Create custom tool", "사용자 도구 추가")}
                 </Button>
               </div>
             </CardHeader>
             <CardContent>
               {customTools.length === 0 ? (
                 <p className="text-muted-foreground py-6 text-center text-sm">
-                  {query.trim() ? "No matching custom tools" : "(no custom tools yet; click 'Create custom tool' in the top right)"}
+                  {query.trim()
+                    ? tr("No matching custom tools", "일치하는 사용자 정의 도구가 없습니다")
+                    : tr("(no custom tools yet; click 'Create custom tool' in the top right)", "(등록된 사용자 정의 도구가 없습니다. 우측 상단의 '사용자 도구 추가'를 클릭하세요)")}
                 </p>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -496,7 +527,9 @@ export default function ToolsPage() {
             <>
               <SheetHeader className="px-4">
                 <SheetTitle className="font-mono">{selected.key}</SheetTitle>
-                <SheetDescription>Edit description and parameter defaults (manage agent bindings in Agent)</SheetDescription>
+                <SheetDescription>
+                  {tr("Edit description and parameter defaults (manage agent bindings in Agent)", "도구 설명과 파라미터 기본값 편집 (Agent 바인딩은 Agent 메뉴에서 관리)")}
+                </SheetDescription>
               </SheetHeader>
               <ToolEditor
                 key={selected.key}

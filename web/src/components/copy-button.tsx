@@ -6,6 +6,7 @@ import { CheckIcon, CopyIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { useTr } from "@/lib/i18n";
 import { cn, copyText } from "@/lib/utils";
 
 type CopyButtonProps = {
@@ -23,12 +24,15 @@ type CopyButtonProps = {
 // contexts it degrades automatically (see copyText).
 export function CopyButton({
   text,
-  successMessage = "Copied",
-  label = "Copy",
+  successMessage,
+  label,
   size = "sm",
   variant = "outline",
   className,
 }: CopyButtonProps) {
+  const tr = useTr();
+  const effectiveLabel = label ?? tr("Copy", "복사");
+  const effectiveSuccess = successMessage ?? tr("Copied", "복사되었습니다");
   const [copied, setCopied] = React.useState(false);
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -43,11 +47,11 @@ export function CopyButton({
     const ok = await copyText(text);
     if (ok) {
       setCopied(true);
-      toast.success(successMessage);
+      toast.success(effectiveSuccess);
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => setCopied(false), 1500);
     } else {
-      toast.error("Copy failed; select the text manually to copy");
+      toast.error(tr("Copy failed; select the text manually to copy", "복사에 실패했습니다. 텍스트를 직접 선택해 복사하세요"));
     }
   }
 
@@ -61,7 +65,7 @@ export function CopyButton({
       onClick={handleCopy}
     >
       {copied ? <CheckIcon /> : <CopyIcon />}
-      {label}
+      {effectiveLabel}
     </Button>
   );
 }

@@ -44,11 +44,12 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
+import { useLocale, useTr } from "@/lib/i18n";
 import type { Agent, SkillItem, MCPServer, SkillCall, MissingSkill } from "@/lib/types";
 
-function fmtTime(ts?: string) {
-  if (!ts) return "Never called";
-  return new Date(ts).toLocaleString("zh-CN", {
+function fmtTime(ts?: string, ko = false) {
+  if (!ts) return ko ? "호출 기록 없음" : "Never called";
+  return new Date(ts).toLocaleString(ko ? "ko-KR" : "en-US", {
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
@@ -154,6 +155,8 @@ function SkillsOverview({
   missing: MissingSkill[];
   onSelect: (name: string) => void;
 }) {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const agg = React.useMemo(() => {
     const totalCalls = skills.reduce((n, s) => n + s.calls, 0);
     const used = skills.filter((s) => s.calls > 0);
@@ -178,23 +181,33 @@ function SkillsOverview({
   if (skills.length === 0) {
     return (
       <div className="flex h-full items-center justify-center">
-        <p className="text-sm text-muted-foreground">No skills yet — click "Create" or "Upload archive" on the left to get started</p>
+        <p className="text-sm text-muted-foreground">
+          {tr(
+            'No skills yet — click "Create" or "Upload archive" on the left to get started',
+            '등록된 Skill이 없습니다. 좌측의 "Skill 생성" 또는 "압축파일 업로드"를 클릭해 시작하세요',
+          )}
+        </p>
       </div>
     );
   }
 
   const stats: { label: string; value: React.ReactNode; hint?: string }[] = [
-    { label: "Total skills", value: skills.length, hint: `${agg.usedCount} have been called` },
-    { label: "Total calls", value: agg.totalCalls },
-    { label: "Unused", value: agg.neverUsed.length, hint: agg.neverUsed.length > 0 ? "never loaded by any agent" : "all used" },
-    { label: "Missed calls", value: agg.missingCalls, hint: missing.length > 0 ? `${missing.length} missing skills` : "none" },
+    { label: tr("Total skills", "전체 Skill"), value: skills.length, hint: tr(`${agg.usedCount} have been called`, `${agg.usedCount}개 호출됨`) },
+    { label: tr("Total calls", "총 호출 수"), value: agg.totalCalls },
+    { label: tr("Unused", "미사용"), value: agg.neverUsed.length, hint: agg.neverUsed.length > 0 ? tr("never loaded by any agent", "호출 이력 없음") : tr("all used", "모두 사용됨") },
+    { label: tr("Missed calls", "누락 호출"), value: agg.missingCalls, hint: missing.length > 0 ? tr(`${missing.length} missing skills`, `누락 Skill ${missing.length}개`) : tr("none", "없음") },
   ];
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
       <div>
-        <h2 className="text-base font-semibold">Skill library overview</h2>
-        <p className="text-muted-foreground text-sm">Select a skill on the left to view details and call history, or get a quick picture of overall usage here.</p>
+        <h2 className="text-base font-semibold">{tr("Skill library overview", "Skill 라이브러리 개요")}</h2>
+        <p className="text-muted-foreground text-sm">
+          {tr(
+            "Select a skill on the left to view details and call history, or get a quick picture of overall usage here.",
+            "좌측에서 Skill을 선택해 상세 정보와 호출 이력을 확인하거나, 전체 사용 현황을 한눈에 살펴보세요.",
+          )}
+        </p>
       </div>
 
       {/* stat cards */}
@@ -210,10 +223,10 @@ function SkillsOverview({
 
       {/* call ranking */}
       <div className="space-y-2">
-        <Label className="text-xs text-muted-foreground">Call ranking</Label>
+        <Label className="text-xs text-muted-foreground">{tr("Call ranking", "호출 순위")}</Label>
         {agg.ranked.length === 0 ? (
           <p className="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-xs">
-            No skill call records yet.
+            {tr("No skill call records yet.", "아직 Skill 호출 기록이 없습니다.")}
           </p>
         ) : (
           <div className="space-y-1.5">
@@ -232,7 +245,7 @@ function SkillsOverview({
                   />
                 </span>
                 <span className="w-16 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-                  {s.calls} calls
+                  {tr(`${s.calls} calls`, `${s.calls}회`)}
                 </span>
               </button>
             ))}
@@ -243,9 +256,9 @@ function SkillsOverview({
       <div className="grid gap-6 sm:grid-cols-2">
         {/* recent calls */}
         <div className="space-y-2">
-          <Label className="text-xs text-muted-foreground">Recent calls</Label>
+          <Label className="text-xs text-muted-foreground">{tr("Recent calls", "최근 호출")}</Label>
           {agg.recent.length === 0 ? (
-            <p className="text-muted-foreground text-xs">No records yet.</p>
+            <p className="text-muted-foreground text-xs">{tr("No records yet.", "기록이 없습니다.")}</p>
           ) : (
             <div className="space-y-1">
               {agg.recent.map((s) => (
@@ -256,7 +269,7 @@ function SkillsOverview({
                   className="flex w-full items-center gap-2 rounded px-1.5 py-1 text-left hover:bg-muted"
                 >
                   <span className="min-w-0 flex-1 truncate font-mono text-xs" title={s.name}>{s.name}</span>
-                  <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{fmtTime(s.last_used)}</span>
+                  <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{fmtTime(s.last_used, ko)}</span>
                 </button>
               ))}
             </div>
@@ -266,11 +279,11 @@ function SkillsOverview({
         {/* unused (candidates for cleanup / exposure) */}
         <div className="space-y-2">
           <Label className="text-xs text-muted-foreground">
-            Unused skills
+            {tr("Unused skills", "미사용 Skill")}
             {agg.neverUsed.length > 0 && <span className="ml-1 font-normal"> ({agg.neverUsed.length})</span>}
           </Label>
           {agg.neverUsed.length === 0 ? (
-            <p className="text-muted-foreground text-xs">All skills have been called.</p>
+            <p className="text-muted-foreground text-xs">{tr("All skills have been called.", "모든 Skill이 1회 이상 호출되었습니다.")}</p>
           ) : (
             <div className="flex flex-wrap gap-1.5">
               {agg.neverUsed.map((s) => (
@@ -295,6 +308,8 @@ function SkillsOverview({
 
 // ── Page ──────────────────────────────────────────────────────────────────
 export default function SkillsPage() {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const [skills, setSkills] = React.useState<SkillItem[]>([]);
   const [agents, setAgents] = React.useState<Agent[]>([]);
   const [selected, setSelected] = React.useState<Selected | null>(null);
@@ -694,7 +709,9 @@ export default function SkillsPage() {
       <div className="flex items-center gap-3 border-b px-4 py-2.5 lg:px-6">
         <div className="flex flex-col gap-0.5">
           <h1 className="text-sm font-semibold leading-tight">Skill</h1>
-          <p className="text-muted-foreground text-xs">Skill library · agentskills.io spec · manage agent access in Agent</p>
+          <p className="text-muted-foreground text-xs">
+            {tr("Skill library · agentskills.io spec · manage agent access in Agent", "Skill 라이브러리 · agentskills.io 규격 · Agent 접근 권한은 Agent 메뉴에서 관리")}
+          </p>
         </div>
         {/* Gap list: skills agents invoke by name but missing from the library — direct evidence of what to add. */}
         {missing.length > 0 && (
@@ -702,19 +719,22 @@ export default function SkillsPage() {
             <PopoverTrigger asChild>
               <Button size="sm" variant="outline" className="ml-auto">
                 <AlertTriangleIcon className="size-3.5 text-amber-500" />
-                {missing.length} missed calls
+                {tr(`${missing.length} missed calls`, `누락 호출 ${missing.length}건`)}
               </Button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-80">
               <p className="mb-2 text-xs text-muted-foreground">
-                Skills agents invoke by name that do not exist in the library. Sorted by invocation count.
+                {tr(
+                  "Skills agents invoke by name that do not exist in the library. Sorted by invocation count.",
+                  "Agent가 호출했으나 라이브러리에 없는 Skill 목록입니다(호출 빈도순).",
+                )}
               </p>
               <div className="space-y-1">
                 {missing.map((m) => (
                   <div key={m.skill} className="flex items-center gap-2 text-sm">
                     <code className="min-w-0 flex-1 truncate font-mono text-xs" title={m.skill}>{m.skill}</code>
-                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{m.calls} calls</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">{fmtTime(m.last_used)}</span>
+                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{tr(`${m.calls} calls`, `${m.calls}회`)}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{fmtTime(m.last_used, ko)}</span>
                   </div>
                 ))}
               </div>
@@ -727,7 +747,7 @@ export default function SkillsPage() {
         <div className="flex w-64 shrink-0 flex-col border-r">
           <div className="flex flex-col gap-2 border-b p-2">
             <Button size="sm" variant="outline" className="w-full" onClick={() => setNewOpen(true)}>
-              <PlusIcon className="size-3.5" />Create skill
+              <PlusIcon className="size-3.5" />{tr("Create skill", "Skill 생성")}
             </Button>
             <input
               ref={uploadRef}
@@ -742,10 +762,10 @@ export default function SkillsPage() {
               className="w-full"
               disabled={uploading}
               onClick={() => uploadRef.current?.click()}
-              title="Upload a .zip archive containing SKILL.md"
+              title={tr("Upload a .zip archive containing SKILL.md", "SKILL.md가 포함된 .zip 파일 업로드")}
             >
               <UploadIcon className="size-3.5" />
-              {uploading ? "Uploading…" : "Upload archive"}
+              {uploading ? tr("Uploading…", "업로드 중…") : tr("Upload archive", "압축파일 업로드")}
             </Button>
           </div>
           {/* Radix viewport wraps children in a display:table div that grows with
@@ -855,50 +875,52 @@ export default function SkillsPage() {
               <div className="flex flex-col gap-6 lg:flex-row-reverse lg:items-start">
                 {/* ── right: call stats ── */}
                 <div className="space-y-2 lg:w-80 lg:shrink-0">
-                  <Label className="text-xs text-muted-foreground">Call stats</Label>
+                  <Label className="text-xs text-muted-foreground">{tr("Call stats", "호출 통계")}</Label>
                   <div className="grid grid-cols-3 gap-2">
                     <div className="rounded-md border p-2">
                       <p className="text-lg font-semibold tabular-nums">{selectedSkill.calls}</p>
-                      <p className="text-xs text-muted-foreground">Total calls</p>
+                      <p className="text-xs text-muted-foreground">{tr("Total calls", "총 호출")}</p>
                     </div>
                     <div className="rounded-md border p-2">
                       <p className="text-lg font-semibold tabular-nums">{selectedSkill.tasks}</p>
-                      <p className="text-xs text-muted-foreground">Tasks covered</p>
+                      <p className="text-xs text-muted-foreground">{tr("Tasks covered", "적용 작업")}</p>
                     </div>
                     <div className="rounded-md border p-2">
-                      <p className="truncate text-sm font-medium" title={fmtTime(selectedSkill.last_used)}>
-                        {fmtTime(selectedSkill.last_used)}
+                      <p className="truncate text-sm font-medium" title={fmtTime(selectedSkill.last_used, ko)}>
+                        {fmtTime(selectedSkill.last_used, ko)}
                       </p>
-                      <p className="text-xs text-muted-foreground">Last called</p>
+                      <p className="text-xs text-muted-foreground">{tr("Last called", "최근 호출")}</p>
                     </div>
                   </div>
                   {selectedSkill.usage_agents.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1">
-                      <span className="text-xs text-muted-foreground">Called by:</span>
+                      <span className="text-xs text-muted-foreground">{tr("Called by:", "호출 Agent:")}</span>
                       {selectedSkill.usage_agents.map((k) => (
                         <Badge key={k} variant="secondary" className="text-xs font-normal">{k}</Badge>
                       ))}
                     </div>
                   )}
                   {usageLoading ? (
-                    <p className="text-xs text-muted-foreground">Loading call details…</p>
+                    <p className="text-xs text-muted-foreground">{tr("Loading call details…", "호출 내역 불러오는 중…")}</p>
                   ) : usageCalls.length > 0 ? (
                     <div className="rounded-md border">
-                      <div className="border-b px-2 py-1 text-xs text-muted-foreground">Last {usageCalls.length} calls</div>
+                      <div className="border-b px-2 py-1 text-xs text-muted-foreground">
+                        {tr(`Last ${usageCalls.length} calls`, `최근 호출 ${usageCalls.length}건`)}
+                      </div>
                       <div className="max-h-56 overflow-y-auto">
                         {usageCalls.map((c, i) => (
                           <div key={`${c.ts}-${i}`} className="flex items-center gap-2 border-b px-2 py-1 text-xs last:border-b-0">
-                            <span className="tabular-nums text-muted-foreground">{fmtTime(c.ts)}</span>
+                            <span className="tabular-nums text-muted-foreground">{fmtTime(c.ts, ko)}</span>
                             <Badge variant="outline" className="font-normal">{c.agent_key || "—"}</Badge>
                             <span className="ml-auto text-muted-foreground">
-                              {c.task_id > 0 ? `Task #${c.task_id}` : c.session_id ? "Chat session" : "—"}
+                              {c.task_id > 0 ? tr(`Task #${c.task_id}`, `작업 #${c.task_id}`) : c.session_id ? tr("Chat session", "채팅 세션") : "—"}
                             </span>
                           </div>
                         ))}
                       </div>
                     </div>
                   ) : (
-                    <p className="text-xs text-muted-foreground">No call records yet.</p>
+                    <p className="text-xs text-muted-foreground">{tr("No call records yet.", "호출 기록이 아직 없습니다.")}</p>
                   )}
                 </div>
 
@@ -906,11 +928,13 @@ export default function SkillsPage() {
                 <div className="space-y-5 lg:min-w-0 lg:flex-1">
                   <div className="space-y-2">
                     <Label className="text-xs text-muted-foreground">
-                      Linked MCP
-                      <span className="ml-1 font-normal"> (tools are disclosed/unlocked only when the skill loads)</span>
+                      {tr("Linked MCP", "연결된 MCP")}
+                      <span className="ml-1 font-normal">
+                        {tr(" (tools are disclosed/unlocked only when the skill loads)", " (Skill이 로드될 때만 해당 MCP 도구가 활성화됩니다)")}
+                      </span>
                     </Label>
                     {mcpOptions.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">No MCP servers yet; add one on the "MCP" page.</p>
+                      <p className="text-xs text-muted-foreground">{tr('No MCP servers yet; add one on the "MCP" page.', '등록된 MCP 서버가 없습니다. "MCP" 페이지에서 추가하세요.')}</p>
                     ) : (
                       <div className="flex flex-wrap gap-x-4 gap-y-2">
                         {mcpOptions.map((m) => (
@@ -928,12 +952,12 @@ export default function SkillsPage() {
 
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <Label className="text-xs text-muted-foreground">Assigned agents</Label>
+                      <Label className="text-xs text-muted-foreground">{tr("Assigned agents", "할당된 Agent")}</Label>
                       <Link
                         href="/system/agents"
                         className="text-xs text-primary underline-offset-4 hover:underline"
                       >
-                        Manage in Agent →
+                        {tr("Manage in Agent →", "Agent에서 관리 →")}
                       </Link>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -945,7 +969,7 @@ export default function SkillsPage() {
                           </Badge>
                         ))}
                       {agents.filter((a) => (visibility[selectedSkill.name] ?? []).includes(a.id)).length === 0 && (
-                        <span className="text-xs text-muted-foreground">(none)</span>
+                        <span className="text-xs text-muted-foreground">{tr("(none)", "(없음)")}</span>
                       )}
                     </div>
                   </div>
@@ -961,11 +985,11 @@ export default function SkillsPage() {
                 <span>/</span>
                 <span className="font-mono">{selected.path}</span>
                 <Button size="sm" className="ml-auto" onClick={saveFile} disabled={!dirty || saving}>
-                  {saving ? "Saving…" : "Save"}
+                  {saving ? tr("Saving…", "저장 중…") : tr("Save", "저장")}
                 </Button>
               </div>
               {fileLoading ? (
-                <p className="text-xs text-muted-foreground">Loading…</p>
+                <p className="text-xs text-muted-foreground">{tr("Loading…", "불러오는 중…")}</p>
               ) : (
                 <Textarea
                   className="flex-1 resize-none font-mono text-xs"
@@ -1011,13 +1035,13 @@ export default function SkillsPage() {
       <Sheet open={newOpen} onOpenChange={setNewOpen}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 data-[side=right]:sm:max-w-xl">
           <SheetHeader className="px-4 pt-4">
-            <SheetTitle>Create skill</SheetTitle>
+            <SheetTitle>{tr("Create skill", "Skill 생성")}</SheetTitle>
           </SheetHeader>
           <Tabs defaultValue="basic" className="flex min-h-0 flex-1 flex-col">
             <TabsList className="mx-4 mt-3 shrink-0 justify-start">
-              <TabsTrigger value="basic">Basics</TabsTrigger>
+              <TabsTrigger value="basic">{tr("Basics", "기본 정보")}</TabsTrigger>
               <TabsTrigger value="mcp">
-                Linked MCP
+                {tr("Linked MCP", "연결 MCP")}
                 {newMcps.length > 0 && (
                   <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none text-primary-foreground">
                     {newMcps.length}
@@ -1025,7 +1049,7 @@ export default function SkillsPage() {
                 )}
               </TabsTrigger>
               <TabsTrigger value="visibility">
-                Visibility
+                {tr("Visibility", "할당 Agent")}
                 {newVisibility.length > 0 && (
                   <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none text-primary-foreground">
                     {newVisibility.length}
@@ -1037,14 +1061,14 @@ export default function SkillsPage() {
             {/* basics */}
             <TabsContent value="basic" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4 pt-4 data-[state=inactive]:hidden">
               <div className="grid gap-1.5">
-                <Label htmlFor="sk-name">Name <span className="text-destructive">*</span></Label>
+                <Label htmlFor="sk-name">{tr("Name", "이름")} <span className="text-destructive">*</span></Label>
                 <Input id="sk-name" placeholder="sqli-deepdive" value={newName} onChange={(e) => setNewName(e.target.value)} />
-                <p className="text-muted-foreground text-xs">Lowercase letters / digits / hyphens, 1–64 characters</p>
+                <p className="text-muted-foreground text-xs">{tr("Lowercase letters / digits / hyphens, 1–64 characters", "영문 소문자·숫자·하이픈(-), 1~64자")}</p>
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="sk-desc">Description <span className="text-destructive">*</span></Label>
+                <Label htmlFor="sk-desc">{tr("Description", "설명")} <span className="text-destructive">*</span></Label>
                 <Textarea id="sk-desc" rows={2} className="resize-none"
-                  placeholder="What this skill does and when to use it."
+                  placeholder={tr("What this skill does and when to use it.", "이 Skill의 역할과 사용 시점을 입력하세요.")}
                   value={newDesc} onChange={(e) => setNewDesc(e.target.value)} />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -1112,8 +1136,8 @@ export default function SkillsPage() {
           </Tabs>
 
           <SheetFooter className="flex-row justify-end gap-2 border-t px-4 py-3">
-            <Button variant="outline" onClick={() => setNewOpen(false)}>Cancel</Button>
-            <Button onClick={createNewSkill} disabled={creatingSkill}>{creatingSkill ? "Creating…" : "Create"}</Button>
+            <Button variant="outline" onClick={() => setNewOpen(false)}>{tr("Cancel", "취소")}</Button>
+            <Button onClick={createNewSkill} disabled={creatingSkill}>{creatingSkill ? tr("Creating…", "생성 중…") : tr("Create", "생성")}</Button>
           </SheetFooter>
         </SheetContent>
       </Sheet>

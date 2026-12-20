@@ -25,6 +25,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Markdown } from "@/components/markdown";
 import { api } from "@/lib/api";
+import { useLocale, useTr } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Agent, AgentDetail, AgentTrigger, MCPServer, PromptVar, PromptVersion, Settings, SkillItem, Tool } from "@/lib/types";
 
@@ -36,6 +37,8 @@ const TRAFFIC_TOOL_KEYS = new Set(["traffic_search", "traffic_get"]);
 // drawer (and reused full-page for deep links). Tabs: Config & Prompt / MCP / Skill /
 // Tools. Config + prompt save as before; visibility + tool bindings toggle live.
 export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?: () => void }) {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const [detail, setDetail] = React.useState<AgentDetail | null>(null);
   const [versions, setVersions] = React.useState<PromptVersion[]>([]);
   const [variables, setVariables] = React.useState<PromptVar[]>([]);
@@ -195,7 +198,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   }
 
   if (loaded && !detail) {
-    return <div className="text-muted-foreground p-6 text-center text-sm">Agent not found: {agentKey}</div>;
+    return <div className="text-muted-foreground p-6 text-center text-sm">{tr("Agent not found:", "Agent를 찾을 수 없습니다:")} {agentKey}</div>;
   }
   // config is meaningless for the conversational main agent and the fixed-budget
   // goals decomposer; every other agent (workers, custom assistants) honors it.
@@ -213,11 +216,11 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   return (
     <Tabs defaultValue="prompt" className="flex min-h-0 flex-1 flex-col">
       <TabsList className="mx-4 mt-2 w-fit">
-        <TabsTrigger value="prompt">Config & Prompt</TabsTrigger>
+        <TabsTrigger value="prompt">{tr("Config & Prompt", "설정 및 프롬프트")}</TabsTrigger>
         <TabsTrigger value="mcp">MCP</TabsTrigger>
         <TabsTrigger value="skill">Skill</TabsTrigger>
         <TabsTrigger value="tools">Tools</TabsTrigger>
-        {isCustom && <TabsTrigger value="triggers">Triggers</TabsTrigger>}
+        {isCustom && <TabsTrigger value="triggers">{tr("Triggers", "트리거")}</TabsTrigger>}
       </TabsList>
 
       {/* config + prompt */}
@@ -226,27 +229,30 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
           <div className="grid gap-3 rounded-md border p-3">
             {showLLM && (
               <div className="grid gap-1.5">
-                <Label htmlFor="llm-profile" className="text-xs">Default model (LLM profile)</Label>
+                <Label htmlFor="llm-profile" className="text-xs">{tr("Default model (LLM profile)", "기본 모델 (LLM 프로필)")}</Label>
                 <div className="flex flex-wrap items-center gap-2">
                   <Select value={llmProfileId || "__follow__"} onValueChange={(v) => setLlmProfileId(v === "__follow__" ? "" : v)}>
                     <SelectTrigger id="llm-profile" className="h-8 w-72">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="__follow__">Follow task / globally active profile</SelectItem>
+                      <SelectItem value="__follow__">{tr("Follow task / globally active profile", "작업 / 전역 활성 프로필 따름")}</SelectItem>
                       {llmProfiles.map((p) => (
                         <SelectItem key={p.id} value={String(p.id)}>
-                          {p.name} ({p.model}){p.is_default ? " · default" : ""}
+                          {p.name} ({p.model}){p.is_default ? tr(" · default", " · 기본") : ""}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                   <Button size="sm" variant="outline" onClick={saveConfig}>
-                    <SaveIcon /> Save config
+                    <SaveIcon /> {tr("Save config", "설정 저장")}
                   </Button>
                 </div>
                 <p className="text-muted-foreground text-xs">
-                  Bind a fixed LLM profile to this Agent. Priority: Agent binding &gt; task/session override &gt; global active.
+                  {tr(
+                    "Bind a fixed LLM profile to this Agent. Priority: Agent binding > task/session override > global active.",
+                    "이 Agent에 고정 LLM 프로필을 바인딩합니다. 우선순위: Agent 바인딩 > 작업/세션 지정 > 전역 활성 프로필.",
+                  )}
                 </p>
               </div>
             )}
@@ -255,12 +261,12 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
               <Collapsible>
                 <CollapsibleTrigger className="group flex w-full items-center gap-2 border-t pt-3 text-xs font-medium">
                   <ChevronRightIcon className="text-muted-foreground size-3.5 transition-transform group-data-[state=open]:rotate-90" />
-                  Advanced settings
+                  {tr("Advanced settings", "고급 설정")}
                   <span className="text-muted-foreground ml-auto font-normal">
                     {[
-                      showConfig ? "Max turns · Duration" : "",
-                      showWebSearch ? "Web search" : "",
-                      showInteractiveShell ? "Interactive shell" : "",
+                      showConfig ? tr("Max turns · Duration", "최대 턴 · 실행 시간") : "",
+                      showWebSearch ? tr("Web search", "웹 검색") : "",
+                      showInteractiveShell ? tr("Interactive shell", "대화형 셸") : "",
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -270,7 +276,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                   {showConfig && (
                     <div className="flex flex-wrap items-end gap-3">
                       <div className="grid gap-1.5">
-                        <Label htmlFor="max-turns" className="text-xs">Max loop turns (0 = unlimited)</Label>
+                        <Label htmlFor="max-turns" className="text-xs">{tr("Max loop turns (0 = unlimited)", "최대 루프 턴 (0 = 무제한)")}</Label>
                         <Input
                           id="max-turns"
                           type="number"
@@ -281,7 +287,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                         />
                       </div>
                       <div className="grid gap-1.5">
-                        <Label htmlFor="run-seconds" className="text-xs">Run duration (seconds, 0 = unlimited)</Label>
+                        <Label htmlFor="run-seconds" className="text-xs">{tr("Run duration (seconds, 0 = unlimited)", "실행 시간 제한 (초, 0 = 무제한)")}</Label>
                         <Input
                           id="run-seconds"
                           type="number"
@@ -302,11 +308,11 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                         onCheckedChange={setWebSearch}
                       />
                       <div className="grid gap-0.5">
-                        <Label htmlFor="web-search" className="text-sm">Web search</Label>
+                        <Label htmlFor="web-search" className="text-sm">{tr("Web search", "웹 검색")}</Label>
                         <span className="text-muted-foreground text-xs">
                           {webSearchGlobalOn
-                            ? "Allow this Agent to use web_search (click Save config below to apply)"
-                            : "Enable Web Search in System Settings > Advanced settings first"}
+                            ? tr("Allow this Agent to use web_search (click Save config below to apply)", "이 Agent의 web_search 사용을 허용합니다 (아래 설정 저장 클릭)")
+                            : tr("Enable Web Search in System Settings > Advanced settings first", "먼저 시스템 설정 > 고급 설정에서 웹 검색을 활성화하세요")}
                         </span>
                       </div>
                     </div>
@@ -319,16 +325,19 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                         onCheckedChange={setInteractiveShell}
                       />
                       <div className="grid gap-0.5">
-                        <Label htmlFor="interactive-shell" className="text-sm">Interactive shell</Label>
+                        <Label htmlFor="interactive-shell" className="text-sm">{tr("Interactive shell", "대화형 셸 (PTY)")}</Label>
                         <span className="text-muted-foreground text-xs">
-                          Allow persistent PTY session tools (shell_open/send/read/close/list) for interactive tools such as ssh or REPLs
+                          {tr(
+                            "Allow persistent PTY session tools (shell_open/send/read/close/list) for interactive tools such as ssh or REPLs",
+                            "ssh·REPL 등 대화형 도구를 위한 영속 PTY 세션 도구(shell_open/send/read/close/list) 허용",
+                          )}
                         </span>
                       </div>
                     </div>
                   )}
                   <div className="flex justify-end border-t pt-3">
                     <Button size="sm" variant="outline" onClick={saveConfig}>
-                      <SaveIcon /> Save config
+                      <SaveIcon /> {tr("Save config", "설정 저장")}
                     </Button>
                   </div>
                 </CollapsibleContent>
@@ -337,37 +346,45 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="agent-system-prompt" className="text-xs">System prompt</Label>
+            <Label htmlFor="agent-system-prompt" className="text-xs">{tr("System prompt", "시스템 프롬프트")}</Label>
             <Textarea
               id="agent-system-prompt"
               className="font-mono text-xs"
               rows={16}
               value={prompt}
-              placeholder="Leave empty to use the built-in default prompt"
+              placeholder={tr("Leave empty to use the built-in default prompt", "비워 두면 기본 내장 프롬프트를 사용합니다")}
               onChange={(e) => setPrompt(e.target.value)}
             />
           </div>
 
           <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={savePrompt}>
-              <SaveIcon /> Save as new version
+              <SaveIcon /> {tr("Save as new version", "새 버전으로 저장")}
             </Button>
             <Button variant="outline" size="sm" onClick={resetPrompt}>
-              <RotateCcwIcon /> Restore default
+              <RotateCcwIcon /> {tr("Restore default", "기본값 복원")}
             </Button>
           </div>
 
           <Collapsible>
             <CollapsibleTrigger className="group flex w-full items-center gap-2 border-t pt-3 text-xs font-medium">
               <ChevronRightIcon className="text-muted-foreground size-3.5 transition-transform group-data-[state=open]:rotate-90" />
-              Variables &amp; Preview
+              {tr("Variables & Preview", "변수 및 미리보기")}
               <span className="text-muted-foreground ml-auto font-normal">
-                {variables.length} variable{variables.length === 1 ? "" : "s"} · Render preview
+                {tr(
+                  `${variables.length} variable${variables.length === 1 ? "" : "s"} · Render preview`,
+                  `변수 ${variables.length}개 · 렌더 미리보기`,
+                )}
               </span>
             </CollapsibleTrigger>
             <CollapsibleContent className="grid gap-3 pt-3">
               <div className="grid gap-2">
-                <Label className="text-muted-foreground text-xs">Variables (click to insert a placeholder; replaced with runtime data when rendered)</Label>
+                <Label className="text-muted-foreground text-xs">
+                  {tr(
+                    "Variables (click to insert a placeholder; replaced with runtime data when rendered)",
+                    "변수 (클릭하여 삽입 · 실행 시 런타임 값으로 치환됩니다)",
+                  )}
+                </Label>
                 <div className="flex flex-wrap gap-2">
                   {variables.map((v) => (
                     <Tooltip key={v.name}>
@@ -414,9 +431,9 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
           <Collapsible>
             <CollapsibleTrigger className="group flex w-full items-center gap-2 border-t pt-3 text-xs font-medium">
               <ChevronRightIcon className="text-muted-foreground size-3.5 transition-transform group-data-[state=open]:rotate-90" />
-              Version history
+              {tr("Version history", "버전 이력")}
               <span className="text-muted-foreground ml-auto font-normal">
-                {versions.length} version{versions.length === 1 ? "" : "s"}
+                {tr(`${versions.length} version${versions.length === 1 ? "" : "s"}`, `${versions.length}개 버전`)}
               </span>
             </CollapsibleTrigger>
             <CollapsibleContent className="pt-3">
@@ -424,11 +441,11 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                 {versions.map((ver, i) => (
                   <li key={ver.version} className="flex items-center gap-2 rounded-md px-1 py-0.5 text-xs hover:bg-muted/50">
                     <span className="font-mono shrink-0">v{ver.version}</span>
-                    {i === 0 && <Badge variant="secondary" className="px-1.5 py-0 shrink-0">Current</Badge>}
+                    {i === 0 && <Badge variant="secondary" className="px-1.5 py-0 shrink-0">{tr("Current", "현재")}</Badge>}
                     <span className="text-muted-foreground truncate flex-1">{ver.note}</span>
                     {ver.ts && (
                       <span className="text-muted-foreground/60 shrink-0 tabular-nums">
-                        {new Date(ver.ts).toLocaleString("en-US", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })}
+                        {new Date(ver.ts).toLocaleString(ko ? "ko-KR" : "en-US", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })}
                       </span>
                     )}
                     <Button variant="ghost" size="icon-sm" className="size-6 shrink-0" onClick={() => setViewVer(ver)}>
@@ -507,7 +524,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
 
       {/* MCP visibility */}
       <TabsContent value="mcp" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        <p className="text-muted-foreground mb-3 text-xs">Check the MCP servers visible to this Agent.</p>
+        <p className="text-muted-foreground mb-3 text-xs">{tr("Check the MCP servers visible to this Agent.", "이 Agent가 사용할 수 있는 MCP 서버를 선택하세요.")}</p>
         <div className="grid gap-2">
           {mcp.map((m) => (
             <label key={m.id} className="flex items-center gap-2 rounded-md border p-2 text-sm">
@@ -516,13 +533,13 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
               <span className="text-muted-foreground ml-auto text-xs">{m.transport}</span>
             </label>
           ))}
-          {mcp.length === 0 && <span className="text-muted-foreground text-xs">(no MCP servers)</span>}
+          {mcp.length === 0 && <span className="text-muted-foreground text-xs">{tr("(no MCP servers)", "(등록된 MCP 서버 없음)")}</span>}
         </div>
       </TabsContent>
 
       {/* Skill visibility */}
       <TabsContent value="skill" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        <p className="text-muted-foreground mb-3 text-xs">Check the Skills visible to this Agent.</p>
+        <p className="text-muted-foreground mb-3 text-xs">{tr("Check the Skills visible to this Agent.", "이 Agent가 사용할 수 있는 Skill을 선택하세요.")}</p>
         <div className="grid gap-2">
           {skills.map((s) => (
             <label key={s.name} className="flex items-center gap-2 rounded-md border p-2 text-sm">
@@ -531,13 +548,13 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
               {s.description && <span className="text-muted-foreground ml-auto truncate text-xs">{s.description}</span>}
             </label>
           ))}
-          {skills.length === 0 && <span className="text-muted-foreground text-xs">(no Skills)</span>}
+          {skills.length === 0 && <span className="text-muted-foreground text-xs">{tr("(no Skills)", "(등록된 Skill 없음)")}</span>}
         </div>
       </TabsContent>
 
       {/* Tools bindings */}
       <TabsContent value="tools" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        <p className="text-muted-foreground mb-3 text-xs">Check the built-in tools bound to this Agent.</p>
+        <p className="text-muted-foreground mb-3 text-xs">{tr("Check the built-in tools bound to this Agent.", "이 Agent에 바인딩할 내장 Tools를 선택하세요.")}</p>
         <div className="grid gap-2">
           {tools.map((t) => {
             const isTraffic = TRAFFIC_TOOL_KEYS.has(t.key);
@@ -557,13 +574,13 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                 />
                 <span className="font-mono text-xs">{t.key}</span>
                 {isTraffic && (
-                  <Badge variant="secondary" className="px-1 py-0 text-[9px]">Traffic</Badge>
+                  <Badge variant="secondary" className="px-1 py-0 text-[9px]">{tr("Traffic", "트래픽")}</Badge>
                 )}
                 {!t.enabled && (
-                  <Badge variant="outline" className="text-destructive px-1 py-0 text-[9px]">Disabled</Badge>
+                  <Badge variant="outline" className="text-destructive px-1 py-0 text-[9px]">{tr("Disabled", "비활성")}</Badge>
                 )}
                 {gated ? (
-                  <span className="text-muted-foreground ml-auto text-xs">Requires traffic capture</span>
+                  <span className="text-muted-foreground ml-auto text-xs">{tr("Requires traffic capture", "트래픽 캡처 활성화 필요")}</span>
                 ) : (
                   t.description && (
                     <span className="text-muted-foreground ml-auto line-clamp-1 max-w-[55%] text-xs">
@@ -574,7 +591,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
               </label>
             );
           })}
-          {tools.length === 0 && <span className="text-muted-foreground text-xs">(no tools)</span>}
+          {tools.length === 0 && <span className="text-muted-foreground text-xs">{tr("(no tools)", "(등록된 도구 없음)")}</span>}
         </div>
       </TabsContent>
 

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
+import { useTr } from "@/lib/i18n";
 import type { GuardrailAuditEntry, GuardrailAuditPage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +46,7 @@ function numField(detail: Record<string, unknown> | undefined, key: string): num
 }
 
 function CopyCodeBlock({ label, value }: { label: string; value: string }) {
+  const tr = useTr();
   const [copied, setCopied] = React.useState(false);
 
   const copy = async () => {
@@ -63,7 +65,7 @@ function CopyCodeBlock({ label, value }: { label: string; value: string }) {
         <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
         <Button type="button" size="xs" variant="ghost" className="h-6 px-1.5 text-xs" onClick={() => void copy()}>
           {copied ? <CheckIcon className="size-3 text-emerald-600" /> : <CopyIcon className="size-3" />}
-          {copied ? "Copied" : "Copy"}
+          {copied ? tr("Copied", "복사됨") : tr("Copy", "복사")}
         </Button>
       </div>
       <pre className="max-h-60 overflow-auto rounded-md border bg-background p-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all">
@@ -74,6 +76,7 @@ function CopyCodeBlock({ label, value }: { label: string; value: string }) {
 }
 
 function AuditDetailPanel({ row, fixedTaskId }: { row: GuardrailAuditEntry; fixedTaskId?: string }) {
+  const tr = useTr();
   const detail = row.detail && typeof row.detail === "object" ? row.detail : undefined;
   const keys = detail ? Object.keys(detail) : [];
   const command = strField(detail, "command");
@@ -151,29 +154,29 @@ function AuditDetailPanel({ row, fixedTaskId }: { row: GuardrailAuditEntry; fixe
 
       {row.reason && (
         <div className="space-y-1">
-          <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Reason</span>
+          <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{tr("Reason", "사유")}</span>
           <p className="text-foreground leading-relaxed">{row.reason}</p>
         </div>
       )}
 
       {matchedSnippet && (
         <div className="space-y-1">
-          <span className="text-[11px] font-medium uppercase tracking-wide text-destructive">Matched Block Pattern</span>
+          <span className="text-[11px] font-medium uppercase tracking-wide text-destructive">{tr("Matched Block Pattern", "일치한 차단 패턴")}</span>
           <pre className="overflow-x-auto rounded-md border border-destructive/40 bg-destructive/5 p-2 font-mono text-xs text-destructive whitespace-pre-wrap break-all">
             {matchedSnippet}
           </pre>
         </div>
       )}
 
-      {command && <CopyCodeBlock label="Command (redacted)" value={command} />}
-      {filePath && <CopyCodeBlock label="File path" value={filePath} />}
+      {command && <CopyCodeBlock label={tr("Command (redacted)", "명령어 (마스킹됨)")} value={command} />}
+      {filePath && <CopyCodeBlock label={tr("File path", "파일 경로")} value={filePath} />}
       {url && <CopyCodeBlock label="URL" value={url} />}
-      {rawInput && <CopyCodeBlock label="Tool input (redacted)" value={rawInput} />}
+      {rawInput && <CopyCodeBlock label={tr("Tool input (redacted)", "도구 입력 (마스킹됨)")} value={rawInput} />}
 
       {extractedTargets.length > 0 && (
         <div className="space-y-1">
           <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-            Extracted Network Targets
+            {tr("Extracted Network Targets", "추출된 네트워크 대상")}
           </span>
           <div className="flex flex-wrap gap-1.5">
             {extractedTargets.map((t) => (
@@ -187,14 +190,17 @@ function AuditDetailPanel({ row, fixedTaskId }: { row: GuardrailAuditEntry; fixe
 
       {hasExtraJson && (
         <CopyCodeBlock
-          label={row.category === "policy" ? "Policy snapshot" : "Additional detail"}
+          label={row.category === "policy" ? tr("Policy snapshot", "정책 스냅샷") : tr("Additional detail", "추가 상세 정보")}
           value={JSON.stringify(extraEntries, null, 2)}
         />
       )}
 
       {!hasAnyStructured && keys.length === 0 && (
         <p className="text-muted-foreground italic">
-          No additional command/input detail recorded for this event (captured before detailed audit logging was enabled).
+          {tr(
+            "No additional command/input detail recorded for this event (captured before detailed audit logging was enabled).",
+            "이 이벤트에 기록된 추가 명령어/입력 상세 정보가 없습니다.",
+          )}
         </p>
       )}
     </div>
@@ -202,6 +208,7 @@ function AuditDetailPanel({ row, fixedTaskId }: { row: GuardrailAuditEntry; fixe
 }
 
 export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
+  const tr = useTr();
   const [taskIdInput, setTaskIdInput] = React.useState(fixedTaskId ?? "");
   const [category, setCategory] = React.useState("all");
   const [action, setAction] = React.useState("all");
@@ -266,7 +273,7 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
         >
           <Card className={cn("transition-colors hover:border-primary/40", action === "all" && "border-primary/50")}>
             <CardHeader className="pb-2">
-              <CardDescription>Total events</CardDescription>
+              <CardDescription>{tr("Total events", "전체 이벤트")}</CardDescription>
               <CardTitle className="text-2xl tabular-nums">{data?.total ?? 0}</CardTitle>
             </CardHeader>
           </Card>
@@ -283,7 +290,7 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
             )}
           >
             <CardHeader className="pb-2">
-              <CardDescription>Blocked</CardDescription>
+              <CardDescription>{tr("Blocked", "차단됨")}</CardDescription>
               <CardTitle className="text-2xl tabular-nums text-destructive">{data?.block_count ?? 0}</CardTitle>
             </CardHeader>
           </Card>
@@ -295,7 +302,7 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
         >
           <Card className={cn("transition-colors hover:border-primary/40", action === "allow" && "border-primary/50")}>
             <CardHeader className="pb-2">
-              <CardDescription>Allowed</CardDescription>
+              <CardDescription>{tr("Allowed", "허용됨")}</CardDescription>
               <CardTitle className="text-2xl tabular-nums">{data?.allow_count ?? 0}</CardTitle>
             </CardHeader>
           </Card>
@@ -307,7 +314,7 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
         >
           <Card className={cn("transition-colors hover:border-primary/40", action === "event" && "border-primary/50")}>
             <CardHeader className="pb-2">
-              <CardDescription>Lifecycle & policy events</CardDescription>
+              <CardDescription>{tr("Lifecycle & policy events", "수명주기 · 정책 이벤트")}</CardDescription>
               <CardTitle className="text-2xl tabular-nums">{data?.event_count ?? 0}</CardTitle>
             </CardHeader>
           </Card>
@@ -318,15 +325,17 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle>Audit Ledger</CardTitle>
+              <CardTitle>{tr("Audit Ledger", "감사 로그 원장")}</CardTitle>
               <CardDescription>
-                Click any row to inspect the redacted command, matched block pattern, extracted targets, and session
-                context.
+                {tr(
+                  "Click any row to inspect the redacted command, matched block pattern, extracted targets, and session context.",
+                  "행을 클릭하면 마스킹된 명령어, 일치한 차단 패턴, 추출된 대상 및 세션 컨텍스트를 확인할 수 있습니다.",
+                )}
               </CardDescription>
             </div>
             <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}>
               <RefreshCwIcon className={loading ? "animate-spin" : undefined} />
-              Refresh
+              {tr("Refresh", "새로고침")}
             </Button>
           </div>
         </CardHeader>
@@ -335,7 +344,7 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
             {!fixedTaskId && (
               <Input
                 className="w-36 font-mono text-xs"
-                placeholder="Task ID (all)"
+                placeholder={tr("Task ID (all)", "작업 ID (전체)")}
                 value={taskIdInput}
                 onChange={(e) => {
                   setTaskIdInput(e.target.value);
@@ -351,10 +360,10 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
               }}
             >
               <SelectTrigger className="w-36">
-                <SelectValue placeholder="Category" />
+                <SelectValue placeholder={tr("Category", "분류")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All categories</SelectItem>
+                <SelectItem value="all">{tr("All categories", "전체 분류")}</SelectItem>
                 <SelectItem value="scope">scope</SelectItem>
                 <SelectItem value="tool">tool</SelectItem>
                 <SelectItem value="mcp">mcp</SelectItem>
@@ -371,10 +380,10 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
               }}
             >
               <SelectTrigger className="w-32">
-                <SelectValue placeholder="Action" />
+                <SelectValue placeholder={tr("Action", "판정")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All actions</SelectItem>
+                <SelectItem value="all">{tr("All actions", "전체 판정")}</SelectItem>
                 <SelectItem value="block">block</SelectItem>
                 <SelectItem value="allow">allow</SelectItem>
                 <SelectItem value="event">event</SelectItem>
@@ -384,7 +393,7 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
               <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 className="pl-8"
-                placeholder="Search tool, rule, target, command, or reason…"
+                placeholder={tr("Search tool, rule, target, command, or reason…", "도구, 규칙, 대상, 명령어 또는 사유 검색…")}
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);
@@ -396,7 +405,7 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
 
           {error && (
             <p role="alert" className="text-xs text-destructive">
-              Failed to load audit log: {error}
+              {tr("Failed to load audit log:", "감사 로그 로드 실패:")} {error}
             </p>
           )}
 
@@ -405,22 +414,22 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-8 px-2" aria-label="Expand" />
-                  <TableHead>Time</TableHead>
-                  {!fixedTaskId && <TableHead>Task</TableHead>}
-                  <TableHead>Lane</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Action</TableHead>
-                  <TableHead>Rule</TableHead>
+                  <TableHead>{tr("Time", "시각")}</TableHead>
+                  {!fixedTaskId && <TableHead>{tr("Task", "작업")}</TableHead>}
+                  <TableHead>{tr("Lane", "Agent")}</TableHead>
+                  <TableHead>{tr("Category", "분류")}</TableHead>
+                  <TableHead>{tr("Action", "판정")}</TableHead>
+                  <TableHead>{tr("Rule", "규칙")}</TableHead>
                   <TableHead>Tool</TableHead>
-                  <TableHead>Target</TableHead>
-                  <TableHead>Reason</TableHead>
+                  <TableHead>{tr("Target", "대상")}</TableHead>
+                  <TableHead>{tr("Reason", "사유")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {!data || data.items.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={colCount} className="py-10 text-center text-sm text-muted-foreground">
-                      {loading ? "Loading audit log…" : "No audit events recorded."}
+                      {loading ? tr("Loading audit log…", "감사 로그 불러오는 중…") : tr("No audit events recorded.", "기록된 감사 이벤트가 없습니다.")}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -508,7 +517,7 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
 
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>
-              Page {pageIndex + 1} of {totalPages} ({total} total)
+              {tr(`Page ${pageIndex + 1} of ${totalPages} (${total} total)`, `페이지 ${pageIndex + 1} / ${totalPages} (총 ${total}건)`)}
             </span>
             <div className="flex gap-2">
               <Button
@@ -517,7 +526,7 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
                 disabled={pageIndex === 0 || loading}
                 onClick={() => setPageIndex((p) => Math.max(0, p - 1))}
               >
-                Previous
+                {tr("Previous", "이전")}
               </Button>
               <Button
                 size="sm"
@@ -525,7 +534,7 @@ export function GuardrailAuditTable({ fixedTaskId }: { fixedTaskId?: string }) {
                 disabled={pageIndex + 1 >= totalPages || loading}
                 onClick={() => setPageIndex((p) => p + 1)}
               >
-                Next
+                {tr("Next", "다음")}
               </Button>
             </div>
           </div>

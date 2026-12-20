@@ -7,6 +7,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } from "@/components/ui/pagination";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useTr } from "@/lib/i18n";
 
 interface TablePaginationProps {
   page: number; // 1-based
@@ -38,6 +39,7 @@ export function TablePagination({
   onPageSizeChange,
   pageSizeOptions = [10, 20, 50],
 }: TablePaginationProps) {
+  const tr = useTr();
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(Math.max(1, page), totalPages);
   const from = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
@@ -64,13 +66,13 @@ export function TablePagination({
             ))}
           </SelectContent>
         </Select>
-        <span>per page</span>
+        <span>{tr("per page", "건씩 보기")}</span>
         {total > 0 ? (
           <span className="tabular-nums">
-            {from}–{to} / {total} total
+            {tr(`${from}–${to} / ${total} total`, `${from}–${to} / 총 ${total}건`)}
           </span>
         ) : (
-          <span>0 total</span>
+          <span>{tr("0 total", "총 0건")}</span>
         )}
       </div>
 

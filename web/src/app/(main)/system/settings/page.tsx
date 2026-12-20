@@ -15,11 +15,12 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api } from "@/lib/api";
 import { CHAT_SEND_MODE_OPTIONS, type ChatSendMode, setChatSendMode, useChatSendMode } from "@/lib/chat-send-mode";
-import { useT } from "@/lib/i18n";
+import { useT, useTr } from "@/lib/i18n";
 import type { Settings } from "@/lib/types";
 
 export default function SystemSettingsPage() {
   const t = useT();
+  const tr = useTr();
   const [loaded, setLoaded] = React.useState(false);
   const [workers, setWorkers] = React.useState("3");
   const [savingWorkers, setSavingWorkers] = React.useState(false);
@@ -201,9 +202,12 @@ export default function SystemSettingsPage() {
   return (
     <div className="flex flex-1 flex-col gap-5">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">System Settings</h1>
+        <h1 className="text-xl font-semibold tracking-tight">{tr("System Settings", "시스템 설정")}</h1>
         <p className="text-sm text-muted-foreground">
-          Runtime defaults for local execution. Scope and safety rules are configured in Guardrail Policy.
+          {tr(
+            "Runtime defaults for local execution. Scope and safety rules are configured in Guardrail Policy.",
+            "로컬 실행의 기본 런타임 설정입니다. Scope 및 안전 규칙은 Guardrail 정책에서 관리합니다.",
+          )}
         </p>
       </div>
 
@@ -212,10 +216,13 @@ export default function SystemSettingsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <CpuIcon className="size-4 text-muted-foreground" />
-              Worker Concurrency
+              {tr("Worker Concurrency", "Worker 동시 실행 수")}
             </CardTitle>
             <CardDescription>
-              Maximum Worker agents running in parallel per task (default 3). Lower to 1–2 for local Ollama models.
+              {tr(
+                "Maximum Worker agents running in parallel per task (default 3). Lower to 1–2 for local Ollama models.",
+                "작업당 병렬 실행할 최대 Worker 수(기본값 3). 로컬 Ollama 모델 사용 시 1~2로 낮추는 것을 권장합니다.",
+              )}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center gap-2">
@@ -235,9 +242,9 @@ export default function SystemSettingsPage() {
                 }
               }}
             />
-            <span className="text-xs text-muted-foreground">workers / task</span>
+            <span className="text-xs text-muted-foreground">{tr("workers / task", "Worker / 작업")}</span>
             <Button size="sm" className="ml-auto" onClick={saveWorkers} disabled={!loaded || savingWorkers}>
-              Save
+              {tr("Save", "저장")}
             </Button>
           </CardContent>
         </Card>
@@ -246,15 +253,18 @@ export default function SystemSettingsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <KeyboardIcon className="size-4 text-muted-foreground" />
-              Chat Send Shortcut
+              {tr("Chat Send Shortcut", "채팅 전송 단축키")}
             </CardTitle>
             <CardDescription>
-              Keyboard shortcut for sending messages in Chat and Task consoles (saved locally in this browser).
+              {tr(
+                "Keyboard shortcut for sending messages in Chat and Task consoles (saved locally in this browser).",
+                "Chat 및 작업 콘솔에서 메시지를 전송할 단축키입니다(현재 브라우저에 저장됨).",
+              )}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center justify-between gap-3">
             <Label htmlFor="chat-send-mode" className="text-sm font-normal text-muted-foreground">
-              Send mode
+              {tr("Send mode", "전송 방식")}
             </Label>
             <Select value={sendMode} onValueChange={(v) => setChatSendMode(v as ChatSendMode)}>
               <SelectTrigger id="chat-send-mode" className="w-full sm:w-72">
@@ -304,25 +314,29 @@ export default function SystemSettingsPage() {
       <Collapsible>
         <CollapsibleTrigger className="group flex w-full items-center gap-2 border-t pt-4 text-sm font-medium">
           <ChevronRightIcon className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
-          Advanced settings
-          <span className="ml-auto text-xs font-normal text-muted-foreground">Web search · Global proxy</span>
+          {tr("Advanced settings", "고급 설정")}
+          <span className="ml-auto text-xs font-normal text-muted-foreground">{tr("Web search · Global proxy", "웹 검색 · 전역 프록시")}</span>
         </CollapsibleTrigger>
         <CollapsibleContent className="grid items-start gap-4 pt-4 md:grid-cols-2 md:gap-5">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <SearchIcon className="size-4 text-muted-foreground" />
-                Web Search
+                {tr("Web Search", "웹 검색")}
               </CardTitle>
               <CardDescription>
-                Master switch and search provider for the <code className="font-mono text-xs">web_search</code> tool.
-                Off by default for offline environments; when enabled, individual agents can opt in under Agent settings.
+                {tr(
+                  "Master switch and search provider for the web_search tool. Off by default for offline environments; when enabled, individual agents can opt in under Agent settings.",
+                  "web_search 도구의 전역 스위치와 검색 엔진 설정입니다. 오프라인 환경 기본값은 꺼짐이며, 활성화 후 각 Agent 설정에서 허용할 수 있습니다.",
+                )}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <div className="flex items-center justify-between gap-4">
                 <Label htmlFor="web-search" className="text-sm font-normal text-muted-foreground">
-                  {webSearch ? "Enabled · available per agent" : "Off · agents cannot use web search"}
+                  {webSearch
+                    ? tr("Enabled · available per agent", "활성화됨 · Agent별 허용 가능")
+                    : tr("Off · agents cannot use web search", "꺼짐 · Agent 웹 검색 비활성화")}
                 </Label>
                 <Switch
                   id="web-search"
@@ -503,18 +517,18 @@ export default function SystemSettingsPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <GlobeIcon className="size-4 text-muted-foreground" />
-                Global Proxy
+                {tr("Global Proxy", "전역 프록시")}
               </CardTitle>
               <CardDescription>
-                Route agent target traffic (Bash / WebFetch) through an egress proxy. Supports{" "}
-                <code className="font-mono text-xs">http</code>, <code className="font-mono text-xs">https</code>, and{" "}
-                <code className="font-mono text-xs">socks5</code> (optional <code className="font-mono text-xs">user:pass</code>).
-                Independent of LLM and web search proxies.
+                {tr(
+                  "Route agent target traffic (Bash / WebFetch) through an egress proxy. Supports http, https, and socks5 (optional user:pass). Independent of LLM and web search proxies.",
+                  "Agent 대상 트래픽(Bash / WebFetch)을 외부 프록시로 경유합니다. http, https, socks5를 지원하며 LLM·웹 검색 프록시와 독립적으로 동작합니다.",
+                )}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
               <Label htmlFor="global-proxy" className="text-sm font-normal text-muted-foreground">
-                Proxy address
+                {tr("Proxy address", "프록시 주소")}
               </Label>
               <div className="flex items-center gap-2">
                 <Input
@@ -532,13 +546,13 @@ export default function SystemSettingsPage() {
                   }}
                 />
                 <Button size="sm" type="button" onClick={saveGlobalProxy} disabled={!loaded || savingGlobalProxy}>
-                  Save
+                  {tr("Save", "저장")}
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
                 {globalProxyInput.trim()
-                  ? "Configured · agent target traffic uses this proxy"
-                  : "Not configured · agent target traffic connects directly"}
+                  ? tr("Configured · agent target traffic uses this proxy", "설정됨 · 대상 트래픽이 이 프록시를 경유합니다")
+                  : tr("Not configured · agent target traffic connects directly", "미설정 · 대상 트래픽이 직접 연결됩니다")}
               </p>
             </CardContent>
           </Card>

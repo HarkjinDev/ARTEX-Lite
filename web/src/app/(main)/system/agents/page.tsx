@@ -39,6 +39,7 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { AgentEditor } from "@/components/agent-editor";
 import { api } from "@/lib/api";
+import { useTr } from "@/lib/i18n";
 import type { Agent } from "@/lib/types";
 
 // AgentGridCard is one clickable tile opening the agent's editor drawer. Custom
@@ -52,13 +53,14 @@ function AgentGridCard({
   onOpen: () => void;
   onDeleted: () => void;
 }) {
+  const tr = useTr();
   async function del() {
     try {
       await api.deleteAgent(agent.key);
-      toast.success(`Agent "${agent.name}" deleted`);
+      toast.success(tr(`Agent "${agent.name}" deleted`, `Agent "${agent.name}"을(를) 삭제했습니다`));
       onDeleted();
     } catch (e) {
-      toast.error("Delete failed: " + (e as Error).message);
+      toast.error(tr("Delete failed: ", "삭제 실패: ") + (e as Error).message);
     }
   }
   return (
@@ -70,21 +72,21 @@ function AgentGridCard({
           <span className="text-muted-foreground font-mono text-xs">{agent.key}</span>
           {agent.builtin ? (
             <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-              Built-in
+              {tr("Built-in", "기본 내장")}
             </Badge>
           ) : (
             <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-              Custom
+              {tr("Custom", "사용자 정의")}
             </Badge>
           )}
           {!agent.enabled && (
             <Badge variant="outline" className="text-destructive px-1.5 py-0 text-[10px]">
-              Disabled
+              {tr("Disabled", "비활성화")}
             </Badge>
           )}
         </div>
         <p className="text-muted-foreground line-clamp-2 min-h-8 text-xs">
-          {agent.description || "(no description)"}
+          {agent.description || tr("(no description)", "(설명 없음)")}
         </p>
         <div className="text-muted-foreground flex flex-wrap gap-1.5 text-[10px]">
           <span className="rounded border px-1.5 py-0.5">MCP {agent.mcp_count ?? 0}</span>
@@ -105,14 +107,17 @@ function AgentGridCard({
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete agent "{agent.name}"?</AlertDialogTitle>
+              <AlertDialogTitle>{tr(`Delete agent "${agent.name}"?`, `Agent "${agent.name}"을(를) 삭제하시겠습니까?`)}</AlertDialogTitle>
               <AlertDialogDescription>
-                This also deletes its prompt, variables, visibility and tool bindings. This action cannot be undone.
+                {tr(
+                  "This also deletes its prompt, variables, visibility and tool bindings. This action cannot be undone.",
+                  "프롬프트, 변수, 공개 설정 및 도구 바인딩도 함께 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
+                )}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={del}>Delete</AlertDialogAction>
+              <AlertDialogCancel>{tr("Cancel", "취소")}</AlertDialogCancel>
+              <AlertDialogAction onClick={del}>{tr("Delete", "삭제")}</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
@@ -122,6 +127,7 @@ function AgentGridCard({
 }
 
 function CreateAgentDialog({ onCreated }: { onCreated: (key: string) => void }) {
+  const tr = useTr();
   const [open, setOpen] = React.useState(false);
   const [key, setKey] = React.useState("");
   const [name, setName] = React.useState("");
@@ -152,44 +158,52 @@ function CreateAgentDialog({ onCreated }: { onCreated: (key: string) => void }) 
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button size="sm">
-          <PlusIcon /> Create agent
+          <PlusIcon /> {tr("Create agent", "Agent 생성")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Create custom agent</DialogTitle>
+          <DialogTitle>{tr("Create custom agent", "사용자 정의 Agent 생성")}</DialogTitle>
           <DialogDescription>
-            Create a conversational assistant. The key is the internal identifier and cannot change after creation; the name and description are for identification.
+            {tr(
+              "Create a conversational assistant. The key is the internal identifier and cannot change after creation; the name and description are for identification.",
+              "대화형 어시스턴트를 생성합니다. 키는 내부 식별자이며 생성 후 변경할 수 없습니다.",
+            )}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-2">
           <div className="grid gap-1.5">
-            <Label htmlFor="agent-key">Key</Label>
+            <Label htmlFor="agent-key">{tr("Key", "키 (Key)")}</Label>
             <Input
               id="agent-key"
-              placeholder="e.g. research_helper"
+              placeholder={tr("e.g. research_helper", "예: research_helper")}
               value={key}
               onChange={(e) => setKey(e.target.value)}
               className="font-mono"
             />
             {key.length > 0 && !keyOk && (
-              <span className="text-destructive text-xs">Must start with a lowercase letter; only lowercase letters/digits/underscores</span>
+              <span className="text-destructive text-xs">
+                {tr(
+                  "Must start with a lowercase letter; only lowercase letters/digits/underscores",
+                  "영문 소문자로 시작해야 하며 소문자, 숫자, 밑줄(_)만 사용할 수 있습니다",
+                )}
+              </span>
             )}
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="agent-name">Name</Label>
+            <Label htmlFor="agent-name">{tr("Name", "이름")}</Label>
             <Input
               id="agent-name"
-              placeholder="e.g. Research assistant"
+              placeholder={tr("e.g. Research assistant", "예: 보안 점검 도우미")}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="agent-desc">Description</Label>
+            <Label htmlFor="agent-desc">{tr("Description", "설명")}</Label>
             <Textarea
               id="agent-desc"
-              placeholder="One line on what this agent does"
+              placeholder={tr("One line on what this agent does", "이 Agent의 역할을 한 줄로 입력하세요")}
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -198,7 +212,7 @@ function CreateAgentDialog({ onCreated }: { onCreated: (key: string) => void }) 
         </div>
         <DialogFooter>
           <Button onClick={create} disabled={!canCreate}>
-            Create
+            {tr("Create", "생성")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -207,6 +221,7 @@ function CreateAgentDialog({ onCreated }: { onCreated: (key: string) => void }) 
 }
 
 export default function AgentsPage() {
+  const tr = useTr();
   const [agents, setAgents] = React.useState<Agent[]>([]);
   const [editKey, setEditKey] = React.useState<string | null>(null);
 
@@ -225,7 +240,10 @@ export default function AgentsPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Agent</h1>
           <p className="text-muted-foreground text-sm">
-            Prompts/configs for built-in agents, plus creating and managing custom conversational agents
+            {tr(
+              "Prompts/configs for built-in agents, plus creating and managing custom conversational agents",
+              "내장 Agent의 프롬프트·설정 및 사용자 정의 대화형 Agent 관리",
+            )}
           </p>
         </div>
         <CreateAgentDialog
@@ -238,12 +256,12 @@ export default function AgentsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Agent list</CardTitle>
-          <CardDescription>{agents.length} total</CardDescription>
+          <CardTitle>{tr("Agent list", "Agent 목록")}</CardTitle>
+          <CardDescription>{tr(`${agents.length} total`, `총 ${agents.length}개`)}</CardDescription>
         </CardHeader>
         <CardContent>
           {agents.length === 0 ? (
-            <p className="text-muted-foreground py-6 text-center text-sm">(no agents)</p>
+            <p className="text-muted-foreground py-6 text-center text-sm">{tr("(no agents)", "(등록된 Agent 없음)")}</p>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {agents.map((a) => (
@@ -267,11 +285,13 @@ export default function AgentsPage() {
                   <span className="text-muted-foreground font-mono text-xs">{editing.key}</span>
                   {!editing.builtin && (
                     <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                      Custom
+                      {tr("Custom", "사용자 정의")}
                     </Badge>
                   )}
                 </SheetTitle>
-                <SheetDescription>{editing.description || "Prompt, config, visible resources and tool bindings"}</SheetDescription>
+                <SheetDescription>
+                  {editing.description || tr("Prompt, config, visible resources and tool bindings", "프롬프트, 설정, 연결 리소스 및 도구 바인딩")}
+                </SheetDescription>
               </SheetHeader>
               <AgentEditor agentKey={editing.key} onSaved={reload} />
             </>
