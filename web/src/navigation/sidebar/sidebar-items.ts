@@ -1,4 +1,5 @@
 import {
+  Activity,
   Bot,
   Brain,
   Bug,
@@ -7,6 +8,7 @@ import {
   type LucideIcon,
   MessageSquare,
   Plug,
+  ScrollText,
   Settings2,
   ShieldAlert,
   Sparkles,
@@ -52,7 +54,7 @@ export interface NavGroup {
   items: NavMainItem[];
 }
 
-// ARTEX Lite v2 simplified 12-menu navigation (Core 4 + Config 5 + Safety & System 3).
+// ARTEX Lite v2 navigation (Core 4 + Configuration 5 + Observability 2 + Safety & System 3).
 export const sidebarItems: NavGroup[] = [
   {
     id: 1,
@@ -77,6 +79,14 @@ export const sidebarItems: NavGroup[] = [
   },
   {
     id: 3,
+    label: "Observability",
+    items: [
+      { id: "observability", title: "Observability", url: "/system/observability", icon: Activity },
+      { id: "logs", title: "System Logs", url: "/system/logs", icon: ScrollText },
+    ],
+  },
+  {
+    id: 4,
     label: "Safety & System",
     items: [
       { id: "guardrail-policy", title: "Guardrail Policy", url: "/system/guardrail-policy", icon: ShieldAlert },

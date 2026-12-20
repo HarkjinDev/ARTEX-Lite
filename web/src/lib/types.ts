@@ -1773,3 +1773,126 @@ export interface GuardrailAuditPage {
   block_count: number;
   event_count: number;
 }
+
+export interface ObservabilityKPIs {
+  total_tasks: number;
+  llm_calls: number;
+  llm_errors: number;
+  llm_error_rate: number;
+  avg_latency_ms: number;
+  p50_latency_ms: number;
+  p95_latency_ms: number;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  cache_write_tokens: number;
+  cache_hit_rate: number;
+  tool_calls: number;
+  mcp_calls: number;
+  skill_loads: number;
+  guardrail_blocks: number;
+  guardrail_allows: number;
+}
+
+export interface ObservabilityPoint {
+  bucket: string;
+  llm_calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  avg_latency_ms: number;
+  tool_calls: number;
+  blocks: number;
+}
+
+export interface ObservabilityModelStat {
+  model: string;
+  profile_name: string;
+  calls: number;
+  errors: number;
+  error_rate: number;
+  avg_latency_ms: number;
+  p50_latency_ms: number;
+  p95_latency_ms: number;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  cache_hit_rate: number;
+}
+
+export interface ObservabilityAgentStat {
+  agent: string;
+  llm_calls: number;
+  tool_calls: number;
+  mcp_calls: number;
+  blocks: number;
+  input_tokens: number;
+  output_tokens: number;
+  avg_latency_ms: number;
+}
+
+export interface ObservabilityToolStat {
+  tool_name: string;
+  kind: "tool" | "mcp" | string;
+  calls: number;
+  allows: number;
+  blocks: number;
+  last_seen: string;
+}
+
+export interface ObservabilityTaskOption {
+  id: number;
+  name: string;
+}
+
+export interface ObservabilitySummary {
+  range: string;
+  kpis: ObservabilityKPIs;
+  timeseries: ObservabilityPoint[];
+  by_model: ObservabilityModelStat[];
+  by_agent: ObservabilityAgentStat[];
+  by_tool: ObservabilityToolStat[];
+  available_models: string[];
+  available_agents: string[];
+  available_tasks: ObservabilityTaskOption[];
+}
+
+export interface ObservabilityLLMCall {
+  id: number;
+  ts: string;
+  task_id: string;
+  worker: string;
+  model: string;
+  profile_name: string;
+  latency_ms: number;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read: number;
+  cache_write: number;
+  status: string;
+}
+
+export interface ObservabilityLLMPage {
+  items: ObservabilityLLMCall[];
+  total: number;
+}
+
+export interface ObservabilityToolCall {
+  id: number;
+  ts: string;
+  task_id: number;
+  agent_lane: string;
+  kind: "tool" | "mcp" | string;
+  category: string;
+  action: string;
+  rule_id: string;
+  tool_name: string;
+  target: string;
+  reason: string;
+  detail?: Record<string, unknown>;
+}
+
+export interface ObservabilityToolPage {
+  items: ObservabilityToolCall[];
+  total: number;
+}

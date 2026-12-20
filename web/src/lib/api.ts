@@ -52,6 +52,9 @@ import type {
   GuardrailAuditPage,
   GuardrailPolicy,
   GuardrailPolicyResponse,
+  ObservabilityLLMPage,
+  ObservabilitySummary,
+  ObservabilityToolPage,
   IntentAsset,
   InterceptApprovalFilter,
   InterceptApprovalRow,
@@ -1411,5 +1414,60 @@ export const api = {
     if (params?.offset) sp.set("offset", String(params.offset));
     const qs = sp.toString();
     return get<GuardrailAuditPage>(`/guardrail/audit${qs ? `?${qs}` : ""}`);
+  },
+
+  // ---- ARTEX Lite v2 Observability (Step 1) ----
+  observabilitySummary: (params?: { range?: string; task_id?: string | number; agent?: string; model?: string }) => {
+    const sp = new URLSearchParams();
+    if (params?.range) sp.set("range", params.range);
+    if (params?.task_id !== undefined && params.task_id !== "" && params.task_id !== "all") {
+      sp.set("task_id", String(params.task_id));
+    }
+    if (params?.agent && params.agent !== "all") sp.set("agent", params.agent);
+    if (params?.model && params.model !== "all") sp.set("model", params.model);
+    const qs = sp.toString();
+    return get<ObservabilitySummary>(`/observability/summary${qs ? `?${qs}` : ""}`);
+  },
+  observabilityLLM: (params?: {
+    range?: string;
+    task_id?: string | number;
+    agent?: string;
+    model?: string;
+    limit?: number;
+    offset?: number;
+  }) => {
+    const sp = new URLSearchParams();
+    if (params?.range) sp.set("range", params.range);
+    if (params?.task_id !== undefined && params.task_id !== "" && params.task_id !== "all") {
+      sp.set("task_id", String(params.task_id));
+    }
+    if (params?.agent && params.agent !== "all") sp.set("agent", params.agent);
+    if (params?.model && params.model !== "all") sp.set("model", params.model);
+    if (params?.limit) sp.set("limit", String(params.limit));
+    if (params?.offset) sp.set("offset", String(params.offset));
+    const qs = sp.toString();
+    return get<ObservabilityLLMPage>(`/observability/llm${qs ? `?${qs}` : ""}`);
+  },
+  observabilityTools: (params?: {
+    range?: string;
+    task_id?: string | number;
+    agent?: string;
+    kind?: string;
+    q?: string;
+    limit?: number;
+    offset?: number;
+  }) => {
+    const sp = new URLSearchParams();
+    if (params?.range) sp.set("range", params.range);
+    if (params?.task_id !== undefined && params.task_id !== "" && params.task_id !== "all") {
+      sp.set("task_id", String(params.task_id));
+    }
+    if (params?.agent && params.agent !== "all") sp.set("agent", params.agent);
+    if (params?.kind && params.kind !== "all") sp.set("kind", params.kind);
+    if (params?.q?.trim()) sp.set("q", params.q.trim());
+    if (params?.limit) sp.set("limit", String(params.limit));
+    if (params?.offset) sp.set("offset", String(params.offset));
+    const qs = sp.toString();
+    return get<ObservabilityToolPage>(`/observability/tools${qs ? `?${qs}` : ""}`);
   },
 };
