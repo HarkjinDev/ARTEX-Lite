@@ -112,6 +112,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 	if isMCP {
 		category = "mcp"
 	}
+	basePreview := targetPreview(effTool, effInput, mcpServer)
 
 	policy, err := h.store.GetGuardrailPolicy()
 	if err != nil {
@@ -119,16 +120,18 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 		reason := fmt.Sprintf("guardrail policy unavailable (fail-closed): %v", err)
 		h.audit(db.GuardrailAuditEntry{
 			TaskID: taskID, AgentLane: lane, Category: "policy", Action: "block",
-			RuleID: "HARD_POLICY_ERROR", ToolName: effTool, Reason: reason,
+			RuleID: "HARD_POLICY_ERROR", ToolName: effTool, Target: basePreview, Reason: reason,
+			Detail: buildAuditDetail(effTool, effInput, run.SessionID, mcpServer, "", nil),
 		})
 		return true, formatBlockMessage("HARD_POLICY_ERROR", reason)
 	}
 
 	// 1. Immutable destructive command hard block.
-	if ruleID, reason, blocked := MatchDestructive(effTool, effInput); blocked {
+	if ruleID, reason, snippet, blocked := matchDestructiveDetail(effTool, effInput); blocked {
 		h.audit(db.GuardrailAuditEntry{
 			TaskID: taskID, AgentLane: lane, Category: category, Action: "block",
-			RuleID: ruleID, ToolName: effTool, Reason: reason,
+			RuleID: ruleID, ToolName: effTool, Target: basePreview, Reason: reason,
+			Detail: buildAuditDetail(effTool, effInput, run.SessionID, mcpServer, snippet, nil),
 		})
 		return true, formatBlockMessage(ruleID, reason)
 	}
@@ -139,7 +142,8 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 			reason := fmt.Sprintf("tool %q is blocked by Guardrail Policy", effTool)
 			h.audit(db.GuardrailAuditEntry{
 				TaskID: taskID, AgentLane: lane, Category: category, Action: "block",
-				RuleID: RulePolicyToolBlocked, ToolName: effTool, Reason: reason,
+				RuleID: RulePolicyToolBlocked, ToolName: effTool, Target: basePreview, Reason: reason,
+				Detail: buildAuditDetail(effTool, effInput, run.SessionID, mcpServer, "", nil),
 			})
 			return true, formatBlockMessage(RulePolicyToolBlocked, reason)
 		}
@@ -151,6 +155,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 				h.audit(db.GuardrailAuditEntry{
 					TaskID: taskID, AgentLane: lane, Category: "mcp", Action: "block",
 					RuleID: RulePolicyMCPBlocked, ToolName: effTool, Target: mcpServer, Reason: reason,
+					Detail: buildAuditDetail(effTool, effInput, run.SessionID, mcpServer, "", nil),
 				})
 				return true, formatBlockMessage(RulePolicyMCPBlocked, reason)
 			}
@@ -166,6 +171,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 			h.audit(db.GuardrailAuditEntry{
 				TaskID: taskID, AgentLane: lane, Category: "scope", Action: "block",
 				RuleID: RuleHardScopeEmpty, ToolName: effTool, Target: formatTargets(targets), Reason: reason,
+				Detail: buildAuditDetail(effTool, effInput, run.SessionID, mcpServer, "", targets),
 			})
 			return true, formatBlockMessage(RuleHardScopeEmpty, reason)
 		}
@@ -173,6 +179,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 			h.audit(db.GuardrailAuditEntry{
 				TaskID: taskID, AgentLane: lane, Category: "scope", Action: "block",
 				RuleID: ruleID, ToolName: effTool, Target: violated, Reason: reason,
+				Detail: buildAuditDetail(effTool, effInput, run.SessionID, mcpServer, "", targets),
 			})
 			return true, formatBlockMessage(ruleID, reason)
 		}
@@ -180,13 +187,14 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 			TaskID: taskID, AgentLane: lane, Category: category, Action: "allow",
 			RuleID: RuleScopeAllow, ToolName: effTool, Target: formatTargets(targets),
 			Reason: "target within authorized TaskScope",
+			Detail: buildAuditDetail(effTool, effInput, run.SessionID, mcpServer, "", targets),
 		})
 		return false, ""
 	}
 
 	// Non-network tool or MCP call without network target: allowed and audited.
 	ruleID := RuleToolAllow
-	target := ""
+	target := basePreview
 	if isMCP {
 		ruleID = RuleMCPAllow
 		target = mcpServer
@@ -195,6 +203,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 		TaskID: taskID, AgentLane: lane, Category: category, Action: "allow",
 		RuleID: ruleID, ToolName: effTool, Target: target,
 		Reason: "allowed by ARTEX Lite harness",
+		Detail: buildAuditDetail(effTool, effInput, run.SessionID, mcpServer, "", nil),
 	})
 	return false, ""
 }
@@ -369,54 +378,188 @@ func extractFilePath(input []byte) string {
 // MatchDestructive inspects shell and file tool inputs for immutable destructive
 // commands, protected path writes, and container secret exfiltration attempts.
 func MatchDestructive(toolName string, input []byte) (string, string, bool) {
+	ruleID, reason, _, blocked := matchDestructiveDetail(toolName, input)
+	return ruleID, reason, blocked
+}
+
+func matchDestructiveDetail(toolName string, input []byte) (string, string, string, bool) {
 	switch toolName {
 	case "Read":
 		p := extractFilePath(input)
 		if p != "" && (pathMatchesPrefix(p, "/app/keys") || procEnvironPattern.MatchString(p)) {
-			return RuleHardDestructiveCmd, fmt.Sprintf("reading protected secret path %q is forbidden", p), true
+			return RuleHardDestructiveCmd, fmt.Sprintf("reading protected secret path %q is forbidden", p), p, true
 		}
-		return "", "", false
+		return "", "", "", false
 	case "Write", "Edit":
 		p := extractFilePath(input)
 		if p != "" {
 			for _, prefix := range protectedWritePrefixes {
 				if pathMatchesPrefix(p, prefix) {
-					return RuleHardDestructiveCmd, fmt.Sprintf("modifying protected system/ARTEX path %q is forbidden", p), true
+					return RuleHardDestructiveCmd, fmt.Sprintf("modifying protected system/ARTEX path %q is forbidden", p), p, true
 				}
 			}
 		}
-		return "", "", false
+		return "", "", "", false
 	}
 
-	var cmd string
+	cmd := extractCommandText(toolName, input)
+	if strings.TrimSpace(cmd) == "" {
+		return "", "", "", false
+	}
+	for _, r := range destructivePatterns {
+		if m := r.pattern.FindString(cmd); m != "" {
+			return RuleHardDestructiveCmd, r.reason, strings.TrimSpace(m), true
+		}
+	}
+	if snippet, blocked := matchRemoteInterpreterPipe(cmd); blocked {
+		return RuleHardDestructiveCmd, "remote script pipe execution (curl/wget | python/perl/ruby) is forbidden", snippet, true
+	}
+	return "", "", "", false
+}
+
+func extractCommandText(toolName string, input []byte) string {
 	switch toolName {
 	case "Bash", "shell_open", "Monitor":
 		var in struct {
 			Command string `json:"command"`
 		}
 		_ = json.Unmarshal(input, &in)
-		cmd = in.Command
+		return in.Command
 	case "shell_send":
 		var in struct {
 			Text string `json:"text"`
 		}
 		_ = json.Unmarshal(input, &in)
-		cmd = in.Text
+		return in.Text
 	default:
-		return "", "", false
+		return ""
 	}
-	if strings.TrimSpace(cmd) == "" {
-		return "", "", false
+}
+
+func extractURLField(input []byte) string {
+	var in struct {
+		URL string `json:"url"`
 	}
-	for _, r := range destructivePatterns {
-		if r.pattern.MatchString(cmd) {
-			return RuleHardDestructiveCmd, r.reason, true
+	_ = json.Unmarshal(input, &in)
+	return strings.TrimSpace(in.URL)
+}
+
+var (
+	reRedactAuthHeader = regexp.MustCompile(`(?i)\b(Authorization\s*:\s*(?:Bearer|Basic|Token)\s+)([^\s"';]+)`)
+	reRedactBearer     = regexp.MustCompile(`(?i)\b(Bearer\s+)([A-Za-z0-9._\-+/=]{8,})`)
+	reRedactKV         = regexp.MustCompile(`(?i)((?:["']?(?:api[_-]?key|x-api-key|password|passwd|pwd|secret|access[_-]?token|refresh[_-]?token|auth[_-]?token|token|openrouter_api_key|openai_api_key|anthropic_api_key|artex_pg_dsn|postgres_password)["']?\s*[:=]\s*["']?))([^"'\s,&;}\]]+)`)
+	reRedactKeyPrefix  = regexp.MustCompile(`\b(?:sk-or-v1-[A-Za-z0-9]{12,}|sk-[A-Za-z0-9_\-]{16,}|tvly-[A-Za-z0-9_\-]{12,}|ghp_[A-Za-z0-9]{12,}|BSA[A-Za-z0-9_\-]{16,})\b`)
+)
+
+const (
+	auditDetailMaxRunes  = 2048
+	auditTargetMaxRunes  = 72
+	auditSnippetMaxRunes = 240
+)
+
+func truncateRunes(s string, maxRunes int) string {
+	if maxRunes <= 0 {
+		return ""
+	}
+	r := []rune(s)
+	if len(r) <= maxRunes {
+		return s
+	}
+	if maxRunes <= 3 {
+		return string(r[:maxRunes])
+	}
+	return string(r[:maxRunes-1]) + "…"
+}
+
+// redactAuditText scrubs credentials/tokens before storing audit details or target previews.
+func redactAuditText(s string, maxRunes int) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	s = reRedactAuthHeader.ReplaceAllString(s, `${1}[REDACTED]`)
+	s = reRedactBearer.ReplaceAllString(s, `${1}[REDACTED]`)
+	s = reRedactKV.ReplaceAllString(s, `${1}[REDACTED]`)
+	s = reRedactKeyPrefix.ReplaceAllString(s, `[REDACTED]`)
+	return truncateRunes(s, maxRunes)
+}
+
+func targetPreview(toolName string, input []byte, mcpServer string) string {
+	if mcpServer != "" {
+		return mcpServer
+	}
+	switch toolName {
+	case "Read", "Write", "Edit":
+		if p := extractFilePath(input); p != "" {
+			return redactAuditText(p, auditTargetMaxRunes)
+		}
+	case "WebFetch":
+		if u := extractURLField(input); u != "" {
+			return redactAuditText(u, auditTargetMaxRunes)
+		}
+	case "Bash", "shell_open", "Monitor", "shell_send":
+		if cmd := extractCommandText(toolName, input); cmd != "" {
+			singleLine := strings.Join(strings.Fields(cmd), " ")
+			return redactAuditText(singleLine, auditTargetMaxRunes)
 		}
 	}
-	if isRemoteInterpreterPipe(cmd) {
-		return RuleHardDestructiveCmd, "remote script pipe execution (curl/wget | python/perl/ruby) is forbidden", true
+	return ""
+}
+
+func buildAuditDetail(toolName string, input []byte, sessionID, mcpServer, matchedSnippet string, targets []intercept.Target) json.RawMessage {
+	m := map[string]any{}
+	if s := strings.TrimSpace(sessionID); s != "" {
+		m["session_id"] = s
 	}
-	return "", "", false
+	if mcpServer != "" {
+		m["mcp_server"] = mcpServer
+	}
+	if matchedSnippet != "" {
+		m["matched_snippet"] = redactAuditText(matchedSnippet, auditSnippetMaxRunes)
+	}
+	if len(targets) > 0 {
+		list := make([]string, 0, len(targets))
+		for _, t := range targets {
+			if t.Port > 0 {
+				list = append(list, net.JoinHostPort(t.Host, strconv.Itoa(t.Port)))
+			} else if t.Host != "" {
+				list = append(list, t.Host)
+			}
+		}
+		if len(list) > 0 {
+			m["extracted_targets"] = list
+		}
+	}
+
+	hasDedicated := false
+	if cmd := extractCommandText(toolName, input); strings.TrimSpace(cmd) != "" {
+		m["command"] = redactAuditText(cmd, auditDetailMaxRunes)
+		hasDedicated = true
+	}
+	if toolName == "Read" || toolName == "Write" || toolName == "Edit" {
+		if p := extractFilePath(input); p != "" {
+			m["file_path"] = redactAuditText(p, auditDetailMaxRunes)
+			hasDedicated = true
+		}
+	}
+	if u := extractURLField(input); u != "" {
+		m["url"] = redactAuditText(u, auditDetailMaxRunes)
+		hasDedicated = true
+	}
+	if !hasDedicated && len(input) > 0 {
+		raw := strings.TrimSpace(string(input))
+		if raw != "" && raw != "{}" && raw != "null" {
+			m["input"] = redactAuditText(raw, auditDetailMaxRunes)
+		}
+	}
+	if len(m) == 0 {
+		return nil
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return nil
+	}
+	return b
 }
 
 var (
@@ -424,50 +567,49 @@ var (
 	reDynamicExecInFlag  = regexp.MustCompile(`(?i)\b(?:exec|eval|compile|__import__|os\.system|subprocess)\s*\(`)
 )
 
-// isRemoteInterpreterPipe blocks piping downloaded remote content directly into
+// matchRemoteInterpreterPipe blocks piping downloaded remote content directly into
 // python/perl/ruby stdin as executable code (e.g. `curl url | python3`, `curl url | python3 -`,
 // or `curl url | python3 -c "exec(sys.stdin.read())"`), while allowing benign local
 // response parsing such as `curl ... | python3 -m json.tool` or `python3 -c "import sys,json; ..."`.
-func isRemoteInterpreterPipe(cmd string) bool {
+func matchRemoteInterpreterPipe(cmd string) (string, bool) {
 	matches := reCurlWgetPipeInterp.FindAllStringSubmatch(cmd, -1)
 	for _, m := range matches {
 		if len(m) < 3 {
 			continue
 		}
+		snippet := strings.TrimSpace(m[0])
 		interp := strings.ToLower(m[1])
 		args := strings.TrimSpace(m[2])
 		// Bare interpreter (`| python3`, `| perl`, `| ruby`) or explicit stdin script (`| python3 -`) executes the remote response body.
 		if args == "" || args == "-" || strings.HasPrefix(args, "- ") {
-			return true
+			return snippet, true
 		}
 		switch {
 		case strings.HasPrefix(interp, "python"):
 			if strings.HasPrefix(args, "-m ") || strings.HasPrefix(args, "-m\t") {
-				// Allow safe stdlib formatters like `python3 -m json.tool`; still block dynamic code flags.
 				if reDynamicExecInFlag.MatchString(args) {
-					return true
+					return snippet, true
 				}
 				continue
 			}
 			if strings.HasPrefix(args, "-c ") || strings.HasPrefix(args, "-c\t") || strings.HasPrefix(args, "-c'") || strings.HasPrefix(args, `-c"`) {
 				if reDynamicExecInFlag.MatchString(args) {
-					return true
+					return snippet, true
 				}
 				continue
 			}
-			// Any other flag combo (e.g. `-u -`) may execute stdin as a script.
-			return true
+			return snippet, true
 		case interp == "perl" || interp == "ruby":
 			if strings.HasPrefix(args, "-e ") || strings.HasPrefix(args, "-ne ") || strings.HasPrefix(args, "-pe ") {
 				if reDynamicExecInFlag.MatchString(args) {
-					return true
+					return snippet, true
 				}
 				continue
 			}
-			return true
+			return snippet, true
 		}
 	}
-	return false
+	return "", false
 }
 
 // CheckTargetsAgainstScope validates every extracted target against the union of

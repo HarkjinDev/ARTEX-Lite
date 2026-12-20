@@ -275,7 +275,7 @@ func (d *DB) ListGuardrailAudit(f GuardrailAuditFilter) (GuardrailAuditPage, err
 		like := "%" + q + "%"
 		args = append(args, like)
 		idx := len(args)
-		where = append(where, fmt.Sprintf("(tool_name ILIKE $%d OR rule_id ILIKE $%d OR target ILIKE $%d OR reason ILIKE $%d)", idx, idx, idx, idx))
+		where = append(where, fmt.Sprintf("(tool_name ILIKE $%d OR rule_id ILIKE $%d OR target ILIKE $%d OR reason ILIKE $%d OR detail::text ILIKE $%d)", idx, idx, idx, idx, idx))
 	}
 
 	whereSQL := ""
