@@ -68,6 +68,7 @@ posture-runs/
 benchmark-results/
 
 # ARTEX Lite local records, offline image bundles, and sensitive files
+/AGENTS.md
 /development_record.md
 /docs/rc13/
 .env.*
