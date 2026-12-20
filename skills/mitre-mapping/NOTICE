@@ -1,0 +1,24 @@
+ARTEX Lite - mitre-mapping Skill Notice
+
+This skill incorporates methodology and reference data adapted from:
+
+1. mapping-mitre-attack-techniques
+   Source: https://github.com/mukul975/Anthropic-Cybersecurity-Skills
+   License: Apache License 2.0
+
+2. mitre-atlas-to-controls-mapping
+   Source: https://github.com/move78ai/ai-grc-skills
+   License: Apache License 2.0
+
+3. MITRE ATT&CK Enterprise (STIX Data)
+   Source: https://github.com/mitre-attack/attack-stix-data
+   Copyright (c) The MITRE Corporation.
+
+4. MITRE ATLAS (Adversarial Threat Landscape for AI Systems)
+   Source: https://github.com/mitre-atlas/atlas-data
+   Copyright (c) The MITRE Corporation.
+
+Modifications for ARTEX Lite:
+- Unified Enterprise ATT&CK and MITRE ATLAS mapping workflows into a single lightweight skill.
+- Removed SIEM/Sigma, Threat Group attribution, ISO 42001 compliance, and GRC readiness sections.
+- Compiled compact offline JSON subsets (data/enterprise.json, data/atlas.json) and added a zero-dependency lookup/verification helper (scripts/lookup.py).

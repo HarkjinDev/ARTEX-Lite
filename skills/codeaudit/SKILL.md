@@ -63,6 +63,16 @@ Both cases carry a measured impact with its denominator, per the standing gates.
 
 For each confirmed root cause, grep the whole codebase for the same pattern; every instance gets its own disposition (confirmed as its own finding, or eliminated with cited evidence). Before writing the final summary, cross-check: every candidate from Phase 2 appears exactly once as confirmed, eliminated, or downgraded; every confirmed finding with a passing PoC becomes its own report_finding. Silent drops are audit failures.
 
+## Web, Auth & Data Isolation Checklist (high-value audit classes)
+
+When auditing web services, APIs, or multi-tenant backends, explicitly check:
+
+- **Trust boundaries & proxy headers**: verify `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, and `Host` are trusted only behind configured reverse proxies, never directly from untrusted callers.
+- **Session & auth lifecycle**: confirm login/logout, password change, MFA reset, and role downgrade invalidate existing sessions/tokens and enforce constant-time secret comparison.
+- **Tenant & data isolation**: verify every query, cache key, background job, webhook, and object-storage key scopes by authenticated tenant/user ID — never solely by client-supplied record ID.
+- **Fail-open defaults**: check auth middleware, CORS allowlists, parser fallbacks, and error handlers (`catch` blocks) for accidental fail-open branches that allow requests on error or missing config.
+- **Independent verification gate**: before reporting a candidate, verify it from a fresh skeptical perspective — confirm production reachability, exact attacker control over the value, absence of framework-level default defenses, and concrete security impact.
+
 ## Recording
 
 - Inventory, dispositions, and the sweep table land as artifacts in the task work dir; key conclusions become facts so later intents inherit them.
@@ -71,4 +81,4 @@ For each confirmed root cause, grep the whole codebase for the same pattern; eve
 
 ---
 
-Methodology adapted from VulnHunter (Capital One, Apache-2.0, maintained fork by Neal Bridges) and bug-bounty-hunting-prompts (MIT).
+Methodology adapted from VulnHunter (Capital One, Apache-2.0, maintained fork by Neal Bridges), bug-bounty-hunting-prompts (MIT), and `cloudflare/security-audit-skill` (MIT).

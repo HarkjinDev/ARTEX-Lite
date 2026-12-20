@@ -7,7 +7,7 @@ description: "Invoke this skill when the task is recovering a vulnerability from
 
 Under an **authorized** engagement, recover a vulnerability from the fix that closed it: obtain the before and after builds, align symbols, diff the binaries, read the added checks to infer the bug class, then prove the bug with a PoC that reproduces on the unpatched build and runs clean on the patched one. The standing finding quality gates and the adversarial gate in your system prompt apply throughout: a crash you cannot reproduce on demand is a hypothesis, not a finding.
 
-Attribution: adapted from the `patch-diff-exploit` playbook of [zhaoxuya520/reverse-skill](https://github.com/zhaoxuya520/reverse-skill) (MIT License).
+Attribution: adapted from the `patch-diff-exploit` playbook of [zhaoxuya520/reverse-skill](https://github.com/zhaoxuya520/reverse-skill) (MIT License) and source diff-review methodology from `cloudflare/security-audit-skill` (`DIFF-REVIEW.md`, MIT License).
 
 ## Boundaries and authorization
 
@@ -102,6 +102,16 @@ Run the same harness against the patched build and confirm the clean result; an 
 - The rea MCP server (`mcp__rea__*`) opens files read-only on the host and never executes targets. Use it for structure, strings, and symbol questions on either build; files must live under the shared data mount and rea takes host-side paths.
 - `ghidriff` needs Java plus a Ghidra install. Verify availability before promising a diff; if no diff toolchain exists, say so and stop.
 - PoC execution belongs in an authorized lab VM, never in the task container.
+
+## Source / PR Diff Security Review (when reviewing source commits instead of binaries)
+
+When diffing source commits, PRs, or release tags rather than compiled binaries:
+
+1. **Triage changed surfaces first**: prioritize diffs touching auth/session logic, access-control checks, parsers, deserialization, SQL/shell/HTTP sinks, cryptography, config/middleware, and dependency manifests.
+2. **Read surrounding context, not just hunk lines**: a 2-line diff often weakens an invariant enforced 50 lines above or in a caller; inspect every caller of modified helpers.
+3. **Check for incomplete fixes & sibling bugs**: if a commit adds a guard on one endpoint or branch, grep the codebase for sibling handlers missing the same guard.
+4. **Check regressions & fail-open paths**: verify refactored error handling, early returns, default values, and feature flags do not bypass existing authorization or validation checks.
+5. **Apply the same verification bar**: cite exact `file:line`, concrete attacker-controlled input, and before/after behavior; downgrade unexecuted static leads to potential.
 
 ## Completion self-check
 

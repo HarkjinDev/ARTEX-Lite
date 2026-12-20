@@ -1,0 +1,16 @@
+{
+  "enterprise_attack": {
+    "source": "https://github.com/mitre-attack/attack-stix-data",
+    "tactics_count": 15,
+    "techniques_count": 706,
+    "version": "v20.1"
+  },
+  "mitre_atlas": {
+    "mitigations_count": 44,
+    "source": "https://github.com/mitre-atlas/atlas-data",
+    "tactics_count": 16,
+    "techniques_count": 235,
+    "version": "v2026.11"
+  },
+  "updated_at": "2026-12-20"
+}
