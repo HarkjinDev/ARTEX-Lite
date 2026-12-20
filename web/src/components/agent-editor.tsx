@@ -210,8 +210,6 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   const showInteractiveShell = agentKey !== "goals";
   // Every agent (including goals/mainagent) runs on some LLM, so the "default model" binding is open to all agents.
   const showLLM = true;
-  // triggers (P3) only attach to custom agents.
-  const isCustom = !!detail && !detail.agent?.builtin;
 
   return (
     <Tabs defaultValue="prompt" className="flex min-h-0 flex-1 flex-col">
@@ -220,7 +218,6 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
         <TabsTrigger value="mcp">MCP</TabsTrigger>
         <TabsTrigger value="skill">Skill</TabsTrigger>
         <TabsTrigger value="tools">Tools</TabsTrigger>
-        {isCustom && <TabsTrigger value="triggers">{tr("Triggers", "트리거")}</TabsTrigger>}
       </TabsList>
 
       {/* config + prompt */}
@@ -595,12 +592,6 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
         </div>
       </TabsContent>
 
-      {/* Triggers (P3, custom agents only) */}
-      {isCustom && (
-        <TabsContent value="triggers" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-          <AgentTriggersTab agentKey={agentKey} agent={detail?.agent} />
-        </TabsContent>
-      )}
     </Tabs>
   );
 }

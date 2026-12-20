@@ -20,7 +20,7 @@ import {
 import { toast } from "sonner";
 
 import { FindingRetestDialog } from "@/components/finding-retest-dialog";
-import { StatusBadge } from "@/components/status-badge";
+import { StatusBadge, useStatusLabel } from "@/components/status-badge";
 import { TablePagination } from "@/components/table-pagination";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -145,6 +145,7 @@ const EMPTY_STATS: FindingStats = {
 export default function FindingsPage() {
   const tr = useTr();
   const ko = useLocale() === "ko";
+  const statusLabel = useStatusLabel();
   const [view, setView] = React.useState<FindingView>("flat");
   const [severity, setSeverity] = React.useState<"all" | Severity>("all");
   const [status, setStatus] = React.useState<"all" | FindingStatus>("all");
@@ -1050,7 +1051,7 @@ export default function FindingsPage() {
               <SelectItem value="all">{tr("All statuses", "전체 상태")}</SelectItem>
               {FINDING_STATUSES.map((st) => (
                 <SelectItem key={st} value={st}>
-                  {statusMeta("finding", st).label}
+                  {statusLabel("finding", st)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -1157,7 +1158,7 @@ export default function FindingsPage() {
                   <SelectContent>
                     {FINDING_STATUSES.map((st) => (
                       <SelectItem key={st} value={st}>
-                        {statusMeta("finding", st).label}
+                        {statusLabel("finding", st)}
                       </SelectItem>
                     ))}
                   </SelectContent>

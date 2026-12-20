@@ -10,6 +10,16 @@ import {
 } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
+export function useStatusLabel() {
+  const t = useT();
+  return (domain: StatusDomain, value: string): string => {
+    const meta = statusMeta(domain, value);
+    const key = `status.${domain}.${value}` as TranslationKey;
+    const translated = t(key);
+    return translated === key ? meta.label : translated;
+  };
+}
+
 export function StatusBadge({
   domain,
   value,
@@ -21,11 +31,9 @@ export function StatusBadge({
   dot?: boolean;
   className?: string;
 }) {
-  const t = useT();
+  const statusLabel = useStatusLabel();
   const meta = statusMeta(domain, value);
-  const key = `status.${domain}.${value}` as TranslationKey;
-  const translated = t(key);
-  const label = translated === key ? meta.label : translated;
+  const label = statusLabel(domain, value);
   return (
     <span
       className={cn(

@@ -861,6 +861,11 @@ func (d *DB) SetFindingName(id int64, name string) (int64, error) {
 	return d.setFindingCol(id, "name", "name", name)
 }
 
+// SetFindingSummary updates one finding's one-line summary (+ node payload sync).
+func (d *DB) SetFindingSummary(id int64, summary string) (int64, error) {
+	return d.setFindingCol(id, "summary", "summary", summary)
+}
+
 // SetFindingVulnClass updates one finding's vulnerability class (+ node payload sync).
 func (d *DB) SetFindingVulnClass(id int64, vulnclass string) (int64, error) {
 	return d.setFindingCol(id, "vulnclass", "vulnclass", vulnclass)

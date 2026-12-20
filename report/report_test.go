@@ -91,7 +91,7 @@ func TestMarkdownFindingQuality(t *testing.T) {
 		"- **Proof**: 2 bound traffic exchange(s)",
 		"**Confidence rationale**:\n\nthe 200 carries the victim's order body",
 		"**Counterevidence**:\n\nPATCH on the same id returned 403",
-		"**Detailed report:**\n\n## Overview\n\nclient-supplied header",
+		"**Detailed report:**\n\n#### Overview\n\nclient-supplied header",
 		"- **Finding record**: #2",
 		"- **PoE level**: 0",
 		"- **Verification**: Unverified",
@@ -208,14 +208,14 @@ func TestMarkdownDetailedReportFenceBalance(t *testing.T) {
 	}
 	// The truncated body must be closed before the note, and the next finding must
 	// still render as a heading rather than as text inside a code block.
-	block := md[strings.Index(md, "**Detailed report:**"):strings.Index(md, "### 2.")]
+	block := md[strings.Index(md, "**Detailed report:**"):strings.Index(md, "### **2.")]
 	if !strings.Contains(block, "_Detailed report truncated at 8 KiB") {
 		t.Fatalf("truncation note missing from the body block\n%s", block)
 	}
 	if strings.Index(block, "\n```\n") > strings.Index(block, "_Detailed report truncated") {
 		t.Errorf("the fence is closed after the note, so the note stays inside the block\n%s", block)
 	}
-	if !strings.Contains(md, "### 2. [LOW] second") || !strings.Contains(md[strings.Index(md, "### 2."):], "- **PoE level**: 1") {
+	if !strings.Contains(md, "### **2. [LOW] second**") || !strings.Contains(md[strings.Index(md, "### **2."):], "- **PoE level**: 1") {
 		t.Errorf("the second finding did not survive the cut\n%s", md)
 	}
 
@@ -312,5 +312,57 @@ func TestFindingsExportsCarryQuality(t *testing.T) {
 		t.Errorf("export repeats the binding count next to its traffic section\n%s", md)
 	} else if !strings.Contains(md, "bindings: 1") {
 		t.Errorf("export lost the binding count entirely\n%s", md)
+	}
+}
+
+func TestMarkdownKoreanAndFormatting(t *testing.T) {
+	rows := map[int64]db.FindingQuality{
+		1: {
+			FindingMeta:           db.FindingMeta{ID: 11, Status: db.FindingConfirmed, TrafficCount: 3},
+			PoeLevel:              3,
+			VerificationStatus:    db.VerificationVerified,
+			VerificationNote:      "응답 본문 확인",
+			ConfidenceRationale:   "인증 없이 민감 데이터가 반환됨",
+			Counterevidence:       "DELETE 요청은 405 반환",
+			Report:                "## 개요\n\n본문 설명\n\n```bash\n# shell comment must stay intact\ncurl http://example.test\n```\n\n### 조치 방안\n\n인증 적용",
+			EvidenceVersion:       2,
+			ReportEvidenceVersion: 1,
+		},
+		2: {
+			FindingMeta:        db.FindingMeta{ID: 12, Status: db.FindingPending},
+			PoeLevel:           1,
+			VerificationStatus: db.VerificationUnverified,
+		},
+	}
+	md := Markdown(Input{
+		Title:       "REST API 보안 점검",
+		Goal:        "API 취약점 진단",
+		GeneratedAt: time.Unix(0, 0),
+		Findings:    []*db.Node{reportNode(1, "high", "인증 없는 사용자 목록 노출"), reportNode(2, "low", "서버 버전 헤더 노출")},
+		Quality:     rows,
+		Language:    "ko",
+	})
+
+	for _, want := range []string{
+		"# 보안 취약점 점검 보고서 — REST API 보안 점검",
+		"---\n\n### **1. [HIGH] 인증 없는 사용자 목록 노출**",
+		"---\n\n### **2. [LOW] 서버 버전 헤더 노출**",
+		"- **취약점 레코드**: #11",
+		"- **PoE 레벨**: 3",
+		"- **검증 상태**: 검증됨",
+		"- **증적 트래픽**: 3건 연결됨",
+		"- **검증 메모**: 응답 본문 확인",
+		"**신뢰도 근거**:\n\n인증 없이 민감 데이터가 반환됨",
+		"**반증 자료**:\n\nDELETE 요청은 405 반환",
+		"증거가 변경되어 상세 보고서 갱신이 필요합니다.",
+		"**상세 보고서:**\n\n#### 개요",
+		"##### 조치 방안",
+		"# shell comment must stay intact",
+		"- **검증 상태**: 미검증",
+		"- **증적 트래픽**: 연결된 트래픽 증적 없음",
+	} {
+		if !strings.Contains(md, want) {
+			t.Errorf("missing %q in\n%s", want, md)
+		}
 	}
 }

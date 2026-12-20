@@ -25,9 +25,18 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/componen
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { SideQuestions } from "@/hooks/use-side-questions";
+import { useLocale, useTr } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 type ComposerLayout = "inline" | "stacked";
+
+const preparationLabelsKo = {
+  preparing: "컨텍스트 준비 중…",
+  summarizing_history: "이전 보조 Q&A 요약 중…",
+  compressing_snapshot: "보조 질문 컨텍스트 압축 중…",
+  retrying: "모델 컨텍스트 초과로 축소 후 재시도 중…",
+  answering: "답변 생성 중…",
+};
 
 const preparationLabels = {
   preparing: "Preparing context…",
@@ -38,11 +47,12 @@ const preparationLabels = {
 };
 
 export function SideQuestionButton({ side }: { side: SideQuestions }) {
+  const tr = useTr();
   if (!side.enabled) return null;
   return (
-    <Button variant="outline" size="sm" onClick={() => side.setOpen(true)} title="/btw side question">
+    <Button variant="outline" size="sm" onClick={() => side.setOpen(true)} title={tr("/btw side question", "/btw 보조 질문")}>
       <MessageCircleQuestionIcon data-icon="inline-start" />
-      Side question
+      {tr("Side question", "보조 질문")}
     </Button>
   );
 }
@@ -56,6 +66,8 @@ function SidePanel({
   label: string;
   composerLayout: ComposerLayout;
 }) {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const inlineComposer = composerLayout === "inline";
   const [confirm, setConfirm] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
@@ -65,13 +77,16 @@ function SidePanel({
   useEffect(() => {
     if (pinned.current && viewport.current) viewport.current.scrollTop = viewport.current.scrollHeight;
   }, [tail?.answer, tail?.id]);
-  const status = { running: "Answering", completed: "Completed", failed: "Failed", cancelled: "Stopped", interrupted: "Interrupted" };
+  const status = ko
+    ? { running: "답변 중", completed: "완료", failed: "실패", cancelled: "중지됨", interrupted: "중단됨" }
+    : { running: "Answering", completed: "Completed", failed: "Failed", cancelled: "Stopped", interrupted: "Interrupted" };
+  const prepLabels = ko ? preparationLabelsKo : preparationLabels;
   return (
-    <section className="flex h-full min-h-0 flex-col bg-background" aria-label="Side question panel">
+    <section className="flex h-full min-h-0 flex-col bg-background" aria-label={tr("Side question panel", "보조 질문 패널")}>
       <div className="flex items-center gap-2 border-b p-3">
         <div className="min-w-0 flex-1">
           <p className="font-medium">
-            Side question <span className="text-muted-foreground">/btw</span>
+            {tr("Side question", "보조 질문")} <span className="text-muted-foreground">/btw</span>
           </p>
           <p className="truncate text-muted-foreground text-xs">{label}</p>
         </div>
@@ -80,11 +95,11 @@ function SidePanel({
           size="icon-sm"
           onClick={() => setConfirm(true)}
           disabled={!side.items.length || side.busy}
-          aria-label="Clear side-question history"
+          aria-label={tr("Clear side-question history", "보조 질문 이력 지우기")}
         >
           <Trash2Icon />
         </Button>
-        <Button variant="ghost" size="icon-sm" onClick={() => side.setOpen(false)} aria-label="Close side-question panel">
+        <Button variant="ghost" size="icon-sm" onClick={() => side.setOpen(false)} aria-label={tr("Close side-question panel", "보조 질문 패널 닫기")}>
           <XIcon />
         </Button>
       </div>
@@ -92,10 +107,13 @@ function SidePanel({
         {side.snapshot ? (
           <>
             <p>{side.snapshot.model.model}</p>
-            <p>Context updated {new Date(side.snapshot.captured_at).toLocaleString()}</p>
+            <p>
+              {tr("Context updated", "컨텍스트 갱신")}{" "}
+              {new Date(side.snapshot.captured_at).toLocaleString(ko ? "ko-KR" : "en-US")}
+            </p>
           </>
         ) : (
-          "Ask anytime after the main agent's first run"
+          tr("Ask anytime after the main agent's first run", "메인 Agent가 첫 실행을 마친 뒤 언제든 질문할 수 있습니다")
         )}
       </div>
       <div
@@ -108,15 +126,20 @@ function SidePanel({
       >
         {side.nextCursor > 0 && (
           <Button variant="ghost" size="sm" onClick={() => void side.load(side.nextCursor)}>
-            Load earlier side Q&A
+            {tr("Load earlier side Q&A", "이전 보조 Q&A 불러오기")}
           </Button>
         )}
         {side.loading && <Skeleton className="h-16 w-full" />}
         {!side.loading && side.items.length === 0 && (
           <Empty>
             <EmptyHeader>
-              <EmptyTitle>Ask a question anytime</EmptyTitle>
-              <EmptyDescription>Answered from the current agent's context while the main task keeps running.</EmptyDescription>
+              <EmptyTitle>{tr("Ask a question anytime", "언제든 질문하세요")}</EmptyTitle>
+              <EmptyDescription>
+                {tr(
+                  "Answered from the current agent's context while the main task keeps running.",
+                  "메인 작업을 중단하지 않고 현재 Agent의 컨텍스트를 바탕으로 답변합니다.",
+                )}
+              </EmptyDescription>
             </EmptyHeader>
           </Empty>
         )}
@@ -127,21 +150,21 @@ function SidePanel({
               <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
                 <Badge variant="secondary">{status[item.status]}</Badge>
                 <span className="truncate">{item.model.model}</span>
-                <time dateTime={item.snapshot_at} title={new Date(item.snapshot_at).toLocaleString()}>
-                  Context {new Date(item.snapshot_at).toLocaleTimeString()}
+                <time dateTime={item.snapshot_at} title={new Date(item.snapshot_at).toLocaleString(ko ? "ko-KR" : "en-US")}>
+                  {tr("Context", "컨텍스트")} {new Date(item.snapshot_at).toLocaleTimeString(ko ? "ko-KR" : "en-US")}
                 </time>
               </div>
               {item.context?.estimated_input_tokens != null && (
                 <p className="text-muted-foreground text-xs">
-                  Last {item.context.recent_exchanges} Q&A exchanges verbatim
-                  {item.context.history_summarized && " · earlier Q&A summarized"}
-                  {item.context.snapshot_summarized && " · uses the main-context digest"}
+                  {tr(`Last ${item.context.recent_exchanges} Q&A exchanges verbatim`, `최근 Q&A ${item.context.recent_exchanges}회 원문 유지`)}
+                  {item.context.history_summarized && tr(" · earlier Q&A summarized", " · 이전 Q&A 요약됨")}
+                  {item.context.snapshot_summarized && tr(" · uses the main-context digest", " · 메인 컨텍스트 요약 사용")}
                 </p>
               )}
               {item.answer && <Markdown text={item.answer} />}
               {!item.answer && item.status === "running" && (
                 <p role="status" className="text-muted-foreground text-sm">
-                  {preparationLabels[item.context?.phase ?? "answering"]}
+                  {prepLabels[item.context?.phase ?? "answering"]}
                 </p>
               )}
               {item.error && (
@@ -163,8 +186,8 @@ function SidePanel({
           <InputGroupTextarea
             rows={1}
             className={cn("overflow-y-auto", inlineComposer ? "max-h-40 min-h-0" : "max-h-36 min-h-9")}
-            aria-label="Side question"
-            placeholder="Ask about the current context…"
+            aria-label={tr("Side question", "보조 질문")}
+            placeholder={tr("Ask about the current context…", "현재 컨텍스트에 대해 질문하세요…")}
             value={side.draft}
             maxLength={4000}
             disabled={side.busy}
@@ -177,14 +200,16 @@ function SidePanel({
             }}
           />
           <InputGroupAddon align={inlineComposer ? "inline-end" : "block-end"}>
-            {!inlineComposer && <span className="text-muted-foreground text-xs">Standalone Q&A · No tool execution</span>}
+            {!inlineComposer && (
+              <span className="text-muted-foreground text-xs">{tr("Standalone Q&A · No tool execution", "독립 Q&A · 도구 실행 없음")}</span>
+            )}
             {side.running ? (
               <InputGroupButton
                 className="ml-auto"
                 variant="destructive"
                 size="icon-xs"
                 onClick={() => void side.stop()}
-                aria-label="Stop the side answer"
+                aria-label={tr("Stop the side answer", "보조 답변 중지")}
               >
                 <SquareIcon />
               </InputGroupButton>
@@ -195,7 +220,7 @@ function SidePanel({
                 size="icon-xs"
                 onClick={() => void side.ask(side.draft)}
                 disabled={side.busy || !side.draft.trim() || !side.snapshot?.available}
-                aria-label="Send side question"
+                aria-label={tr("Send side question", "보조 질문 전송")}
               >
                 <ArrowUpIcon />
               </InputGroupButton>
@@ -204,19 +229,24 @@ function SidePanel({
         </InputGroup>
       </div>
       {inlineComposer && (
-        <div className="shrink-0 truncate px-3 pt-0.5 pb-1 text-muted-foreground text-xs">Standalone Q&A · No tool execution</div>
+        <div className="shrink-0 truncate px-3 pt-0.5 pb-1 text-muted-foreground text-xs">
+          {tr("Standalone Q&A · No tool execution", "독립 Q&A · 도구 실행 없음")}
+        </div>
       )}
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Clear side-question history?</AlertDialogTitle>
+            <AlertDialogTitle>{tr("Clear side-question history?", "보조 질문 이력을 삭제하시겠습니까?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Deletes this agent's side Q&A and stops any answer still being generated. The main session and context snapshot are kept.
+              {tr(
+                "Deletes this agent's side Q&A and stops any answer still being generated. The main session and context snapshot are kept.",
+                "이 Agent의 보조 Q&A 이력을 삭제하고 생성 중인 답변을 중지합니다. 메인 세션과 컨텍스트 스냅샷은 유지됩니다.",
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void side.clear()}>Clear history</AlertDialogAction>
+            <AlertDialogCancel>{tr("Cancel", "취소")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void side.clear()}>{tr("Clear history", "이력 삭제")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -453,6 +453,8 @@ func (s *Server) toolUpdateFindingReport() actool.CoreTool {
 		objSchema(map[string]any{
 			"finding_id":       map[string]any{"type": "integer", "description": "target vulnerability id (the id returned by report_finding)"},
 			"report":           strParam("full report text, Markdown format"),
+			"name":             strParam("optional localized/refined vulnerability title to update on the finding record (keep empty to leave unchanged)"),
+			"summary":          strParam("optional localized/refined one-sentence summary to update on the finding record (keep empty to leave unchanged)"),
 			"evidence_version": map[string]any{"type": "integer", "description": "evidence version returned by get_finding_traffic; prevents the report from overwriting newer evidence changes"},
 			"poe_level":        map[string]any{"type": "integer", "description": "proof-of-exploitation level 0-4: 1 error/timing/response variation, 2 structural manipulation, 3 actual data extracted, 4 critical impact. L3 is the minimum for verified. Omit or 0 when not proven."},
 			"evidence_quotes":  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "exact lines copied from a bound proof/verification response body (get_finding_traffic). Never from memory; the server checks each one verbatim after whitespace normalization."},
@@ -462,6 +464,8 @@ func (s *Server) toolUpdateFindingReport() actool.CoreTool {
 				EvidenceVersion *int64          `json:"evidence_version"`
 				FindingID       json.RawMessage `json:"finding_id"`
 				Report          string          `json:"report"`
+				Name            string          `json:"name"`
+				Summary         string          `json:"summary"`
 				PoELevel        *int            `json:"poe_level"`
 				EvidenceQuotes  []string        `json:"evidence_quotes"`
 			}
@@ -491,6 +495,17 @@ func (s *Server) toolUpdateFindingReport() actool.CoreTool {
 			}
 			if n == 0 {
 				return notFound, nil
+			}
+			// Optional localized/refined title & summary update (syncs both findings row and exploration node payload).
+			if trimmedName := strings.TrimSpace(a.Name); trimmedName != "" {
+				if _, err := s.m.pg.SetFindingName(findingID, trimmedName); err != nil {
+					log.Printf("[report] set finding name id=%d: %v", findingID, err)
+				}
+			}
+			if trimmedSummary := strings.TrimSpace(a.Summary); trimmedSummary != "" {
+				if _, err := s.m.pg.SetFindingSummary(findingID, trimmedSummary); err != nil {
+					log.Printf("[report] set finding summary id=%d: %v", findingID, err)
+				}
 			}
 			// The report is saved above; verification only decides the status. A
 			// downgrade is recorded and reported, never used to drop the report.

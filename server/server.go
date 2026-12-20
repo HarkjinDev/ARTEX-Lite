@@ -4490,8 +4490,12 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 	if lang != "en" && lang != "ko" {
 		lang = s.reportLanguage()
 	}
+	title := strings.TrimSpace(t.Name)
+	if title == "" {
+		title = t.Description
+	}
 	md := report.Markdown(report.Input{
-		Title: t.Description, Goal: t.Goal, GeneratedAt: time.Now(),
+		Title: title, Goal: t.Goal, GeneratedAt: time.Now(),
 		AssetCounts: counts, Findings: findings, Coverage: ledger,
 		Quality: quality, Language: lang,
 	})

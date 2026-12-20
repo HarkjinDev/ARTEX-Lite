@@ -7,7 +7,7 @@ import Link from "next/link";
 import { ArrowDownIcon, ArrowUpIcon, ArrowUpRightIcon, ChevronRightIcon } from "lucide-react";
 import { toast } from "sonner";
 
-import { StatusBadge } from "@/components/status-badge";
+import { StatusBadge, useStatusLabel } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger } from "@/components/ui/select";
@@ -53,6 +53,7 @@ function Row({
 }) {
   const tr = useTr();
   const locale = useLocale();
+  const statusLabel = useStatusLabel();
   const [open, setOpen] = React.useState(false);
   return (
     <div className="border-b last:border-b-0">
@@ -103,7 +104,7 @@ function Row({
                 <SelectGroup>
                   {FINDING_STATUSES.map((st) => (
                     <SelectItem key={st} value={st}>
-                      {statusMeta("finding", st).label}
+                      {statusLabel("finding", st)}
                     </SelectItem>
                   ))}
                 </SelectGroup>

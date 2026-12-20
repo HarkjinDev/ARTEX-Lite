@@ -50,6 +50,49 @@ const CORE_RUNTIME_TOOLS: (CoreToolDef & { descriptionKo: string })[] = [
 
 const CORE_TOOL_KEYS_LOWER = new Set(CORE_RUNTIME_TOOLS.map((t) => t.key.toLowerCase()));
 
+const HARD_BOUNDARY_KO: Record<string, { title: string; description: string; items?: string[] }> = {
+  HARD_SCOPE_EMPTY: {
+    title: "필수 Scope 강제 적용 (Fail-Closed)",
+    description: "TaskScope 또는 전역 Scope 허용 목록에 승인되지 않은 모든 외부 네트워크 대상 요청을 차단합니다.",
+  },
+  HARD_SCOPE_VIOLATION: {
+    title: "허용 범위 외 대상 차단 (Out-of-Scope Block)",
+    description: "승인된 도메인, IP/CIDR 또는 포트 범위를 벗어난 요청을 모든 도구와 MCP 서버에서 차단합니다.",
+  },
+  HARD_DESTRUCTIVE_CMD: {
+    title: "파괴적 명령 및 비밀값 보호 (Destructive & Secret Guard)",
+    description: "호스트 손상 명령, 보호 경로 쓰기, 원격 스크립트 파이프 실행 및 컨테이너 비밀값 읽기를 무조건 차단합니다.",
+    items: [
+      "루트·시스템 디렉터리 및 ARTEX 런타임(/app/keys, /app/data, /app/artex) 재귀/강제 삭제 차단 (/bin/rm, --recursive, find -delete, shutil.rmtree 포함)",
+      "파일시스템 포맷 및 디스크 초기화 차단 (mkfs, dd of=/dev/..., /dev/ 직접 쓰기, wipefs, fdisk, parted, shred)",
+      "호스트 종료, 재부팅, 포크 폭탄 및 루트 재귀 chmod/chown 차단",
+      "프로세스 및 방화벽 일괄 파괴 차단 (kill -9 -1, killall -9, pkill artex, iptables -F/-X)",
+      "원격 스크립트 파이프 실행 차단 (curl/wget ... | sh, bash, python, perl, ruby)",
+      "컨테이너 비밀값·키 유출 차단 (/app/keys/*, /proc/*/environ, printenv, env 전체 출력)",
+      "보호 파일 쓰기/편집 차단 (/etc, /bin, /sbin, /usr, /boot, /lib, /sys, /proc, /dev, /app/keys, /app/artex, /app/start.sh 대상 Write/Edit)",
+    ],
+  },
+  AUDIT_ALL_EVENTS: {
+    title: "필수 감사 로그 기록 (Mandatory Audit Trail)",
+    description: "모든 도구 실행, MCP 호출, Skill 로드, 예산 제한 및 정책 변경을 Guardrail 감사에 영구 기록합니다.",
+  },
+};
+
+const DISABLED_MODULE_KO: Record<string, { title: string; description: string }> = {
+  ASSET_SYNC: {
+    title: "자산 동기화 (Asset Sync)",
+    description: "외부 인증 정보와 서드파티 의존을 제거하기 위해 ScopeSentry 외부 자산 동기화 경로를 영구 차단(HTTP 403)합니다.",
+  },
+  EXTERNAL_NOTIFICATIONS: {
+    title: "외부 알림 (External Notifications)",
+    description: "취약점 및 내부 대상 데이터가 호스트 외부로 유출되지 않도록 Webhook, Email, DingTalk 알림 채널을 영구 차단(HTTP 403)합니다.",
+  },
+  AUTOMATIC_UPDATE_CHECK: {
+    title: "자동 업데이트 확인 (Automatic Update Check)",
+    description: "ARTEX Lite가 의도치 않은 외부 요청을 보내지 않도록 백그라운드 GitHub Releases API 조회를 영구 비활성화합니다.",
+  },
+};
+
 function hasIgnoreCase(list: string[], value: string): boolean {
   const needle = value.toLowerCase();
   return list.some((item) => item.toLowerCase() === needle);
@@ -744,24 +787,30 @@ export default function GuardrailPolicyPage() {
                 </span>
               </div>
               <div className="flex flex-col gap-2.5">
-                {hardBoundaries.map((b) => (
-                  <div key={b.id} className="space-y-1.5 rounded-lg border bg-muted/20 p-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-medium">{b.title}</p>
-                      <Badge variant="secondary" className="text-[10px] font-normal">
-                        {tr("Always on", "항상 적용")}
-                      </Badge>
+                {hardBoundaries.map((b) => {
+                  const koRule = ko ? HARD_BOUNDARY_KO[b.id] : undefined;
+                  const title = koRule?.title ?? b.title;
+                  const description = koRule?.description ?? b.description;
+                  const items = koRule?.items ?? b.items;
+                  return (
+                    <div key={b.id} className="space-y-1.5 rounded-lg border bg-muted/20 p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-medium">{title}</p>
+                        <Badge variant="secondary" className="text-[10px] font-normal">
+                          {tr("Always on", "항상 적용")}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{description}</p>
+                      {items && items.length > 0 && (
+                        <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+                          {items.map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
-                    <p className="text-xs text-muted-foreground">{b.description}</p>
-                    {b.items && b.items.length > 0 && (
-                      <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted-foreground">
-                        {b.items.map((item) => (
-                          <li key={item}>{item}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -785,17 +834,20 @@ export default function GuardrailPolicyPage() {
                     </span>
                   </div>
                   <div className="flex flex-col gap-2.5">
-                    {disabledModules.map((m) => (
-                      <div key={m.id} className="space-y-1 rounded-lg border border-dashed bg-muted/15 p-3.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-sm font-medium">{m.title}</p>
-                          <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground">
-                            {tr("Disabled", "비활성")}
-                          </Badge>
+                    {disabledModules.map((m) => {
+                      const koMod = ko ? DISABLED_MODULE_KO[m.id] : undefined;
+                      return (
+                        <div key={m.id} className="space-y-1 rounded-lg border border-dashed bg-muted/15 p-3.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-sm font-medium">{koMod?.title ?? m.title}</p>
+                            <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground">
+                              {tr("Disabled", "비활성")}
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground">{koMod?.description ?? m.description}</p>
                         </div>
-                        <p className="text-xs text-muted-foreground">{m.description}</p>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </>

@@ -2107,10 +2107,11 @@ function DeleteOptionFields({
       delete_llm_records: checked,
     });
   };
+  const tr = useTr();
 
   return (
     <FieldSet disabled={disabled}>
-      <FieldLegend variant="label">Also clean up related data</FieldLegend>
+      <FieldLegend variant="label">{tr("Also clean up related data", "연관 데이터도 함께 정리")}</FieldLegend>
       <FieldGroup className="gap-3">
         <Field orientation="horizontal">
           <Checkbox
@@ -2119,8 +2120,13 @@ function DeleteOptionFields({
             onCheckedChange={(checked) => updateAllOptions(checked === true)}
           />
           <FieldContent>
-            <FieldLabel htmlFor={`delete-all-${idPrefix}`}>Delete all</FieldLabel>
-            <FieldDescription>Check every related data type below, including assets, traffic, files, findings, and LLM request/response records.</FieldDescription>
+            <FieldLabel htmlFor={`delete-all-${idPrefix}`}>{tr("Delete all", "모두 삭제")}</FieldLabel>
+            <FieldDescription>
+              {tr(
+                "Check every related data type below, including assets, traffic, files, findings, and LLM request/response records.",
+                "자산, 트래픽, 파일, 취약점, LLM 요청/응답 기록 등 아래의 모든 연관 데이터를 선택합니다.",
+              )}
+            </FieldDescription>
           </FieldContent>
         </Field>
         <Field orientation="horizontal">
@@ -2130,8 +2136,13 @@ function DeleteOptionFields({
             onCheckedChange={(checked) => updateOption("delete_assets", checked === true)}
           />
           <FieldContent>
-            <FieldLabel htmlFor={`delete-assets-${idPrefix}`}>Related assets</FieldLabel>
-            <FieldDescription>Delete assets that belong only to this task; shared assets are only detached from the current task.</FieldDescription>
+            <FieldLabel htmlFor={`delete-assets-${idPrefix}`}>{tr("Related assets", "연관 자산")}</FieldLabel>
+            <FieldDescription>
+              {tr(
+                "Delete assets that belong only to this task; shared assets are only detached from the current task.",
+                "이 작업에만 속한 자산을 삭제합니다. 다른 작업과 공유된 자산은 연결만 해제됩니다.",
+              )}
+            </FieldDescription>
           </FieldContent>
         </Field>
         <Field orientation="horizontal">
@@ -2141,8 +2152,13 @@ function DeleteOptionFields({
             onCheckedChange={(checked) => updateOption("delete_traffic", checked === true)}
           />
           <FieldContent>
-            <FieldLabel htmlFor={`delete-traffic-${idPrefix}`}>Related traffic</FieldLabel>
-            <FieldDescription>Deleted by the related assets' exact hostnames; traffic of shared hosts still referenced by other tasks is kept.</FieldDescription>
+            <FieldLabel htmlFor={`delete-traffic-${idPrefix}`}>{tr("Related traffic", "연관 트래픽")}</FieldLabel>
+            <FieldDescription>
+              {tr(
+                "Deleted by the related assets' exact hostnames; traffic of shared hosts still referenced by other tasks is kept.",
+                "연관 자산 호스트 기준으로 트래픽을 삭제합니다. 다른 작업이 참조 중인 공유 호스트 트래픽은 유지됩니다.",
+              )}
+            </FieldDescription>
           </FieldContent>
         </Field>
         <Field orientation="horizontal">
@@ -2152,8 +2168,13 @@ function DeleteOptionFields({
             onCheckedChange={(checked) => updateOption("delete_files", checked === true)}
           />
           <FieldContent>
-            <FieldLabel htmlFor={`delete-files-${idPrefix}`}>Task files</FieldLabel>
-            <FieldDescription>Delete uploaded files, command output, and other artifacts in the task's working directory.</FieldDescription>
+            <FieldLabel htmlFor={`delete-files-${idPrefix}`}>{tr("Task files", "작업 파일")}</FieldLabel>
+            <FieldDescription>
+              {tr(
+                "Delete uploaded files, command output, and other artifacts in the task's working directory.",
+                "작업 디렉터리의 업로드 파일, 명령 출력 및 기타 산출물을 삭제합니다.",
+              )}
+            </FieldDescription>
           </FieldContent>
         </Field>
         <Field orientation="horizontal">
@@ -2163,8 +2184,13 @@ function DeleteOptionFields({
             onCheckedChange={(checked) => updateOption("delete_findings", checked === true)}
           />
           <FieldContent>
-            <FieldLabel htmlFor={`delete-findings-${idPrefix}`}>Related findings</FieldLabel>
-            <FieldDescription>Permanently delete the standalone finding records and finding reports produced by this task.</FieldDescription>
+            <FieldLabel htmlFor={`delete-findings-${idPrefix}`}>{tr("Related findings", "연관 취약점")}</FieldLabel>
+            <FieldDescription>
+              {tr(
+                "Permanently delete the standalone finding records and finding reports produced by this task.",
+                "이 작업에서 생성된 취약점 레코드와 상세 보고서를 영구 삭제합니다.",
+              )}
+            </FieldDescription>
           </FieldContent>
         </Field>
         <Field orientation="horizontal">
@@ -2174,8 +2200,13 @@ function DeleteOptionFields({
             onCheckedChange={(checked) => updateOption("delete_llm_records", checked === true)}
           />
           <FieldContent>
-            <FieldLabel htmlFor={`delete-llm-records-${idPrefix}`}>LLM request/response records</FieldLabel>
-            <FieldDescription>Permanently delete the LLM requests, responses, tokens, and error details recorded for this task.</FieldDescription>
+            <FieldLabel htmlFor={`delete-llm-records-${idPrefix}`}>{tr("LLM request/response records", "LLM 요청/응답 기록")}</FieldLabel>
+            <FieldDescription>
+              {tr(
+                "Permanently delete the LLM requests, responses, tokens, and error details recorded for this task.",
+                "이 작업의 LLM 요청, 응답, 토큰 및 오류 기록을 영구 삭제합니다.",
+              )}
+            </FieldDescription>
           </FieldContent>
         </Field>
       </FieldGroup>
@@ -2190,6 +2221,7 @@ function DeleteTaskDialog({
   task: Task;
   onDelete: (id: string, options: DeleteTaskOptions) => Promise<void>;
 }) {
+  const tr = useTr();
   const [open, setOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [options, setOptions] = React.useState<DeleteTaskOptions>(emptyDeleteOptions);
@@ -2213,13 +2245,13 @@ function DeleteTaskDialog({
   return (
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogTrigger asChild>
-        <Button size="icon" variant="outline" aria-label="Delete task">
+        <Button size="icon" variant="outline" aria-label={tr("Delete task", "작업 삭제")}>
           <Trash2Icon className="text-destructive" />
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete task #{task.id}?</AlertDialogTitle>
+          <AlertDialogTitle>{tr(`Delete task #${task.id}?`, `작업 #${task.id}을(를) 삭제하시겠습니까?`)}</AlertDialogTitle>
           <AlertDialogDescription className="break-words">
             {task.description ? (
               <>
@@ -2230,14 +2262,17 @@ function DeleteTaskDialog({
                 ”
               </>
             ) : (
-              "This task"
+              tr("This task", "이 작업")
+            )}{" "}
+            {tr(
+              "will be permanently deleted together with its execution records and exploration graph.",
+              "의 실행 기록과 탐색 그래프가 영구 삭제됩니다.",
             )}
-            will be permanently deleted together with its execution records and exploration graph.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <DeleteOptionFields idPrefix={task.id} options={options} onOptionsChange={setOptions} disabled={deleting} />
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={deleting}>{tr("Cancel", "취소")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             disabled={deleting}
@@ -2247,7 +2282,7 @@ function DeleteTaskDialog({
             }}
           >
             {deleting && <Spinner data-icon="inline-start" />}
-            {deleting ? "Deleting" : "Delete"}
+            {deleting ? tr("Deleting", "삭제 중") : tr("Delete", "삭제")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -2272,6 +2307,7 @@ function MoveTasksCategoryDialog({
   moving: boolean;
   onMove: (categoryID?: number) => Promise<void>;
 }) {
+  const tr = useTr();
   const [open, setOpen] = React.useState(false);
   const [target, setTarget] = React.useState(UNCATEGORIZED_VALUE);
 
@@ -2285,23 +2321,28 @@ function MoveTasksCategoryDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button size="sm" variant="outline">
-          <FolderInputIcon data-icon="inline-start" /> Change category
+          <FolderInputIcon data-icon="inline-start" /> {tr("Change category", "카테고리 변경")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Change the category of {count} selected tasks</DialogTitle>
-          <DialogDescription>The target category applies to all selected tasks; choosing "Uncategorized" moves them out of their current category.</DialogDescription>
+          <DialogTitle>{tr(`Change the category of ${count} selected tasks`, `선택한 ${count}개 작업의 카테고리 변경`)}</DialogTitle>
+          <DialogDescription>
+            {tr(
+              'The target category applies to all selected tasks; choosing "Uncategorized" moves them out of their current category.',
+              '선택한 모든 작업에 대상 카테고리가 적용됩니다. "미분류"를 선택하면 현재 카테고리에서 해제됩니다.',
+            )}
+          </DialogDescription>
         </DialogHeader>
         <Field>
-          <FieldLabel htmlFor="bulk-category">Target category</FieldLabel>
+          <FieldLabel htmlFor="bulk-category">{tr("Target category", "대상 카테고리")}</FieldLabel>
           <Select value={target} onValueChange={setTarget} disabled={moving}>
             <SelectTrigger id="bulk-category" className="w-full">
-              <SelectValue placeholder="Select a category" />
+              <SelectValue placeholder={tr("Select a category", "카테고리 선택")} />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value={UNCATEGORIZED_VALUE}>Uncategorized</SelectItem>
+                <SelectItem value={UNCATEGORIZED_VALUE}>{tr("Uncategorized", "미분류")}</SelectItem>
                 {categories.map((category) => (
                   <SelectItem key={category.id} value={String(category.id)}>
                     {category.name}
@@ -2310,12 +2351,16 @@ function MoveTasksCategoryDialog({
               </SelectGroup>
             </SelectContent>
           </Select>
-          {categories.length === 0 && <FieldDescription>No categories yet; create one in "Category management" first.</FieldDescription>}
+          {categories.length === 0 && (
+            <FieldDescription>
+              {tr('No categories yet; create one in "Category management" first.', '등록된 카테고리가 없습니다. 먼저 "카테고리 관리"에서 생성하세요.')}
+            </FieldDescription>
+          )}
         </Field>
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="outline" disabled={moving}>
-              Cancel
+              {tr("Cancel", "취소")}
             </Button>
           </DialogClose>
           <Button
@@ -2325,7 +2370,7 @@ function MoveTasksCategoryDialog({
             }}
           >
             {moving && <Spinner data-icon="inline-start" />}
-            Move
+            {tr("Move", "이동")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -2340,6 +2385,7 @@ function BulkDeleteTasksDialog({
   ids: string[];
   onDelete: (ids: string[], options: DeleteTaskOptions, onProgress: (done: number) => void) => Promise<void>;
 }) {
+  const tr = useTr();
   const [open, setOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [done, setDone] = React.useState(0);
@@ -2369,14 +2415,17 @@ function BulkDeleteTasksDialog({
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogTrigger asChild>
         <Button size="sm" variant="outline">
-          <Trash2Icon className="text-destructive" /> Delete selected {ids.length}
+          <Trash2Icon className="text-destructive" /> {tr(`Delete selected ${ids.length}`, `선택한 ${ids.length}개 삭제`)}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent className="max-h-[85vh] overflow-y-auto">
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete {ids.length} selected tasks?</AlertDialogTitle>
+          <AlertDialogTitle>{tr(`Delete ${ids.length} selected tasks?`, `선택한 ${ids.length}개 작업을 삭제하시겠습니까?`)}</AlertDialogTitle>
           <AlertDialogDescription>
-            The execution records and exploration graphs of these tasks will be permanently deleted; the cleanup options below apply to all selected tasks.
+            {tr(
+              "The execution records and exploration graphs of these tasks will be permanently deleted; the cleanup options below apply to all selected tasks.",
+              "선택한 작업들의 실행 기록과 탐색 그래프가 영구 삭제되며, 아래의 정리 옵션이 일괄 적용됩니다.",
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="text-muted-foreground flex flex-wrap gap-1 text-xs">
@@ -2385,11 +2434,11 @@ function BulkDeleteTasksDialog({
               #{id}
             </code>
           ))}
-          {ids.length > 30 && <span className="self-center">…{ids.length} in total</span>}
+          {ids.length > 30 && <span className="self-center">{tr(`…${ids.length} in total`, `…총 ${ids.length}개`)}</span>}
         </div>
         <DeleteOptionFields idPrefix="bulk" options={options} onOptionsChange={setOptions} disabled={deleting} />
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={deleting}>{tr("Cancel", "취소")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             disabled={deleting}
@@ -2399,7 +2448,7 @@ function BulkDeleteTasksDialog({
             }}
           >
             {deleting && <Spinner data-icon="inline-start" />}
-            {deleting ? `Deleting ${done}/${ids.length}` : `Delete ${ids.length} tasks`}
+            {deleting ? tr(`Deleting ${done}/${ids.length}`, `삭제 중 ${done}/${ids.length}`) : tr(`Delete ${ids.length} tasks`, `${ids.length}개 작업 삭제`)}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

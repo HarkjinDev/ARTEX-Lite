@@ -76,14 +76,14 @@ func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
 		}
 		fmt.Fprintf(&b, "- **Found at**: %s\n", f.CreatedAt.Format("2006-01-02 15:04:05"))
 		q := qualityFromDBFinding(f)
-		b.WriteString(qualityBullets(q, false))
+		b.WriteString(qualityBullets(q, false, false))
 		if s := strings.TrimSpace(f.Summary); s != "" {
 			fmt.Fprintf(&b, "%s\n\n", s)
 		}
 		if e := strings.TrimSpace(f.Evidence); e != "" {
 			fmt.Fprintf(&b, "**Evidence:**\n\n```\n%s\n```\n\n", e)
 		}
-		b.WriteString(qualityNarrative(q))
+		b.WriteString(qualityNarrative(q, false))
 		b.WriteString(detailedReportFull(f.Report, "**Detailed report:**"))
 		b.WriteString(findingTrafficMarkdown(f, false))
 		b.WriteString("---\n\n")
@@ -107,14 +107,14 @@ func SingleFindingMarkdown(f *db.DBFinding, generatedAt time.Time) string {
 	fmt.Fprintf(&b, "- **Found at**: %s\n", f.CreatedAt.Format("2006-01-02 15:04:05"))
 	fmt.Fprintf(&b, "- **Generated at**: %s\n", generatedAt.Format("2006-01-02 15:04:05"))
 	q := qualityFromDBFinding(f)
-	b.WriteString(qualityBullets(q, false))
+	b.WriteString(qualityBullets(q, false, false))
 	if s := strings.TrimSpace(f.Summary); s != "" {
 		fmt.Fprintf(&b, "## Summary\n\n%s\n\n", s)
 	}
 	if e := strings.TrimSpace(f.Evidence); e != "" {
 		fmt.Fprintf(&b, "## Evidence\n\n```\n%s\n```\n\n", e)
 	}
-	b.WriteString(qualityNarrative(q))
+	b.WriteString(qualityNarrative(q, false))
 	b.WriteString(detailedReportFull(f.Report, "## Detailed Report"))
 	b.WriteString(findingTrafficMarkdown(f, true))
 	return b.String()
@@ -185,7 +185,7 @@ func findingTrafficMarkdown(f *db.DBFinding, attachments bool) string {
 	var out strings.Builder
 	out.WriteString("\n## Related Traffic Evidence\n\n")
 	fmt.Fprintf(&out, "Evidence version: %d; bindings: %d.\n\n", f.EvidenceVersion, len(f.TrafficBindings))
-	out.WriteString(staleReportNotice(stale))
+	out.WriteString(staleReportNotice(stale, false))
 	for i, b := range f.TrafficBindings {
 		fmt.Fprintf(&out, "%d. **Evidence #%d · %s** — `%s %s`, status %d\n", i+1, b.ID, b.Role, b.Snapshot.Method, strings.ReplaceAll(b.Snapshot.URL, "`", "%60"), b.Snapshot.Status)
 		if b.Note != "" {

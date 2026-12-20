@@ -7,18 +7,18 @@ import remarkGfm from "remark-gfm";
 // Tailwind-styled element overrides (no typography plugin in this project, so we
 // style each element). `node` is stripped — it's not a valid DOM attribute.
 const components: Components = {
-  h1: ({ node, ...p }) => <div className="mt-2.5 text-base font-semibold" {...p} />,
-  h2: ({ node, ...p }) => <div className="mt-2 text-sm font-semibold" {...p} />,
-  h3: ({ node, ...p }) => <div className="mt-1.5 text-sm font-medium text-foreground/90" {...p} />,
-  h4: ({ node, ...p }) => <div className="mt-1.5 text-sm font-medium text-foreground/90" {...p} />,
+  h1: ({ node, ...p }) => <div className="mt-2.5 text-base font-bold" {...p} />,
+  h2: ({ node, ...p }) => <div className="mt-2.5 text-[15px] font-semibold" {...p} />,
+  h3: ({ node, ...p }) => <div className="mt-2 text-sm font-semibold text-foreground" {...p} />,
+  h4: ({ node, ...p }) => <div className="mt-1.5 text-sm font-medium text-foreground/85" {...p} />,
   p: ({ node, ...p }) => <p className="leading-relaxed" {...p} />,
   ul: ({ node, ...p }) => <ul className="my-1 list-disc space-y-0.5 pl-5" {...p} />,
   ol: ({ node, ...p }) => <ol className="my-1 list-decimal space-y-0.5 pl-5" {...p} />,
-  strong: ({ node, ...p }) => <strong className="font-semibold" {...p} />,
+  strong: ({ node, ...p }) => <strong className="font-bold" {...p} />,
   a: ({ node, ...p }) => (
     <a className="text-primary underline underline-offset-2" target="_blank" rel="noreferrer" {...p} />
   ),
-  hr: () => <hr className="my-2 border-border" />,
+  hr: () => <hr className="my-4 border-border" />,
   blockquote: ({ node, ...p }) => (
     <blockquote className="my-1 border-l-2 border-border pl-2.5 text-muted-foreground" {...p} />
   ),

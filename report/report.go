@@ -126,9 +126,12 @@ func Markdown(in Input) string {
 			if ko {
 				fallbackName = "미분류"
 			}
-			fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, strings.ToUpper(nz(f.Severity, "info")), nz(f.Name, nz(f.VulnClass, fallbackName)))
-			fmt.Fprintf(&b, "%s\n\n", nz(f.Summary, ""))
-			b.WriteString(qualityBullets(f.Q, true)) // honest proof strength, including its gaps
+			b.WriteString("---\n\n")
+			fmt.Fprintf(&b, "### **%d. [%s] %s**\n\n", i+1, strings.ToUpper(nz(f.Severity, "info")), nz(f.Name, nz(f.VulnClass, fallbackName)))
+			if s := strings.TrimSpace(f.Summary); s != "" {
+				fmt.Fprintf(&b, "%s\n\n", s)
+			}
+			b.WriteString(qualityBullets(f.Q, true, ko)) // honest proof strength, including its gaps
 			if f.PoC != "" {
 				if ko {
 					fmt.Fprintf(&b, "**PoC / 증적:**\n\n```\n%s\n```\n\n", f.PoC)
@@ -136,14 +139,14 @@ func Markdown(in Input) string {
 					fmt.Fprintf(&b, "**PoC / Evidence:**\n\n```\n%s\n```\n\n", f.PoC)
 				}
 			}
-			b.WriteString(qualityNarrative(f.Q)) // why it holds / what failed, only when written
+			b.WriteString(qualityNarrative(f.Q, ko)) // why it holds / what failed, only when written
 			// The same warning, from the same helper, that the findings export prints: a
 			// report written against older evidence is stale on both surfaces or on neither.
-			b.WriteString(staleReportNotice(f.Q.ReportStale()))
+			b.WriteString(staleReportNotice(f.Q.ReportStale(), ko))
 			if ko {
-				b.WriteString(detailedReport(f.Q.Report, "**상세 보고서:**"))
+				b.WriteString(detailedReportLocalized(f.Q.Report, "**상세 보고서:**", true))
 			} else {
-				b.WriteString(detailedReport(f.Q.Report, "**Detailed report:**"))
+				b.WriteString(detailedReportLocalized(f.Q.Report, "**Detailed report:**", false))
 			}
 		}
 	}

@@ -16,7 +16,7 @@ import {
 
 import { CopyButton } from "@/components/copy-button";
 import { Markdown } from "@/components/markdown";
-import { StatusBadge } from "@/components/status-badge";
+import { StatusBadge, useStatusLabel } from "@/components/status-badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -226,6 +226,7 @@ export function FindingsTable({
 }: FindingsTableProps) {
   const tr = useTr();
   const ko = useLocale() === "ko";
+  const statusLabel = useStatusLabel();
   const selectableIds = items.map((finding) => finding.finding_id).filter((id): id is string => Boolean(id));
   const selectedCount = selectableIds.filter((id) => selectedIds.has(id)).length;
   let headerChecked: boolean | "indeterminate" = false;
@@ -344,7 +345,7 @@ export function FindingsTable({
                       <SelectContent position="popper" align="end">
                         {FINDING_STATUSES.map((st) => (
                           <SelectItem key={st} value={st}>
-                            {statusMeta("finding", st).label}
+                            {statusLabel("finding", st)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -486,7 +487,7 @@ export function FindingsTable({
                               <SelectContent>
                                 {SEVERITIES.map((sv) => (
                                   <SelectItem key={sv} value={sv}>
-                                    {statusMeta("severity", sv).label}
+                                    {statusLabel("severity", sv)}
                                   </SelectItem>
                                 ))}
                               </SelectContent>

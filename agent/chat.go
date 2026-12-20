@@ -116,7 +116,33 @@ func resolveReportLanguage() string {
 	return "en"
 }
 
-const reporterKoreanOutputTail = "\n\n[Output Language — Korean]\nWrite the vulnerability report narrative, executive summary, impact analysis, and remediation steps in clear, professional Korean (한국어). Keep technical terms (SQLi, IDOR, BOLA, XSS, SSRF, JWT, API, HTTP, MCP, CWE/CVE IDs), URLs, endpoints, HTTP requests/responses, PoC commands, and code blocks verbatim in English."
+const reporterKoreanOutputTail = `
+
+[Output Language — Korean (MANDATORY, overrides any English-only instruction above)]
+1. Write the ENTIRE detailed vulnerability report in clear, natural, professional Korean (한국어) — including ALL section headings and narrative text. Do NOT write the report body in English.
+2. Use these exact Korean H3 section headings inside the report body (so they nest cleanly under each finding's H2 title):
+   - ### 개요
+   - ### 영향도
+   - ### 측정된 영향
+   - ### 영향 범위
+   - ### 재현 단계
+   - ### 증적
+   - ### PoC
+   - ### 원인 분석
+   - ### 조치 방안
+3. When calling update_finding_report, ALSO pass:
+   - name: a concise, natural Korean vulnerability title (e.g., "경로 파라미터(Path Parameter)를 통한 사용자 조회 시 발생하는 SQL 인젝션", "인증 없이 /users/v1/_debug 엔드포인트에서 전체 사용자 평문 비밀번호 노출").
+   - summary: a clear 1-sentence Korean summary of the vulnerability and verified impact.
+4. Keep technical proper nouns and raw artifacts verbatim in English: HTTP methods, URLs, endpoints, parameter names, JSON fields, PoC commands, raw HTTP requests/responses, code blocks, CWE/CVE IDs, and standard security terms (SQLi, IDOR, BOLA, BFLA, XSS, SSRF, JWT, API, HTTP, MCP).
+5. Finish your final reply in Korean as well.`
+
+func applyReporterKoreanOverride(body string) string {
+	// Remove the hardcoded English-only line from ReporterDefaultPrompt so there is
+	// zero prompt contradiction when report_language is set to "ko".
+	body = strings.ReplaceAll(body, "- Write in **English** throughout.", "- Write in **Korean (한국어)** throughout (see the mandatory Korean output rules below).")
+	body = strings.ReplaceAll(body, "Write in **English** throughout.", "Write in **Korean (한국어)** throughout.")
+	return body + reporterKoreanOutputTail
+}
 
 func chatSystem(agentKey, dataDir, workDir string) string {
 	fallback := DefaultAssistantPrompt
@@ -128,7 +154,7 @@ func chatSystem(agentKey, dataDir, workDir string) string {
 		return body
 	}
 	if agentKey == "reporter" && resolveReportLanguage() == "ko" {
-		body += reporterKoreanOutputTail
+		body = applyReporterKoreanOverride(body)
 	}
 	body += untrustedContentTail(body)
 	return body + chatWorkDirSpec(workDir) + noiseProfileBlock()

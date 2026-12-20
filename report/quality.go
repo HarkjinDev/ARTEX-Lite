@@ -100,23 +100,40 @@ func qualityFromDBFinding(f *db.DBFinding) Quality {
 // verification state, bound evidence count, verification note). It always emits
 // a verification line and always accounts for bound traffic, including the
 // honest "nothing bound" case, and ends with a blank line when non-empty.
-func qualityBullets(q Quality, alwaysProof bool) string {
+func qualityBullets(q Quality, alwaysProof, ko bool) string {
 	var b strings.Builder
 	// A failed lookup is not an absence: say the fields could not be read, and say
 	// nothing else. A DB error must never turn into a claim about the finding.
 	if q.Unavailable {
-		b.WriteString("- **Verification**: unknown (quality lookup failed — proof strength unavailable)\n\n")
+		if ko {
+			b.WriteString("- **검증 상태**: 알 수 없음 (품질 정보 조회 실패 — 증적 강도 확인 불가)\n\n")
+		} else {
+			b.WriteString("- **Verification**: unknown (quality lookup failed — proof strength unavailable)\n\n")
+		}
 		return b.String()
 	}
 	if q.Missing {
-		b.WriteString("- **Verification**: not assessed (no finding record — quality fields unavailable)\n\n")
+		if ko {
+			b.WriteString("- **검증 상태**: 미평가 (취약점 레코드 없음 — 품질 정보 확인 불가)\n\n")
+		} else {
+			b.WriteString("- **Verification**: not assessed (no finding record — quality fields unavailable)\n\n")
+		}
 		return b.String()
 	}
 	if q.RecordID > 0 {
-		fmt.Fprintf(&b, "- **Finding record**: #%d\n", q.RecordID)
+		if ko {
+			fmt.Fprintf(&b, "- **취약점 레코드**: #%d\n", q.RecordID)
+		} else {
+			fmt.Fprintf(&b, "- **Finding record**: #%d\n", q.RecordID)
+		}
 	}
-	fmt.Fprintf(&b, "- **PoE level**: %d\n", q.PoE)
-	fmt.Fprintf(&b, "- **Verification**: %s\n", verificationLabel(q.Verification))
+	if ko {
+		fmt.Fprintf(&b, "- **PoE 레벨**: %d\n", q.PoE)
+		fmt.Fprintf(&b, "- **검증 상태**: %s\n", verificationLabel(q.Verification, true))
+	} else {
+		fmt.Fprintf(&b, "- **PoE level**: %d\n", q.PoE)
+		fmt.Fprintf(&b, "- **Verification**: %s\n", verificationLabel(q.Verification, false))
+	}
 	// alwaysProof is true for the task report, which has no traffic section of its own.
 	// The findings export passes false: when anything is bound its traffic section
 	// already states the count ("bindings: N"), so a bullet would be the same number
@@ -124,14 +141,26 @@ func qualityBullets(q Quality, alwaysProof bool) string {
 	// nothing when nothing is bound, and "no evidence was bound" is a finding about
 	// the finding, not a duplicate of a count.
 	if alwaysProof || q.TrafficCount == 0 {
-		if q.TrafficCount > 0 {
-			fmt.Fprintf(&b, "- **Proof**: %d bound traffic exchange(s)\n", q.TrafficCount)
+		if ko {
+			if q.TrafficCount > 0 {
+				fmt.Fprintf(&b, "- **증적 트래픽**: %d건 연결됨\n", q.TrafficCount)
+			} else {
+				b.WriteString("- **증적 트래픽**: 연결된 트래픽 증적 없음\n")
+			}
 		} else {
-			b.WriteString("- **Proof**: no bound traffic evidence\n")
+			if q.TrafficCount > 0 {
+				fmt.Fprintf(&b, "- **Proof**: %d bound traffic exchange(s)\n", q.TrafficCount)
+			} else {
+				b.WriteString("- **Proof**: no bound traffic evidence\n")
+			}
 		}
 	}
 	if note := oneLine(q.VerificationNote); note != "" {
-		fmt.Fprintf(&b, "- **Verification note**: %s\n", note)
+		if ko {
+			fmt.Fprintf(&b, "- **검증 메모**: %s\n", note)
+		} else {
+			fmt.Fprintf(&b, "- **Verification note**: %s\n", note)
+		}
 	}
 	b.WriteString("\n")
 	return b.String()
@@ -140,16 +169,24 @@ func qualityBullets(q Quality, alwaysProof bool) string {
 // qualityNarrative renders the two prose attestations, each only when it was
 // actually written — an absent one produces no heading at all, so a reader can
 // never mistake an empty field for an empty claim.
-func qualityNarrative(q Quality) string {
+func qualityNarrative(q Quality, ko bool) string {
 	if q.Missing || q.Unavailable {
 		return ""
 	}
 	var b strings.Builder
 	if s := strings.TrimSpace(q.ConfidenceRationale); s != "" {
-		fmt.Fprintf(&b, "**Confidence rationale**:\n\n%s\n\n", s)
+		if ko {
+			fmt.Fprintf(&b, "**신뢰도 근거**:\n\n%s\n\n", s)
+		} else {
+			fmt.Fprintf(&b, "**Confidence rationale**:\n\n%s\n\n", s)
+		}
 	}
 	if s := strings.TrimSpace(q.Counterevidence); s != "" {
-		fmt.Fprintf(&b, "**Counterevidence**:\n\n%s\n\n", s)
+		if ko {
+			fmt.Fprintf(&b, "**반증 자료**:\n\n%s\n\n", s)
+		} else {
+			fmt.Fprintf(&b, "**Counterevidence**:\n\n%s\n\n", s)
+		}
 	}
 	return b.String()
 }
@@ -158,9 +195,12 @@ func qualityNarrative(q Quality) string {
 // after the report was written. The task report and the findings export both call
 // it, so the two deliverables can never drift on the same claim. It sits next to
 // Quality.ReportStale so the predicate and its wording stay together.
-func staleReportNotice(stale bool) string {
+func staleReportNotice(stale, ko bool) string {
 	if !stale {
 		return ""
+	}
+	if ko {
+		return "증거가 변경되어 상세 보고서 갱신이 필요합니다.\n\n"
 	}
 	return "The evidence has changed; the detailed report needs updating.\n\n"
 }
@@ -176,16 +216,20 @@ const reportMaxReportBytes = 8 << 10
 // the body stays a section like its siblings. Nothing is rendered when the body
 // was never written.
 func detailedReport(body, heading string) string {
-	return detailedReportLimit(body, heading, reportMaxReportBytes)
+	return detailedReportLimit(body, heading, reportMaxReportBytes, false)
+}
+
+func detailedReportLocalized(body, heading string, ko bool) string {
+	return detailedReportLimit(shiftReportHeadings(body, 4), heading, reportMaxReportBytes, ko)
 }
 
 // detailedReportFull renders the same body uncapped. The findings export is the
 // canonical per-finding document, so it must never silently shorten the report.
 func detailedReportFull(body, heading string) string {
-	return detailedReportLimit(body, heading, 0)
+	return detailedReportLimit(body, heading, 0, false)
 }
 
-func detailedReportLimit(body, heading string, limit int) string {
+func detailedReportLimit(body, heading string, limit int, ko bool) string {
 	s := strings.TrimSpace(body)
 	if s == "" {
 		return ""
@@ -203,10 +247,76 @@ func detailedReportLimit(body, heading string, limit int) string {
 		if unbalancedFence(cut) {
 			cut += "\n```"
 		}
+		if ko {
+			return heading + "\n\n" + cut +
+				fmt.Sprintf("\n\n_상세 보고서가 %d KiB에서 잘렸습니다. 전체 내용은 취약점 상세 화면에서 확인하세요._\n\n", limit>>10)
+		}
 		return heading + "\n\n" + cut +
 			fmt.Sprintf("\n\n_Detailed report truncated at %d KiB; read the full text from the finding record._\n\n", limit>>10)
 	}
 	return heading + "\n\n" + s + "\n\n"
+}
+
+// shiftReportHeadings downshifts ATX Markdown headings in body so the shallowest
+// heading starts at minTargetLevel (e.g. 4 = "####"), preventing inlined detailed
+// reports from competing visually with the enclosing "### **N. [SEV] Title**"
+// finding heading. Lines inside fenced code blocks (```) are left untouched.
+func shiftReportHeadings(body string, minTargetLevel int) string {
+	s := strings.TrimSpace(body)
+	if s == "" {
+		return ""
+	}
+	lines := strings.Split(s, "\n")
+	minLevel := 0
+	inFence := false
+	for _, line := range lines {
+		trimmed := strings.TrimLeft(line, " \t")
+		if strings.HasPrefix(trimmed, "```") {
+			inFence = !inFence
+			continue
+		}
+		if inFence {
+			continue
+		}
+		if lvl := atxHeadingLevel(trimmed); lvl > 0 && (minLevel == 0 || lvl < minLevel) {
+			minLevel = lvl
+		}
+	}
+	if minLevel == 0 || minLevel >= minTargetLevel {
+		return s
+	}
+	delta := minTargetLevel - minLevel
+	inFence = false
+	for i, line := range lines {
+		trimmed := strings.TrimLeft(line, " \t")
+		if strings.HasPrefix(trimmed, "```") {
+			inFence = !inFence
+			continue
+		}
+		if inFence {
+			continue
+		}
+		if lvl := atxHeadingLevel(trimmed); lvl > 0 {
+			newLvl := lvl + delta
+			if newLvl > 6 {
+				newLvl = 6
+			}
+			prefix := line[:len(line)-len(trimmed)]
+			lines[i] = prefix + strings.Repeat("#", newLvl) + trimmed[lvl:]
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+func atxHeadingLevel(trimmed string) int {
+	n := 0
+	for n < len(trimmed) && n < 6 && trimmed[n] == '#' {
+		n++
+	}
+	if n == 0 || n >= len(trimmed) || (trimmed[n] != ' ' && trimmed[n] != '\t') {
+		return 0
+	}
+	return n
 }
 
 // unbalancedFence reports whether s ends inside an open fenced code block, i.e.
@@ -227,17 +337,32 @@ func unbalancedFence(s string) bool {
 // The five labels match the ones the web UI already shows for the same values; an
 // unrecognised value is printed verbatim instead of hidden, so a new state can
 // never silently disappear from a report.
-func verificationLabel(s string) string {
+func verificationLabel(s string, ko bool) string {
 	switch s {
 	case "", db.VerificationUnverified:
+		if ko {
+			return "미검증"
+		}
 		return "Unverified"
 	case db.VerificationVerified:
+		if ko {
+			return "검증됨"
+		}
 		return "Verified"
 	case db.VerificationBlocked:
+		if ko {
+			return "차단됨"
+		}
 		return "Blocked"
 	case db.VerificationNotAssessed:
+		if ko {
+			return "미평가"
+		}
 		return "Not assessed"
 	case db.VerificationFalsePositive:
+		if ko {
+			return "오탐"
+		}
 		return "False positive"
 	}
 	return s

@@ -12,7 +12,7 @@ import { CopyButton } from "@/components/copy-button";
 import { FindingRetestPanel } from "@/components/finding-retest-panel";
 import { FindingTrafficPanel } from "@/components/finding-traffic-panel";
 import { Markdown } from "@/components/markdown";
-import { StatusBadge } from "@/components/status-badge";
+import { StatusBadge, useStatusLabel } from "@/components/status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -65,6 +65,7 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
 function FindingDetailInner() {
   const tr = useTr();
   const ko = useLocale() === "ko";
+  const statusLabel = useStatusLabel();
   const searchParams = useSearchParams();
   const id = searchParams.get("id") ?? "";
   const contextTaskId = searchParams.get("context_task") ?? "";
@@ -301,7 +302,7 @@ function FindingDetailInner() {
                         <SelectGroup>
                           {SEVERITIES.map((sv) => (
                             <SelectItem key={sv} value={sv}>
-                              {statusMeta("severity", sv).label}
+                              {statusLabel("severity", sv)}
                             </SelectItem>
                           ))}
                         </SelectGroup>
@@ -323,7 +324,7 @@ function FindingDetailInner() {
                         <SelectGroup>
                           {FINDING_STATUSES.map((st) => (
                             <SelectItem key={st} value={st}>
-                              {statusMeta("finding", st).label}
+                              {statusLabel("finding", st)}
                             </SelectItem>
                           ))}
                         </SelectGroup>
