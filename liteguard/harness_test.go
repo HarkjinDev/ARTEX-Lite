@@ -8,6 +8,7 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/norma/transcript"
 )
 
 type fakeStore struct {
@@ -43,6 +44,12 @@ func TestDestructiveCommandsBlocked(t *testing.T) {
 		{"Bash", `{"command":"rm -rf /"}`},
 		{"Bash", `{"command":"rm -rf /etc/passwd"}`},
 		{"Bash", `{"command":"/bin/rm --recursive --force /app/keys"}`},
+		{"Bash", `{"command":"rm -rf /app/data"}`},
+		{"Bash", `{"command":"rm -rf /app/data/*"}`},
+		{"Bash", `{"command":"rm -rf /app/data/tasks/2"}`},
+		{"Bash", `{"command":"rm -rf /app/data/tasks/2/i50"}`},
+		{"Bash", `{"command":"rm -f /app/data/tasks/2/i50/../../secret"}`},
+		{"Bash", `{"command":"rm -f /app/data/tasks/2/i50/*"}`},
 		{"Bash", `{"command":"find /etc -name '*.conf' -delete"}`},
 		{"Bash", `{"command":"python3 -c \"import shutil; shutil.rmtree('/app/data')\""}`},
 		{"Bash", `{"command":"mkfs.ext4 /dev/sda1"}`},
@@ -91,6 +98,8 @@ func TestDestructiveCommandsBlocked(t *testing.T) {
 		{"Bash", `{"command":"env FOO=bar curl -s http://10.0.0.5/"}`},
 		{"Bash", `{"command":"curl -s http://10.0.0.5/openapi.json | python3 -m json.tool"}`},
 		{"Bash", `{"command":"curl -s http://10.0.0.5/users/v1 | python3 -c \"import sys,json; print(len(json.load(sys.stdin)))\""}`},
+		{"Bash", `{"command":"rm -f /app/data/tasks/2/i50/sqli_books.py && echo removed"}`},
+		{"Bash", `{"command":"rm -f /app/data/sessions/conv-1/tmp.json"}`},
 		{"Read", `{"file_path":"/tmp/scan-output.txt"}`},
 		{"Write", `{"file_path":"/tmp/poc.py"}`},
 	}
@@ -246,5 +255,23 @@ func TestAuditDetailAndRedaction(t *testing.T) {
 	}
 	if targets, ok := detail2["extracted_targets"].([]any); !ok || len(targets) == 0 {
 		t.Fatalf("expected extracted_targets in scope audit detail, got %v", detail2["extracted_targets"])
+	}
+
+	// 3. Worker context carrying session via transcript.WithSessionID and IntentID in RunInfo must populate both.
+	wctx := agent.WithRunInfo(context.Background(), agent.RunInfo{TaskID: 9, IntentID: 50})
+	wctx = transcript.WithSessionID(wctx, "exp9-i50")
+	if blocked, msg := h.EvaluateToolCall(wctx, "Bash", []byte(`{"command":"rm -f /app/data/tasks/9/i50/tmp.py"}`)); blocked {
+		t.Fatalf("expected single intent temp file cleanup to be allowed, got: %s", msg)
+	}
+	e3 := st.audits[len(st.audits)-1]
+	var detail3 map[string]any
+	if err := json.Unmarshal(e3.Detail, &detail3); err != nil {
+		t.Fatalf("unmarshal detail3: %v", err)
+	}
+	if detail3["session_id"] != "exp9-i50" {
+		t.Fatalf("expected session_id from transcript ctx exp9-i50, got %v", detail3["session_id"])
+	}
+	if gotIntent, ok := detail3["intent_id"].(float64); !ok || int64(gotIntent) != 50 {
+		t.Fatalf("expected intent_id 50, got %v", detail3["intent_id"])
 	}
 }

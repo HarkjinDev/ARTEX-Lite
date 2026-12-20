@@ -39,6 +39,11 @@ function strListField(detail: Record<string, unknown> | undefined, key: string):
   return v.filter((x): x is string => typeof x === "string" && x.trim() !== "");
 }
 
+function numField(detail: Record<string, unknown> | undefined, key: string): number {
+  const v = detail?.[key];
+  return typeof v === "number" && Number.isFinite(v) ? v : 0;
+}
+
 function CopyCodeBlock({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = React.useState(false);
 
@@ -54,7 +59,7 @@ function CopyCodeBlock({ label, value }: { label: string; value: string }) {
 
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center gap-2">
         <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
         <Button type="button" size="xs" variant="ghost" className="h-6 px-1.5 text-xs" onClick={() => void copy()}>
           {copied ? <CheckIcon className="size-3 text-emerald-600" /> : <CopyIcon className="size-3" />}
@@ -77,6 +82,7 @@ function AuditDetailPanel({ row, fixedTaskId }: { row: GuardrailAuditEntry; fixe
   const rawInput = strField(detail, "input");
   const matchedSnippet = strField(detail, "matched_snippet");
   const sessionId = strField(detail, "session_id");
+  const intentId = numField(detail, "intent_id");
   const mcpServer = strField(detail, "mcp_server");
   const extractedTargets = strListField(detail, "extracted_targets");
 
@@ -87,6 +93,7 @@ function AuditDetailPanel({ row, fixedTaskId }: { row: GuardrailAuditEntry; fixe
     "input",
     "matched_snippet",
     "session_id",
+    "intent_id",
     "mcp_server",
     "extracted_targets",
   ]);
@@ -104,7 +111,7 @@ function AuditDetailPanel({ row, fixedTaskId }: { row: GuardrailAuditEntry; fixe
     hasExtraJson;
 
   return (
-    <div className="space-y-3 bg-muted/30 px-4 py-3 text-xs">
+    <div className="sticky left-0 w-full max-w-[calc(100vw-4rem)] space-y-3 bg-muted/30 px-4 py-3 text-xs md:max-w-[calc(100vw-22rem)]">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-muted-foreground">
         <span>
           <strong className="font-medium text-foreground">Event:</strong> #{row.id}
@@ -117,6 +124,12 @@ function AuditDetailPanel({ row, fixedTaskId }: { row: GuardrailAuditEntry; fixe
             Task #{row.task_id}
             <ExternalLinkIcon className="size-3" />
           </Link>
+        )}
+        {intentId > 0 && (
+          <span>
+            <strong className="font-medium text-foreground">Intent:</strong>{" "}
+            <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">#{intentId}</code>
+          </span>
         )}
         {sessionId && (
           <span>

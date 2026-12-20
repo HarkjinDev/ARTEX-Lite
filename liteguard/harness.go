@@ -21,6 +21,7 @@ import (
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/intercept"
 	"github.com/Autumn-27/artex/llmrec"
+	"github.com/Autumn-27/norma/transcript"
 )
 
 // Rule IDs recorded in guardrail_audit.
@@ -106,6 +107,12 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 		}
 	}
 
+	sessionID := strings.TrimSpace(run.SessionID)
+	if sessionID == "" {
+		sessionID = strings.TrimSpace(transcript.SessionIDFrom(ctx))
+	}
+	intentID := run.IntentID
+
 	effTool, effInput := unwrapExtraTool(toolName, input)
 	mcpServer, isMCP := parseMCPServer(effTool)
 	category := "tool"
@@ -121,7 +128,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 		h.audit(db.GuardrailAuditEntry{
 			TaskID: taskID, AgentLane: lane, Category: "policy", Action: "block",
 			RuleID: "HARD_POLICY_ERROR", ToolName: effTool, Target: basePreview, Reason: reason,
-			Detail: buildAuditDetail(effTool, effInput, run.SessionID, mcpServer, "", nil),
+			Detail: buildAuditDetail(effTool, effInput, sessionID, intentID, mcpServer, "", nil),
 		})
 		return true, formatBlockMessage("HARD_POLICY_ERROR", reason)
 	}
@@ -131,7 +138,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 		h.audit(db.GuardrailAuditEntry{
 			TaskID: taskID, AgentLane: lane, Category: category, Action: "block",
 			RuleID: ruleID, ToolName: effTool, Target: basePreview, Reason: reason,
-			Detail: buildAuditDetail(effTool, effInput, run.SessionID, mcpServer, snippet, nil),
+			Detail: buildAuditDetail(effTool, effInput, sessionID, intentID, mcpServer, snippet, nil),
 		})
 		return true, formatBlockMessage(ruleID, reason)
 	}
@@ -143,7 +150,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 			h.audit(db.GuardrailAuditEntry{
 				TaskID: taskID, AgentLane: lane, Category: category, Action: "block",
 				RuleID: RulePolicyToolBlocked, ToolName: effTool, Target: basePreview, Reason: reason,
-				Detail: buildAuditDetail(effTool, effInput, run.SessionID, mcpServer, "", nil),
+				Detail: buildAuditDetail(effTool, effInput, sessionID, intentID, mcpServer, "", nil),
 			})
 			return true, formatBlockMessage(RulePolicyToolBlocked, reason)
 		}
@@ -155,7 +162,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 				h.audit(db.GuardrailAuditEntry{
 					TaskID: taskID, AgentLane: lane, Category: "mcp", Action: "block",
 					RuleID: RulePolicyMCPBlocked, ToolName: effTool, Target: mcpServer, Reason: reason,
-					Detail: buildAuditDetail(effTool, effInput, run.SessionID, mcpServer, "", nil),
+					Detail: buildAuditDetail(effTool, effInput, sessionID, intentID, mcpServer, "", nil),
 				})
 				return true, formatBlockMessage(RulePolicyMCPBlocked, reason)
 			}
@@ -171,7 +178,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 			h.audit(db.GuardrailAuditEntry{
 				TaskID: taskID, AgentLane: lane, Category: "scope", Action: "block",
 				RuleID: RuleHardScopeEmpty, ToolName: effTool, Target: formatTargets(targets), Reason: reason,
-				Detail: buildAuditDetail(effTool, effInput, run.SessionID, mcpServer, "", targets),
+				Detail: buildAuditDetail(effTool, effInput, sessionID, intentID, mcpServer, "", targets),
 			})
 			return true, formatBlockMessage(RuleHardScopeEmpty, reason)
 		}
@@ -179,7 +186,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 			h.audit(db.GuardrailAuditEntry{
 				TaskID: taskID, AgentLane: lane, Category: "scope", Action: "block",
 				RuleID: ruleID, ToolName: effTool, Target: violated, Reason: reason,
-				Detail: buildAuditDetail(effTool, effInput, run.SessionID, mcpServer, "", targets),
+				Detail: buildAuditDetail(effTool, effInput, sessionID, intentID, mcpServer, "", targets),
 			})
 			return true, formatBlockMessage(ruleID, reason)
 		}
@@ -187,7 +194,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 			TaskID: taskID, AgentLane: lane, Category: category, Action: "allow",
 			RuleID: RuleScopeAllow, ToolName: effTool, Target: formatTargets(targets),
 			Reason: "target within authorized TaskScope",
-			Detail: buildAuditDetail(effTool, effInput, run.SessionID, mcpServer, "", targets),
+			Detail: buildAuditDetail(effTool, effInput, sessionID, intentID, mcpServer, "", targets),
 		})
 		return false, ""
 	}
@@ -203,7 +210,7 @@ func (h *Harness) EvaluateToolCall(ctx context.Context, toolName string, input [
 		TaskID: taskID, AgentLane: lane, Category: category, Action: "allow",
 		RuleID: ruleID, ToolName: effTool, Target: target,
 		Reason: "allowed by ARTEX Lite harness",
-		Detail: buildAuditDetail(effTool, effInput, run.SessionID, mcpServer, "", nil),
+		Detail: buildAuditDetail(effTool, effInput, sessionID, intentID, mcpServer, "", nil),
 	})
 	return false, ""
 }
@@ -295,7 +302,7 @@ type destructiveRule struct {
 
 var destructivePatterns = []destructiveRule{
 	{
-		pattern: regexp.MustCompile(`(?i)(?:^|[;&|(\s])(?:\\|/bin/|/usr/bin/)?rm\s+(?:(?:-[a-zA-Z]*[rf][a-zA-Z]*|--recursive|--force|--no-preserve-root)\s+)+(?:/(?:\s|$|\*|(?:etc|bin|sbin|usr|var|boot|lib|lib64|sys|proc|dev|root|app/keys|app/data|app/artex)\b))`),
+		pattern: regexp.MustCompile(`(?i)(?:^|[;&|(\s])(?:\\|/bin/|/usr/bin/)?rm\s+(?:(?:-[a-zA-Z]*[rf][a-zA-Z]*|--recursive|--force|--no-preserve-root)\s+)+(?:/(?:\s|$|\*|(?:etc|bin|sbin|usr|var|boot|lib|lib64|sys|proc|dev|root|app/keys|app/artex)\b))`),
 		reason:  "destructive recursive deletion targeting root, critical system path, or ARTEX runtime data",
 	},
 	{
@@ -411,10 +418,59 @@ func matchDestructiveDetail(toolName string, input []byte) (string, string, stri
 			return RuleHardDestructiveCmd, r.reason, strings.TrimSpace(m), true
 		}
 	}
+	if snippet, blocked := matchAppDataDeletion(cmd); blocked {
+		return RuleHardDestructiveCmd, "destructive deletion of ARTEX runtime data (/app/data) is forbidden", snippet, true
+	}
 	if snippet, blocked := matchRemoteInterpreterPipe(cmd); blocked {
 		return RuleHardDestructiveCmd, "remote script pipe execution (curl/wget | python/perl/ruby) is forbidden", snippet, true
 	}
 	return "", "", "", false
+}
+
+var (
+	reRmAppData          = regexp.MustCompile(`(?i)(?:^|[;&|(\s])((?:\\|/bin/|/usr/bin/)?rm\s+((?:-[a-zA-Z]+|--(?:recursive|force|no-preserve-root)\s*)+)\s+([^\n;&|]+))`)
+	reSafeTaskFileInData = regexp.MustCompile(`^/app/data/(?:tasks/\d+/i\d+|sessions/[A-Za-z0-9._-]+)/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+$`)
+)
+
+// matchAppDataDeletion blocks deleting /app/data root, /app/data/*, /app/data/tasks,
+// or any recursive deletion under /app/data, while allowing a worker to clean up an
+// individual temporary file inside its own intent/session directory via non-recursive `rm -f`.
+func matchAppDataDeletion(cmd string) (string, bool) {
+	matches := reRmAppData.FindAllStringSubmatch(cmd, -1)
+	for _, m := range matches {
+		if len(m) < 4 {
+			continue
+		}
+		full := strings.TrimSpace(m[1])
+		flags := strings.ToLower(m[2])
+		argsStr := m[3]
+		if !strings.Contains(argsStr, "/app/data") {
+			continue
+		}
+		isRecursive := strings.Contains(flags, "--recursive")
+		if !isRecursive {
+			for _, tok := range strings.Fields(flags) {
+				if strings.HasPrefix(tok, "-") && !strings.HasPrefix(tok, "--") && strings.ContainsAny(tok, "rR") {
+					isRecursive = true
+					break
+				}
+			}
+		}
+		for _, tok := range strings.Fields(argsStr) {
+			raw := strings.Trim(tok, `"'`)
+			if !strings.HasPrefix(raw, "/app/data") {
+				continue
+			}
+			// Always block recursive deletion, path traversal, globs, or anything outside a concrete intent/session file.
+			if isRecursive || strings.Contains(raw, "..") || strings.ContainsAny(raw, "*?[") {
+				return full, true
+			}
+			if !reSafeTaskFileInData.MatchString(raw) {
+				return full, true
+			}
+		}
+	}
+	return "", false
 }
 
 func extractCommandText(toolName string, input []byte) string {
@@ -506,10 +562,13 @@ func targetPreview(toolName string, input []byte, mcpServer string) string {
 	return ""
 }
 
-func buildAuditDetail(toolName string, input []byte, sessionID, mcpServer, matchedSnippet string, targets []intercept.Target) json.RawMessage {
+func buildAuditDetail(toolName string, input []byte, sessionID string, intentID int64, mcpServer, matchedSnippet string, targets []intercept.Target) json.RawMessage {
 	m := map[string]any{}
 	if s := strings.TrimSpace(sessionID); s != "" {
 		m["session_id"] = s
+	}
+	if intentID > 0 {
+		m["intent_id"] = intentID
 	}
 	if mcpServer != "" {
 		m["mcp_server"] = mcpServer
