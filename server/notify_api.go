@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -513,6 +514,16 @@ func (s *Server) notifyListDeliveries(w http.ResponseWriter, r *http.Request) {
 		out = append(out, toNotifyDeliveryDTO(dl))
 	}
 	writeJSON(w, 200, map[string]any{"deliveries": out, "total": total, "page": page, "page_size": pageSize})
+}
+
+// queryInt reads an int query param with a default fallback.
+func queryInt(r *http.Request, key string, def int) int {
+	if v := r.URL.Query().Get(key); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			return n
+		}
+	}
+	return def
 }
 
 func (s *Server) notifyRetryDelivery(w http.ResponseWriter, r *http.Request) {
