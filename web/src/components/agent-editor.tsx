@@ -2,16 +2,16 @@
 
 import * as React from "react";
 import { toast } from "sonner";
-import { EyeIcon, GitCompareIcon, InfoIcon, PencilIcon, RotateCcwIcon, SaveIcon, Trash2Icon, XIcon } from "lucide-react";
+import { ChevronRightIcon, EyeIcon, GitCompareIcon, InfoIcon, PencilIcon, RotateCcwIcon, SaveIcon, Trash2Icon, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
-import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -57,16 +57,6 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   const [llmProfiles, setLlmProfiles] = React.useState<NonNullable<AgentDetail["llm_profiles"]>>([]);
   const [webSearch, setWebSearch] = React.useState(false);
   const [interactiveShell, setInteractiveShell] = React.useState(false);
-  const [wrapup, setWrapup] = React.useState("");
-  const [wrapupDefault, setWrapupDefault] = React.useState("");
-  const [wrapupTurns, setWrapupTurns] = React.useState("0");
-  const [wrapupTurnsDefault, setWrapupTurnsDefault] = React.useState(5);
-  // task-level timeout wrap-up prompt (worker/planner only)
-  const [ttSupported, setTtSupported] = React.useState(false);
-  const [ttWrapup, setTtWrapup] = React.useState("");
-  const [ttWrapupDefault, setTtWrapupDefault] = React.useState("");
-  const [ttTurns, setTtTurns] = React.useState("0");
-  const [ttTurnsDefault, setTtTurnsDefault] = React.useState(5);
   const [settings, setSettings] = React.useState<Settings | null>(null);
 
   React.useEffect(() => {
@@ -95,15 +85,6 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
         setLlmProfiles(d.llm_profiles ?? []);
         setWebSearch(!!d.agent?.web_search);
         setInteractiveShell(!!d.agent?.interactive_shell);
-        setWrapup(d.wrapup_prompt ?? "");
-        setWrapupDefault(d.wrapup_default ?? "");
-        setWrapupTurns(String(d.wrapup_max_turns ?? 0));
-        setWrapupTurnsDefault(d.wrapup_max_turns_default ?? 5);
-        setTtSupported(!!d.task_timeout_wrapup_supported);
-        setTtWrapup(d.task_timeout_wrapup_prompt ?? "");
-        setTtWrapupDefault(d.task_timeout_wrapup_default ?? "");
-        setTtTurns(String(d.task_timeout_wrapup_max_turns ?? 0));
-        setTtTurnsDefault(d.task_timeout_wrapup_max_turns_default ?? 5);
       })
       .catch(() => setDetail(null))
       .finally(() => setLoaded(true));
@@ -134,44 +115,6 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
     try {
       const r = await api.resetAgentPrompt(agentKey);
       toast.success(`Restored to built-in default (v${r.version})`);
-      reload();
-    } catch (e) {
-      toast.error("Restore failed: " + (e as Error).message);
-    }
-  }
-  async function saveWrapup() {
-    try {
-      const turns = Math.max(0, Math.floor(Number(wrapupTurns) || 0));
-      await api.saveAgentWrapup(agentKey, wrapup, turns);
-      toast.success(wrapup.trim() || turns > 0 ? "Wrap-up config saved (takes effect on the next run)" : "Cleared; the built-in default will be used");
-      reload();
-    } catch (e) {
-      toast.error("Save failed: " + (e as Error).message);
-    }
-  }
-  async function resetWrapup() {
-    try {
-      await api.resetAgentWrapup(agentKey);
-      toast.success("Restored to built-in default");
-      reload();
-    } catch (e) {
-      toast.error("Restore failed: " + (e as Error).message);
-    }
-  }
-  async function saveTaskTimeoutWrapup() {
-    try {
-      const turns = Math.max(0, Math.floor(Number(ttTurns) || 0));
-      await api.saveAgentTaskTimeoutWrapup(agentKey, ttWrapup, turns);
-      toast.success("Task timeout wrap-up config saved (takes effect on the next run)");
-      reload();
-    } catch (e) {
-      toast.error("Save failed: " + (e as Error).message);
-    }
-  }
-  async function resetTaskTimeoutWrapup() {
-    try {
-      await api.resetAgentTaskTimeoutWrapup(agentKey);
-      toast.success("Restored to built-in default");
       reload();
     } catch (e) {
       toast.error("Restore failed: " + (e as Error).message);
@@ -271,7 +214,6 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
     <Tabs defaultValue="prompt" className="flex min-h-0 flex-1 flex-col">
       <TabsList className="mx-4 mt-2 w-fit">
         <TabsTrigger value="prompt">Config & Prompt</TabsTrigger>
-        <TabsTrigger value="wrapup">Wrap-up Prompt</TabsTrigger>
         <TabsTrigger value="mcp">MCP</TabsTrigger>
         <TabsTrigger value="skill">Skill</TabsTrigger>
         <TabsTrigger value="tools">Tools</TabsTrigger>
@@ -281,128 +223,132 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
       {/* config + prompt */}
       <TabsContent value="prompt" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         <div className="grid gap-4">
-          {(showLLM || showConfig || showWebSearch || showInteractiveShell) && (
-            <div className="grid gap-3 rounded-md border p-3">
-              {showLLM && (
-                <div className="grid gap-1.5">
-                  <Label htmlFor="llm-profile" className="text-xs">Default model (LLM profile)</Label>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Select value={llmProfileId || "__follow__"} onValueChange={(v) => setLlmProfileId(v === "__follow__" ? "" : v)}>
-                      <SelectTrigger id="llm-profile" className="h-8 w-72">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__follow__">Follow task / globally active profile</SelectItem>
-                        {llmProfiles.map((p) => (
-                          <SelectItem key={p.id} value={String(p.id)}>
-                            {p.name} ({p.model}){p.is_default ? " · default" : ""}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <span className="text-muted-foreground max-w-md text-xs">
-                      Bind a fixed LLM profile to this Agent (click "Save config" to apply). Priority: Agent binding &gt; task/session override &gt; global active.
-                    </span>
-                  </div>
+          <div className="grid gap-3 rounded-md border p-3">
+            {showLLM && (
+              <div className="grid gap-1.5">
+                <Label htmlFor="llm-profile" className="text-xs">Default model (LLM profile)</Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Select value={llmProfileId || "__follow__"} onValueChange={(v) => setLlmProfileId(v === "__follow__" ? "" : v)}>
+                    <SelectTrigger id="llm-profile" className="h-8 w-72">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__follow__">Follow task / globally active profile</SelectItem>
+                      {llmProfiles.map((p) => (
+                        <SelectItem key={p.id} value={String(p.id)}>
+                          {p.name} ({p.model}){p.is_default ? " · default" : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button size="sm" variant="outline" onClick={saveConfig}>
+                    <SaveIcon /> Save config
+                  </Button>
                 </div>
-              )}
-              <div className="flex flex-wrap items-end gap-3">
-                {showConfig && (
-                  <>
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="max-turns" className="text-xs">Max loop turns (0 = unlimited)</Label>
-                      <Input id="max-turns" type="number" min={0} className="h-8 w-32"
-                        value={maxTurns} onChange={(e) => setMaxTurns(e.target.value)} />
-                    </div>
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="run-seconds" className="text-xs">Run duration (seconds, 0 = unlimited)</Label>
-                      <Input id="run-seconds" type="number" min={0} className="h-8 w-32"
-                        value={runSecs} onChange={(e) => setRunSecs(e.target.value)} />
-                    </div>
-                  </>
-                )}
-                <Button size="sm" variant="outline" onClick={saveConfig}>
-                  <SaveIcon /> Save config
-                </Button>
+                <p className="text-muted-foreground text-xs">
+                  Bind a fixed LLM profile to this Agent. Priority: Agent binding &gt; task/session override &gt; global active.
+                </p>
               </div>
-              {showWebSearch && (
-                <div className="flex items-center gap-3 border-t pt-3">
-                  <Switch
-                    id="web-search"
-                    checked={webSearch}
-                    disabled={!webSearchGlobalOn}
-                    onCheckedChange={setWebSearch}
-                  />
-                  <div className="grid gap-0.5">
-                    <Label htmlFor="web-search" className="text-sm">Web search</Label>
-                    <span className="text-muted-foreground text-xs">
-                      {webSearchGlobalOn
-                        ? "Once enabled for this Agent (click Save above to apply), web_search can search the internet"
-                        : "Enable web search in System settings and configure a backend before enabling it here"}
-                    </span>
-                  </div>
-                </div>
-              )}
-              {showInteractiveShell && (
-                <div className="flex items-center gap-3 border-t pt-3">
-                  <Switch
-                    id="interactive-shell"
-                    checked={interactiveShell}
-                    onCheckedChange={setInteractiveShell}
-                  />
-                  <div className="grid gap-0.5">
-                    <Label htmlFor="interactive-shell" className="text-sm">Interactive shell</Label>
-                    <span className="text-muted-foreground text-xs">
-                      Once enabled for this Agent (click Save above to apply), persistent PTY session tools (shell_open/send/read/close/list) can drive interactive programs such as msfconsole/ssh/REPL
-                    </span>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+            )}
 
-          <div className="grid gap-2">
-            <Label className="text-muted-foreground text-xs">Variables (click to insert a placeholder; replaced with runtime data when rendered)</Label>
-            <div className="flex flex-wrap gap-2">
-              {variables.map((v) => (
-                <Tooltip key={v.name}>
-                  <TooltipTrigger asChild>
-                    <button type="button" onClick={() => setPrompt((p) => `${p}{{.${v.name}}}`)}
-                      className="hover:bg-muted inline-flex items-center gap-1 rounded-md border bg-muted/40 px-2 py-1 font-mono text-xs">
-                      {`{{.${v.name}}}`}
-                      <Badge variant="secondary" className="px-1 py-0 text-[10px]">{v.source}</Badge>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent className="max-w-xs">
-                    <p className="font-medium">{v.description}</p>
-                    <p className="text-muted-foreground mt-1">Example: {v.example}</p>
-                  </TooltipContent>
-                </Tooltip>
-              ))}
-              {variables.length === 0 && <span className="text-muted-foreground text-xs">(no variables)</span>}
-            </div>
+            {(showConfig || showWebSearch || showInteractiveShell) && (
+              <Collapsible>
+                <CollapsibleTrigger className="group flex w-full items-center gap-2 border-t pt-3 text-xs font-medium">
+                  <ChevronRightIcon className="text-muted-foreground size-3.5 transition-transform group-data-[state=open]:rotate-90" />
+                  Advanced settings
+                  <span className="text-muted-foreground ml-auto font-normal">
+                    {[
+                      showConfig ? "Max turns · Duration" : "",
+                      showWebSearch ? "Web search" : "",
+                      showInteractiveShell ? "Interactive shell" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="grid gap-3 pt-3">
+                  {showConfig && (
+                    <div className="flex flex-wrap items-end gap-3">
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="max-turns" className="text-xs">Max loop turns (0 = unlimited)</Label>
+                        <Input
+                          id="max-turns"
+                          type="number"
+                          min={0}
+                          className="h-8 w-32"
+                          value={maxTurns}
+                          onChange={(e) => setMaxTurns(e.target.value)}
+                        />
+                      </div>
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="run-seconds" className="text-xs">Run duration (seconds, 0 = unlimited)</Label>
+                        <Input
+                          id="run-seconds"
+                          type="number"
+                          min={0}
+                          className="h-8 w-32"
+                          value={runSecs}
+                          onChange={(e) => setRunSecs(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  )}
+                  {showWebSearch && (
+                    <div className="flex items-center gap-3 border-t pt-3">
+                      <Switch
+                        id="web-search"
+                        checked={webSearch}
+                        disabled={!webSearchGlobalOn}
+                        onCheckedChange={setWebSearch}
+                      />
+                      <div className="grid gap-0.5">
+                        <Label htmlFor="web-search" className="text-sm">Web search</Label>
+                        <span className="text-muted-foreground text-xs">
+                          {webSearchGlobalOn
+                            ? "Allow this Agent to use web_search (click Save config below to apply)"
+                            : "Enable Web Search in System Settings > Advanced settings first"}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  {showInteractiveShell && (
+                    <div className="flex items-center gap-3 border-t pt-3">
+                      <Switch
+                        id="interactive-shell"
+                        checked={interactiveShell}
+                        onCheckedChange={setInteractiveShell}
+                      />
+                      <div className="grid gap-0.5">
+                        <Label htmlFor="interactive-shell" className="text-sm">Interactive shell</Label>
+                        <span className="text-muted-foreground text-xs">
+                          Allow persistent PTY session tools (shell_open/send/read/close/list) for interactive tools such as ssh or REPLs
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex justify-end border-t pt-3">
+                    <Button size="sm" variant="outline" onClick={saveConfig}>
+                      <SaveIcon /> Save config
+                    </Button>
+                  </div>
+                </CollapsibleContent>
+              </Collapsible>
+            )}
           </div>
 
-          <Textarea className="font-mono text-xs" rows={16} value={prompt}
-            placeholder="Leave empty to use the built-in default prompt" onChange={(e) => setPrompt(e.target.value)} />
+          <div className="grid gap-2">
+            <Label htmlFor="agent-system-prompt" className="text-xs">System prompt</Label>
+            <Textarea
+              id="agent-system-prompt"
+              className="font-mono text-xs"
+              rows={16}
+              value={prompt}
+              placeholder="Leave empty to use the built-in default prompt"
+              onChange={(e) => setPrompt(e.target.value)}
+            />
+          </div>
 
           <div className="flex flex-wrap gap-2">
-            <Dialog>
-              <DialogTrigger asChild>
-                <Button variant="outline" size="sm" onClick={doPreview}>
-                  <EyeIcon /> Render preview
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-2xl">
-                <DialogHeader>
-                  <DialogTitle>Render preview</DialogTitle>
-                  <DialogDescription>All {`{{.Var}}`} have been replaced by the backend with sample values.</DialogDescription>
-                </DialogHeader>
-                <div className="max-h-[60vh] overflow-auto rounded-md border bg-muted/30 p-3">
-                  <Markdown text={preview} />
-                </div>
-              </DialogContent>
-            </Dialog>
             <Button size="sm" onClick={savePrompt}>
               <SaveIcon /> Save as new version
             </Button>
@@ -411,36 +357,96 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
             </Button>
           </div>
 
-
-          <Separator />
-          <div className="grid gap-2">
-            <Label className="text-muted-foreground text-xs">Version history</Label>
-            <ul className="grid gap-1">
-              {versions.map((ver, i) => (
-                <li key={ver.version} className="flex items-center gap-2 rounded-md px-1 py-0.5 text-xs hover:bg-muted/50">
-                  <span className="font-mono shrink-0">v{ver.version}</span>
-                  {i === 0 && <Badge variant="secondary" className="px-1.5 py-0 shrink-0">Current</Badge>}
-                  <span className="text-muted-foreground truncate flex-1">{ver.note}</span>
-                  {ver.ts && (
-                    <span className="text-muted-foreground/60 shrink-0 tabular-nums">
-                      {new Date(ver.ts).toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}
-                    </span>
-                  )}
-                  <Button variant="ghost" size="icon-sm" className="size-6 shrink-0" onClick={() => setViewVer(ver)}>
-                    <EyeIcon className="size-3" />
-                  </Button>
-                  {i > 0 && versions[0] && (
-                    <Button variant="ghost" size="icon-sm" className="size-6 shrink-0" onClick={() => setDiffVer(ver)}>
-                      <GitCompareIcon className="size-3" />
+          <Collapsible>
+            <CollapsibleTrigger className="group flex w-full items-center gap-2 border-t pt-3 text-xs font-medium">
+              <ChevronRightIcon className="text-muted-foreground size-3.5 transition-transform group-data-[state=open]:rotate-90" />
+              Variables &amp; Preview
+              <span className="text-muted-foreground ml-auto font-normal">
+                {variables.length} variable{variables.length === 1 ? "" : "s"} · Render preview
+              </span>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="grid gap-3 pt-3">
+              <div className="grid gap-2">
+                <Label className="text-muted-foreground text-xs">Variables (click to insert a placeholder; replaced with runtime data when rendered)</Label>
+                <div className="flex flex-wrap gap-2">
+                  {variables.map((v) => (
+                    <Tooltip key={v.name}>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={() => setPrompt((p) => `${p}{{.${v.name}}}`)}
+                          className="hover:bg-muted inline-flex items-center gap-1 rounded-md border bg-muted/40 px-2 py-1 font-mono text-xs"
+                        >
+                          {`{{.${v.name}}}`}
+                          <Badge variant="secondary" className="px-1 py-0 text-[10px]">{v.source}</Badge>
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-xs">
+                        <p className="font-medium">{v.description}</p>
+                        <p className="text-muted-foreground mt-1">Example: {v.example}</p>
+                      </TooltipContent>
+                    </Tooltip>
+                  ))}
+                  {variables.length === 0 && <span className="text-muted-foreground text-xs">(no variables)</span>}
+                </div>
+              </div>
+              <div>
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <Button variant="outline" size="sm" onClick={doPreview}>
+                      <EyeIcon /> Render preview
                     </Button>
-                  )}
-                </li>
-              ))}
-              {versions.length === 0 && (
-                <li className="text-muted-foreground text-xs">(no saved versions; using the built-in default)</li>
-              )}
-            </ul>
-          </div>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-2xl">
+                    <DialogHeader>
+                      <DialogTitle>Render preview</DialogTitle>
+                      <DialogDescription>All {`{{.Var}}`} have been replaced by the backend with sample values.</DialogDescription>
+                    </DialogHeader>
+                    <div className="max-h-[60vh] overflow-auto rounded-md border bg-muted/30 p-3">
+                      <Markdown text={preview} />
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
+
+          <Collapsible>
+            <CollapsibleTrigger className="group flex w-full items-center gap-2 border-t pt-3 text-xs font-medium">
+              <ChevronRightIcon className="text-muted-foreground size-3.5 transition-transform group-data-[state=open]:rotate-90" />
+              Version history
+              <span className="text-muted-foreground ml-auto font-normal">
+                {versions.length} version{versions.length === 1 ? "" : "s"}
+              </span>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pt-3">
+              <ul className="grid gap-1">
+                {versions.map((ver, i) => (
+                  <li key={ver.version} className="flex items-center gap-2 rounded-md px-1 py-0.5 text-xs hover:bg-muted/50">
+                    <span className="font-mono shrink-0">v{ver.version}</span>
+                    {i === 0 && <Badge variant="secondary" className="px-1.5 py-0 shrink-0">Current</Badge>}
+                    <span className="text-muted-foreground truncate flex-1">{ver.note}</span>
+                    {ver.ts && (
+                      <span className="text-muted-foreground/60 shrink-0 tabular-nums">
+                        {new Date(ver.ts).toLocaleString("en-US", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })}
+                      </span>
+                    )}
+                    <Button variant="ghost" size="icon-sm" className="size-6 shrink-0" onClick={() => setViewVer(ver)}>
+                      <EyeIcon className="size-3" />
+                    </Button>
+                    {i > 0 && versions[0] && (
+                      <Button variant="ghost" size="icon-sm" className="size-6 shrink-0" onClick={() => setDiffVer(ver)}>
+                        <GitCompareIcon className="size-3" />
+                      </Button>
+                    )}
+                  </li>
+                ))}
+                {versions.length === 0 && (
+                  <li className="text-muted-foreground text-xs">(no saved versions; using the built-in default)</li>
+                )}
+              </ul>
+            </CollapsibleContent>
+          </Collapsible>
 
           {/* view-version dialog */}
           <Dialog open={!!viewVer} onOpenChange={(o) => { if (!o) setViewVer(null); }}>
@@ -456,7 +462,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                   {viewVer?.note || "(no note)"}
                   {viewVer?.ts && (
                     <span className="ml-2 text-muted-foreground/60">
-                      {new Date(viewVer.ts).toLocaleString("zh-CN")}
+                      {new Date(viewVer.ts).toLocaleString("en-US")}
                     </span>
                   )}
                 </DialogDescription>
@@ -496,97 +502,6 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
               <DiffView oldText={diffVer?.template_text ?? ""} newText={versions[0]?.template_text ?? ""} />
             </DialogContent>
           </Dialog>
-        </div>
-      </TabsContent>
-
-      {/* wrap-up prompt */}
-      <TabsContent value="wrapup" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        <div className="grid gap-3">
-          <p className="text-muted-foreground text-xs leading-relaxed">
-            When this Agent is terminated due to <b>timeout</b> or <b>exhausted turns</b>, the system injects this "wrap-up prompt" for one wrap-up round:
-            It first writes back anything identified but not yet stored, then outputs a one-line summary (to avoid an abrupt ending). Leave empty to use the built-in default.
-          </p>
-          <div className="flex items-center gap-2">
-            <Label className="text-xs">Wrap-up prompt body</Label>
-            {wrapup.trim() ? (
-              <Badge variant="secondary" className="px-1.5 py-0">Custom</Badge>
-            ) : (
-              <Badge variant="outline" className="px-1.5 py-0">Using built-in default</Badge>
-            )}
-          </div>
-          <Textarea
-            className="font-mono text-xs"
-            rows={10}
-            value={wrapup}
-            placeholder={wrapupDefault || "Leave empty to use the built-in default wrap-up prompt"}
-            onChange={(e) => setWrapup(e.target.value)}
-          />
-          <div className="grid gap-1.5">
-            <Label htmlFor="wrapup-turns" className="text-xs">
-              Wrap-up turns (max turns for the wrap-up phase itself; 0 = built-in default of {wrapupTurnsDefault} turns)
-            </Label>
-            <Input id="wrapup-turns" type="number" min={0} className="h-8 w-32"
-              value={wrapupTurns} onChange={(e) => setWrapupTurns(e.target.value)} />
-          </div>
-          <div className="flex gap-2">
-            <Button size="sm" onClick={saveWrapup}>Save</Button>
-            <Button size="sm" variant="outline" onClick={resetWrapup}>Restore default</Button>
-          </div>
-          {wrapupDefault && (
-            <>
-              <Separator />
-              <div className="grid gap-1.5">
-                <Label className="text-muted-foreground text-xs">Built-in default (read-only, for reference)</Label>
-                <pre className="text-muted-foreground max-h-40 overflow-y-auto rounded-md border bg-muted/30 p-2 text-xs whitespace-pre-wrap">
-                  {wrapupDefault}
-                </pre>
-              </div>
-            </>
-          )}
-
-          {ttSupported && (
-            <>
-              <Separator className="my-2" />
-              <p className="text-muted-foreground text-xs leading-relaxed">
-                <b>Task timeout wrap-up</b> (<b>separate</b> from the per-run wrap-up above): injected when the <b>entire task</b> hits its timeout cap and is about to end.
-                Its semantics are often the opposite of per-run (e.g. planner: per-run says "don't stop, keep planning", task timeout says "time's up, stop and make the final call"). Leave empty to use the built-in default.
-              </p>
-              <div className="flex items-center gap-2">
-                <Label className="text-xs">Task timeout wrap-up prompt body</Label>
-                {ttWrapup.trim() ? (
-                  <Badge variant="secondary" className="px-1.5 py-0">Custom</Badge>
-                ) : (
-                  <Badge variant="outline" className="px-1.5 py-0">Using built-in default</Badge>
-                )}
-              </div>
-              <Textarea
-                className="font-mono text-xs"
-                rows={10}
-                value={ttWrapup}
-                placeholder={ttWrapupDefault || "Leave empty to use the built-in default task timeout wrap-up prompt"}
-                onChange={(e) => setTtWrapup(e.target.value)}
-              />
-              <div className="grid gap-1.5">
-                <Label htmlFor="tt-turns" className="text-xs">
-                  Wrap-up turns (0 = built-in default of {ttTurnsDefault} turns)
-                </Label>
-                <Input id="tt-turns" type="number" min={0} className="h-8 w-32"
-                  value={ttTurns} onChange={(e) => setTtTurns(e.target.value)} />
-              </div>
-              <div className="flex gap-2">
-                <Button size="sm" onClick={saveTaskTimeoutWrapup}>Save</Button>
-                <Button size="sm" variant="outline" onClick={resetTaskTimeoutWrapup}>Restore default</Button>
-              </div>
-              {ttWrapupDefault && (
-                <div className="grid gap-1.5">
-                  <Label className="text-muted-foreground text-xs">Built-in default (read-only, for reference)</Label>
-                  <pre className="text-muted-foreground max-h-40 overflow-y-auto rounded-md border bg-muted/30 p-2 text-xs whitespace-pre-wrap">
-                    {ttWrapupDefault}
-                  </pre>
-                </div>
-              )}
-            </>
-          )}
         </div>
       </TabsContent>
 
