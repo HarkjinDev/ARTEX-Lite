@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { CheckIcon, CopyIcon, FileTextIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, DownloadIcon, FileTextIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Markdown } from "@/components/markdown";
@@ -47,6 +47,21 @@ export function ReportTab({ taskId }: { taskId: string }) {
     }
   }
 
+  function download() {
+    if (!report) return;
+    const filename = `artex-task-${taskId}-report.md`;
+    const blob = new Blob([report], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast.success(`Downloaded ${filename}`);
+  }
+
   let content: React.ReactNode;
   if (loading) {
     content = (
@@ -78,9 +93,14 @@ export function ReportTab({ taskId }: { taskId: string }) {
         </CardTitle>
         <div className="flex gap-2">
           {report && (
-            <Button size="sm" variant="outline" onClick={copy}>
-              {copied ? <CheckIcon /> : <CopyIcon />} Copy
-            </Button>
+            <>
+              <Button size="sm" variant="outline" onClick={copy}>
+                {copied ? <CheckIcon /> : <CopyIcon />} Copy
+              </Button>
+              <Button size="sm" variant="outline" onClick={download}>
+                <DownloadIcon /> Download
+              </Button>
+            </>
           )}
         </div>
       </CardHeader>

@@ -3221,8 +3221,8 @@ function CreateTaskSheet({
                 </Button>
                 <span className="text-muted-foreground text-xs">
                   {uploadCount > 0
-                    ? `${uploadCount} files uploaded; their absolute paths were appended to the end of the description (editable)`
-                    : "Multi-select; after upload, absolute file paths are appended to the description for the worker to open with Read/Bash"}
+                    ? `${uploadCount} file(s) attached; container paths appended to Description (editable)`
+                    : "Attach API specs, architecture docs, or source files for agents to read inside Docker"}
                 </span>
               </div>
             </div>
