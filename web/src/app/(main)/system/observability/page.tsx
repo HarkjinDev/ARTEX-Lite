@@ -93,7 +93,7 @@ function ObservabilityPageInner() {
   const initialTaskId = searchParams.get("task_id") || "all";
 
   const [tab, setTab] = React.useState(
-    ["overview", "llm", "tools", "traces", "settings"].includes(initialTab) ? initialTab : "overview",
+    ["overview", "llm", "tools", "mcp", "traces", "settings"].includes(initialTab) ? initialTab : "overview",
   );
   const [range, setRange] = React.useState(initialTaskId !== "all" ? "all" : "7d");
   const [taskId, setTaskId] = React.useState(initialTaskId);
@@ -112,7 +112,7 @@ function ObservabilityPageInner() {
   React.useEffect(() => {
     const qpTab = searchParams.get("tab");
     const qpTask = searchParams.get("task_id");
-    if (qpTab && ["overview", "llm", "tools", "traces", "settings"].includes(qpTab)) {
+    if (qpTab && ["overview", "llm", "tools", "mcp", "traces", "settings"].includes(qpTab)) {
       setTab(qpTab);
     }
     if (qpTask) {
@@ -130,13 +130,19 @@ function ObservabilityPageInner() {
   const [llmPageIdx, setLlmPageIdx] = React.useState(0);
   const [loadingLlm, setLoadingLlm] = React.useState(false);
 
-  // Tools & MCP tab state
-  const [toolKind, setToolKind] = React.useState("all");
+  // Local Tools tab state
   const [toolQuery, setToolQuery] = React.useState("");
   const [toolPage, setToolPage] = React.useState<ObservabilityToolPage | null>(null);
   const [toolPageIdx, setToolPageIdx] = React.useState(0);
   const [loadingTools, setLoadingTools] = React.useState(false);
   const [expandedToolIds, setExpandedToolIds] = React.useState<Set<number>>(() => new Set());
+
+  // MCP tab state
+  const [mcpQuery, setMcpQuery] = React.useState("");
+  const [mcpPage, setMcpPage] = React.useState<ObservabilityToolPage | null>(null);
+  const [mcpPageIdx, setMcpPageIdx] = React.useState(0);
+  const [loadingMcp, setLoadingMcp] = React.useState(false);
+  const [expandedMcpIds, setExpandedMcpIds] = React.useState<Set<number>>(() => new Set());
 
   const loadSummary = React.useCallback(async () => {
     setLoadingSummary(true);
@@ -177,7 +183,7 @@ function ObservabilityPageInner() {
         range,
         task_id: taskId,
         agent,
-        kind: toolKind,
+        kind: "tool",
         q: toolQuery,
         limit: PAGE_SIZE,
         offset: toolPageIdx * PAGE_SIZE,
@@ -188,7 +194,27 @@ function ObservabilityPageInner() {
     } finally {
       setLoadingTools(false);
     }
-  }, [range, taskId, agent, toolKind, toolQuery, toolPageIdx]);
+  }, [range, taskId, agent, toolQuery, toolPageIdx]);
+
+  const loadMcp = React.useCallback(async () => {
+    setLoadingMcp(true);
+    try {
+      const res = await api.observabilityTools({
+        range,
+        task_id: taskId,
+        agent,
+        kind: "mcp",
+        q: mcpQuery,
+        limit: PAGE_SIZE,
+        offset: mcpPageIdx * PAGE_SIZE,
+      });
+      setMcpPage(res);
+    } catch {
+      /* ignore transient */
+    } finally {
+      setLoadingMcp(false);
+    }
+  }, [range, taskId, agent, mcpQuery, mcpPageIdx]);
 
   React.useEffect(() => {
     void loadSummary();
@@ -202,12 +228,17 @@ function ObservabilityPageInner() {
     if (tab === "tools") void loadTools();
   }, [tab, loadTools]);
 
+  React.useEffect(() => {
+    if (tab === "mcp") void loadMcp();
+  }, [tab, loadMcp]);
+
   const refreshAll = React.useCallback(() => {
     void loadSummary();
     if (tab === "llm") void loadLlm();
     if (tab === "tools") void loadTools();
+    if (tab === "mcp") void loadMcp();
     if (tab === "traces") setTraceRefreshKey((k) => k + 1);
-  }, [loadSummary, loadLlm, loadTools, tab]);
+  }, [loadSummary, loadLlm, loadTools, loadMcp, tab]);
 
   React.useEffect(() => {
     if (autoRefreshSec <= 0 || tab === "settings") return;
@@ -222,6 +253,7 @@ function ObservabilityPageInner() {
   const resetPages = () => {
     setLlmPageIdx(0);
     setToolPageIdx(0);
+    setMcpPageIdx(0);
   };
 
   const toggleToolRow = (id: number) => {
@@ -233,9 +265,27 @@ function ObservabilityPageInner() {
     });
   };
 
+  const toggleMcpRow = (id: number) => {
+    setExpandedMcpIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
   const kpis = summary?.kpis;
+  const localToolSummary = React.useMemo(
+    () => (summary?.by_tool ?? []).filter((t) => t.kind !== "mcp"),
+    [summary?.by_tool],
+  );
+  const mcpToolSummary = React.useMemo(
+    () => (summary?.by_tool ?? []).filter((t) => t.kind === "mcp"),
+    [summary?.by_tool],
+  );
   const llmTotalPages = Math.max(1, Math.ceil((llmPage?.total ?? 0) / PAGE_SIZE));
   const toolTotalPages = Math.max(1, Math.ceil((toolPage?.total ?? 0) / PAGE_SIZE));
+  const mcpTotalPages = Math.max(1, Math.ceil((mcpPage?.total ?? 0) / PAGE_SIZE));
 
   return (
     <div className="flex flex-1 flex-col gap-5">
@@ -252,8 +302,8 @@ function ObservabilityPageInner() {
               Auto {autoRefreshSec}s
             </Badge>
           )}
-          <Button size="sm" variant="outline" disabled={loadingSummary || loadingLlm || loadingTools} onClick={refreshAll}>
-            <RefreshCwIcon className={loadingSummary || loadingLlm || loadingTools ? "animate-spin" : undefined} />
+          <Button size="sm" variant="outline" disabled={loadingSummary || loadingLlm || loadingTools || loadingMcp} onClick={refreshAll}>
+            <RefreshCwIcon className={loadingSummary || loadingLlm || loadingTools || loadingMcp ? "animate-spin" : undefined} />
             Refresh
           </Button>
         </div>
@@ -351,7 +401,8 @@ function ObservabilityPageInner() {
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="llm">LLM Analytics</TabsTrigger>
-          <TabsTrigger value="tools">Tools &amp; MCP</TabsTrigger>
+          <TabsTrigger value="tools">Tools</TabsTrigger>
+          <TabsTrigger value="mcp">MCP</TabsTrigger>
           <TabsTrigger value="traces">Trace Explorer</TabsTrigger>
           <TabsTrigger value="settings">Settings</TabsTrigger>
         </TabsList>
@@ -715,19 +766,18 @@ function ObservabilityPageInner() {
           </Card>
         </TabsContent>
 
-        {/* TAB 3: TOOLS & MCP */}
+        {/* TAB 3: LOCAL TOOLS */}
         <TabsContent value="tools" className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Tool &amp; MCP Usage Summary</CardTitle>
-              <CardDescription>Aggregated local tool and MCP server invocations with guardrail outcomes.</CardDescription>
+              <CardTitle className="text-base">Local Tool Usage Summary</CardTitle>
+              <CardDescription>Aggregated built-in and local tool invocations with guardrail outcomes.</CardDescription>
             </CardHeader>
             <CardContent className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Tool / MCP</TableHead>
-                    <TableHead>Type</TableHead>
+                    <TableHead>Tool</TableHead>
                     <TableHead className="text-right">Calls</TableHead>
                     <TableHead className="text-right">Allowed</TableHead>
                     <TableHead className="text-right">Blocked</TableHead>
@@ -735,21 +785,16 @@ function ObservabilityPageInner() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {!summary || summary.by_tool.length === 0 ? (
+                  {localToolSummary.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
-                        No tool or MCP calls recorded in this range.
+                      <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
+                        No local tool calls recorded in this range.
                       </TableCell>
                     </TableRow>
                   ) : (
-                    summary.by_tool.map((t) => (
+                    localToolSummary.map((t) => (
                       <TableRow key={t.tool_name}>
                         <TableCell className="font-mono text-xs font-medium">{t.tool_name}</TableCell>
-                        <TableCell>
-                          <Badge variant={t.kind === "mcp" ? "secondary" : "outline"} className="font-mono text-[11px] uppercase">
-                            {t.kind}
-                          </Badge>
-                        </TableCell>
                         <TableCell className="text-right text-xs tabular-nums">{t.calls}</TableCell>
                         <TableCell className="text-right text-xs tabular-nums">{t.allows}</TableCell>
                         <TableCell className={cn("text-right text-xs tabular-nums", t.blocks > 0 && "font-medium text-destructive")}>
@@ -766,39 +811,21 @@ function ObservabilityPageInner() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Recent Tool &amp; MCP Executions</CardTitle>
-              <CardDescription>Click any row to inspect the redacted command/input detail.</CardDescription>
+              <CardTitle className="text-base">Recent Local Tool Executions</CardTitle>
+              <CardDescription>Click any row to inspect the redacted command or input detail.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <Select
-                  value={toolKind}
-                  onValueChange={(v) => {
-                    setToolKind(v);
+              <div className="relative min-w-48 sm:max-w-sm">
+                <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  className="h-8 pl-8 text-xs"
+                  placeholder="Search tool, target, command, or reason…"
+                  value={toolQuery}
+                  onChange={(e) => {
+                    setToolQuery(e.target.value);
                     setToolPageIdx(0);
                   }}
-                >
-                  <SelectTrigger className="h-8 w-36 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All types</SelectItem>
-                    <SelectItem value="tool">Local tools</SelectItem>
-                    <SelectItem value="mcp">MCP tools</SelectItem>
-                  </SelectContent>
-                </Select>
-                <div className="relative min-w-48 flex-1 sm:max-w-sm">
-                  <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    className="h-8 pl-8 text-xs"
-                    placeholder="Search tool, target, command, or reason…"
-                    value={toolQuery}
-                    onChange={(e) => {
-                      setToolQuery(e.target.value);
-                      setToolPageIdx(0);
-                    }}
-                  />
-                </div>
+                />
               </div>
 
               <div className="overflow-x-auto">
@@ -809,7 +836,6 @@ function ObservabilityPageInner() {
                       <TableHead>Time</TableHead>
                       <TableHead>Task</TableHead>
                       <TableHead>Agent</TableHead>
-                      <TableHead>Type</TableHead>
                       <TableHead>Tool</TableHead>
                       <TableHead>Action</TableHead>
                       <TableHead>Target</TableHead>
@@ -818,8 +844,8 @@ function ObservabilityPageInner() {
                   <TableBody>
                     {!toolPage || toolPage.items.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">
-                          {loadingTools ? "Loading executions…" : "No tool or MCP executions found."}
+                        <TableCell colSpan={7} className="py-8 text-center text-sm text-muted-foreground">
+                          {loadingTools ? "Loading executions…" : "No local tool executions found."}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -868,11 +894,6 @@ function ObservabilityPageInner() {
                                 )}
                               </TableCell>
                               <TableCell className="text-xs">{row.agent_lane || "—"}</TableCell>
-                              <TableCell>
-                                <Badge variant={row.kind === "mcp" ? "secondary" : "outline"} className="font-mono text-[11px] uppercase">
-                                  {row.kind}
-                                </Badge>
-                              </TableCell>
                               <TableCell className="font-mono text-xs">{row.tool_name || "—"}</TableCell>
                               <TableCell>
                                 <Badge variant={row.action === "block" ? "destructive" : "outline"} className="text-[11px] uppercase">
@@ -885,7 +906,7 @@ function ObservabilityPageInner() {
                             </TableRow>
                             {expanded && (
                               <TableRow className="hover:bg-transparent">
-                                <TableCell colSpan={8} className="p-0">
+                                <TableCell colSpan={7} className="p-0">
                                   <div className="sticky left-0 w-full max-w-[calc(100vw-4rem)] space-y-2 bg-muted/30 px-4 py-3 text-xs md:max-w-[calc(100vw-22rem)]">
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
                                       <span>
@@ -924,6 +945,204 @@ function ObservabilityPageInner() {
                     Previous
                   </Button>
                   <Button size="sm" variant="outline" disabled={toolPageIdx + 1 >= toolTotalPages || loadingTools} onClick={() => setToolPageIdx((p) => p + 1)}>
+                    Next
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* TAB 4: MCP */}
+        <TabsContent value="mcp" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">MCP Server &amp; Tool Summary</CardTitle>
+              <CardDescription>Aggregated MCP server invocations with guardrail allow/block outcomes.</CardDescription>
+            </CardHeader>
+            <CardContent className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>MCP Server</TableHead>
+                    <TableHead>Tool</TableHead>
+                    <TableHead className="text-right">Calls</TableHead>
+                    <TableHead className="text-right">Allowed</TableHead>
+                    <TableHead className="text-right">Blocked</TableHead>
+                    <TableHead className="text-right">Last Seen</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {mcpToolSummary.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
+                        No MCP calls recorded in this range. Connect an MCP server under Configuration &gt; MCP to observe calls here.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    mcpToolSummary.map((t) => {
+                      const parts = t.tool_name.startsWith("mcp__") ? t.tool_name.slice(5).split("__") : [];
+                      const serverName = parts[0] || "—";
+                      const shortTool = parts.length > 1 ? parts.slice(1).join("__") : t.tool_name;
+                      return (
+                        <TableRow key={t.tool_name}>
+                          <TableCell className="font-mono text-xs font-medium">{serverName}</TableCell>
+                          <TableCell className="font-mono text-xs text-muted-foreground">{shortTool}</TableCell>
+                          <TableCell className="text-right text-xs tabular-nums">{t.calls}</TableCell>
+                          <TableCell className="text-right text-xs tabular-nums">{t.allows}</TableCell>
+                          <TableCell className={cn("text-right text-xs tabular-nums", t.blocks > 0 && "font-medium text-destructive")}>
+                            {t.blocks}
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-xs tabular-nums">{fmtTimestamp(t.last_seen)}</TableCell>
+                        </TableRow>
+                      );
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Recent MCP Executions</CardTitle>
+              <CardDescription>Click any row to inspect redacted MCP call parameters and guardrail details.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="relative min-w-48 sm:max-w-sm">
+                <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  className="h-8 pl-8 text-xs"
+                  placeholder="Search MCP server, tool, target, or reason…"
+                  value={mcpQuery}
+                  onChange={(e) => {
+                    setMcpQuery(e.target.value);
+                    setMcpPageIdx(0);
+                  }}
+                />
+              </div>
+
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-8 px-2" aria-label="Expand" />
+                      <TableHead>Time</TableHead>
+                      <TableHead>Task</TableHead>
+                      <TableHead>Agent</TableHead>
+                      <TableHead>MCP Server</TableHead>
+                      <TableHead>Tool</TableHead>
+                      <TableHead>Action</TableHead>
+                      <TableHead>Target</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {!mcpPage || mcpPage.items.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">
+                          {loadingMcp ? "Loading MCP executions…" : "No MCP executions found."}
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      mcpPage.items.map((row) => {
+                        const expanded = expandedMcpIds.has(row.id);
+                        const parts = row.tool_name.startsWith("mcp__") ? row.tool_name.slice(5).split("__") : [];
+                        const serverName =
+                          (typeof row.detail?.mcp_server === "string" && row.detail.mcp_server) || parts[0] || "—";
+                        const shortTool = parts.length > 1 ? parts.slice(1).join("__") : row.tool_name;
+                        const inp = typeof row.detail?.input === "string" ? row.detail.input : "";
+                        const url = typeof row.detail?.url === "string" ? row.detail.url : "";
+                        const previewText = inp || url;
+                        return (
+                          <React.Fragment key={row.id}>
+                            <TableRow
+                              role="button"
+                              tabIndex={0}
+                              aria-expanded={expanded}
+                              onClick={() => toggleMcpRow(row.id)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  toggleMcpRow(row.id);
+                                }
+                              }}
+                              className={cn(
+                                "cursor-pointer select-none",
+                                row.action === "block" && "bg-destructive/5 hover:bg-destructive/10",
+                              )}
+                            >
+                              <TableCell className="w-8 px-2">
+                                <ChevronRightIcon
+                                  className={cn("size-4 text-muted-foreground transition-transform", expanded && "rotate-90")}
+                                />
+                              </TableCell>
+                              <TableCell className="whitespace-nowrap font-mono text-xs">{fmtTimestamp(row.ts)}</TableCell>
+                              <TableCell className="font-mono text-xs">
+                                {row.task_id > 0 ? (
+                                  <Link
+                                    href={`/function/tasks/detail?id=${row.task_id}`}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="text-primary hover:underline"
+                                  >
+                                    #{row.task_id}
+                                  </Link>
+                                ) : (
+                                  "Global"
+                                )}
+                              </TableCell>
+                              <TableCell className="text-xs">{row.agent_lane || "—"}</TableCell>
+                              <TableCell className="font-mono text-xs font-medium">{serverName}</TableCell>
+                              <TableCell className="font-mono text-xs text-muted-foreground">{shortTool || "—"}</TableCell>
+                              <TableCell>
+                                <Badge variant={row.action === "block" ? "destructive" : "outline"} className="text-[11px] uppercase">
+                                  {row.action}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="max-w-64 truncate font-mono text-xs" title={row.target}>
+                                {row.target || "—"}
+                              </TableCell>
+                            </TableRow>
+                            {expanded && (
+                              <TableRow className="hover:bg-transparent">
+                                <TableCell colSpan={8} className="p-0">
+                                  <div className="sticky left-0 w-full max-w-[calc(100vw-4rem)] space-y-2 bg-muted/30 px-4 py-3 text-xs md:max-w-[calc(100vw-22rem)]">
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
+                                      <span>
+                                        <strong className="font-medium text-foreground">Rule:</strong>{" "}
+                                        <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">{row.rule_id}</code>
+                                      </span>
+                                      <span>
+                                        <strong className="font-medium text-foreground">Reason:</strong> {row.reason}
+                                      </span>
+                                    </div>
+                                    {previewText ? (
+                                      <pre className="max-h-48 overflow-auto rounded-md border bg-background p-2 font-mono text-xs whitespace-pre-wrap break-all">
+                                        {previewText}
+                                      </pre>
+                                    ) : (
+                                      <p className="italic text-muted-foreground">No additional MCP input detail recorded.</p>
+                                    )}
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            )}
+                          </React.Fragment>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>
+                  Page {mcpPageIdx + 1} of {mcpTotalPages} ({mcpPage?.total ?? 0} total)
+                </span>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" disabled={mcpPageIdx === 0 || loadingMcp} onClick={() => setMcpPageIdx((p) => Math.max(0, p - 1))}>
+                    Previous
+                  </Button>
+                  <Button size="sm" variant="outline" disabled={mcpPageIdx + 1 >= mcpTotalPages || loadingMcp} onClick={() => setMcpPageIdx((p) => p + 1)}>
                     Next
                   </Button>
                 </div>

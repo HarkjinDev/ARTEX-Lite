@@ -3,10 +3,8 @@
 import * as React from "react";
 import {
   CheckCircle2Icon,
+  ChevronDownIcon,
   DatabaseIcon,
-  DollarSignIcon,
-  LockIcon,
-  RadioIcon,
   SaveIcon,
   Trash2Icon,
   XCircleIcon,
@@ -20,13 +18,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
 import type {
   ObservabilitySettings,
   ObservabilitySettingsBundle,
   ObsModelPricing,
 } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 interface ObservabilitySettingsTabProps {
   onSettingsUpdated?: (cfg: ObservabilitySettings) => void;
@@ -40,13 +38,6 @@ function fmtBytes(bytes: number): string {
   return `${bytes} B`;
 }
 
-function fmtTimestamp(ts?: string): string {
-  if (!ts) return "—";
-  const d = new Date(ts);
-  if (Number.isNaN(d.getTime())) return ts;
-  return d.toLocaleString("sv-SE", { hour12: false });
-}
-
 export function ObservabilitySettingsTab({
   onSettingsUpdated,
   onPricingUpdated,
@@ -55,6 +46,7 @@ export function ObservabilitySettingsTab({
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [pruning, setPruning] = React.useState(false);
+  const [showAdvanced, setShowAdvanced] = React.useState(false);
   const [testingOTLP, setTestingOTLP] = React.useState(false);
   const [otlpTestResult, setOtlpTestResult] = React.useState<{ ok: boolean; msg: string } | null>(null);
 
@@ -180,7 +172,7 @@ export function ObservabilitySettingsTab({
       });
       setBundle((prev) => (prev ? { ...prev, pricing: res.pricing } : prev));
       onPricingUpdated?.();
-      toast.success(`Saved pricing for profile "${row.profile_name}"`);
+      toast.success(`Saved pricing for "${row.profile_name}"`);
     } catch (e) {
       toast.error(`Pricing update failed: ${(e as Error).message}`);
     } finally {
@@ -194,131 +186,216 @@ export function ObservabilitySettingsTab({
 
   const storage = bundle?.storage;
   const otlpStatus = bundle?.otlp_status;
+  const spanTable = storage?.tables.find((t) => t.table === "obs_spans");
+  const auditTable = storage?.tables.find((t) => t.table === "guardrail_audit");
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* Card 1: Collection, Retention & Privacy */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Collection &amp; Retention</CardTitle>
-            <CardDescription>
-              Control native OpenTelemetry span recording, retention cleanup, and dashboard refresh.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between gap-4 rounded-md border p-3">
-              <div className="space-y-0.5">
-                <Label htmlFor="obs-enabled" className="text-sm font-medium">
-                  Native Trace Collection
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  Record W3C trace spans into PostgreSQL. Disabling never affects Guardrail enforcement or Guardrail Audit.
-                </p>
-              </div>
-              <Switch id="obs-enabled" checked={enabled} onCheckedChange={setEnabled} />
+    <div className="max-w-3xl space-y-4">
+      {/* Core Card: Collection, Retention & Storage Summary */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Collection &amp; Retention</CardTitle>
+          <CardDescription>
+            Core controls for native trace collection, span retention, and dashboard refresh.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between gap-4 rounded-md border p-3">
+            <div className="space-y-0.5">
+              <Label htmlFor="obs-enabled" className="text-sm font-medium">
+                Native Trace Collection
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Record W3C spans into PostgreSQL. Disabling never affects Guardrail enforcement or Guardrail Audit.
+              </p>
             </div>
+            <Switch id="obs-enabled" checked={enabled} onCheckedChange={setEnabled} />
+          </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="obs-retention" className="text-xs">
-                  Trace Retention (days)
-                </Label>
-                <Input
-                  id="obs-retention"
-                  type="number"
-                  min={1}
-                  max={365}
-                  value={retentionDays}
-                  onChange={(e) => setRetentionDays(Number(e.target.value))}
-                  className="h-8 text-xs"
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  Applies to <code className="font-mono">obs_spans</code> only (1–365 days).
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="obs-refresh" className="text-xs">
-                  Dashboard Auto Refresh
-                </Label>
-                <Select value={String(autoRefreshSec)} onValueChange={(v) => setAutoRefreshSec(Number(v))}>
-                  <SelectTrigger id="obs-refresh" className="h-8 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="0">Off (manual)</SelectItem>
-                    <SelectItem value="10">Every 10s</SelectItem>
-                    <SelectItem value="30">Every 30s</SelectItem>
-                    <SelectItem value="60">Every 60s</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p className="text-[11px] text-muted-foreground">
-                  Automatically refreshes metrics while this tab is visible.
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-1.5 rounded-md border bg-muted/20 p-3">
-              <div className="flex items-center gap-1.5 text-xs font-medium">
-                <LockIcon className="size-3.5 text-muted-foreground" />
-                Immutable Privacy Guarantees
-              </div>
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                <Badge variant="outline" className="text-[11px]">
-                  Raw Prompt Storage: Disabled
-                </Badge>
-                <Badge variant="outline" className="text-[11px]">
-                  Raw Response Storage: Disabled
-                </Badge>
-                <Badge variant="outline" className="border-emerald-500/40 text-[11px] text-emerald-600 dark:text-emerald-400">
-                  Guardrail Audit: Protected
-                </Badge>
-              </div>
-            </div>
-
-            <div className="flex justify-end">
-              <Button size="sm" disabled={saving} onClick={handleSaveSettings}>
-                <SaveIcon className="size-3.5" />
-                {saving ? "Saving..." : "Save Settings"}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Card 2: Optional OTLP/HTTP Export */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between gap-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <RadioIcon className="size-4 text-muted-foreground" />
-                Optional OTLP/HTTP Export
-              </CardTitle>
-              <Badge variant="outline" className="text-[11px]">
-                {otlpStatus?.enabled ? "Active" : "Off (Offline-safe)"}
-              </Badge>
-            </div>
-            <CardDescription>
-              Optionally forward spans as standard OpenTelemetry OTLP/HTTP JSON to an external collector (Jaeger, Grafana Tempo, OTel Collector). Non-blocking: failures never impact agent execution.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between gap-4 rounded-md border p-3">
-              <div className="space-y-0.5">
-                <Label htmlFor="obs-otlp-enabled" className="text-sm font-medium">
-                  Enable OTLP/HTTP Forwarding
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  Keep disabled in air-gapped or local-only environments.
-                </p>
-              </div>
-              <Switch id="obs-otlp-enabled" checked={otlpEnabled} onCheckedChange={setOtlpEnabled} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="obs-retention" className="text-xs">
+                Trace Retention (days)
+              </Label>
+              <Input
+                id="obs-retention"
+                type="number"
+                min={1}
+                max={365}
+                value={retentionDays}
+                onChange={(e) => setRetentionDays(Number(e.target.value))}
+                className="h-8 text-xs"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Automatically prunes expired <code className="font-mono">obs_spans</code> only (1–365 days).
+              </p>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="obs-otlp-url" className="text-xs">
-                OTLP Traces Endpoint (HTTP JSON)
+              <Label htmlFor="obs-refresh" className="text-xs">
+                Dashboard Auto Refresh
               </Label>
+              <Select value={String(autoRefreshSec)} onValueChange={(v) => setAutoRefreshSec(Number(v))}>
+                <SelectTrigger id="obs-refresh" className="h-8 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="0">Off (manual)</SelectItem>
+                  <SelectItem value="10">Every 10s</SelectItem>
+                  <SelectItem value="30">Every 30s</SelectItem>
+                  <SelectItem value="60">Every 60s</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground">
+                Auto-refreshes metrics while this page is visible.
+              </p>
+            </div>
+          </div>
+
+          {/* Compact Storage & Cleanup Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/20 px-3 py-2.5 text-xs">
+            <div className="flex items-start gap-2 text-muted-foreground">
+              <DatabaseIcon className="mt-0.5 size-3.5 shrink-0" />
+              <div className="space-y-0.5">
+                <div className="text-foreground">
+                  <span className="font-medium">Trace spans:</span>{" "}
+                  <span className="font-mono">{(spanTable?.rows ?? 0).toLocaleString()}</span> ({fmtBytes(spanTable?.size_bytes ?? 0)})
+                  {" · "}
+                  <span className="font-medium">Total telemetry:</span>{" "}
+                  <span className="font-mono">{fmtBytes(storage?.total_bytes ?? 0)}</span>
+                </div>
+                <div className="text-[11px]">
+                  Guardrail Audit ({(auditTable?.rows ?? 0).toLocaleString()} rows) is protected and never pruned. Raw prompts/responses are never stored.
+                </div>
+              </div>
+            </div>
+            <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" disabled={pruning} onClick={handlePrune}>
+              <Trash2Icon className="size-3.5" />
+              {pruning ? "Pruning..." : `Prune >${retentionDays}d`}
+            </Button>
+          </div>
+
+          <div className="flex justify-end">
+            <Button size="sm" disabled={saving} onClick={handleSaveSettings}>
+              <SaveIcon className="size-3.5" />
+              {saving ? "Saving..." : "Save Settings"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Collapsible Advanced Settings (Model Pricing + Optional OTLP Export) */}
+      <div className="rounded-lg border">
+        <button
+          type="button"
+          onClick={() => setShowAdvanced((v) => !v)}
+          className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/30 hover:text-foreground"
+        >
+          <span>Advanced settings (Model pricing &amp; optional OTLP/HTTP export)</span>
+          <ChevronDownIcon className={cn("size-4 transition-transform", showAdvanced && "rotate-180")} />
+        </button>
+
+        {showAdvanced && (
+          <div className="space-y-5 border-t p-4">
+            {/* Section A: Model Pricing (Estimated Cost) */}
+            <div className="space-y-3">
+              <div>
+                <h3 className="text-sm font-medium">Model Pricing (per 1M tokens)</h3>
+                <p className="text-xs text-muted-foreground">
+                  Optional rates for paid API profiles. Keep all zeros for free local Ollama models to display <code className="font-mono">N/A</code>.
+                </p>
+              </div>
+              {(bundle?.pricing ?? []).length === 0 ? (
+                <p className="text-xs text-muted-foreground">No LLM profiles configured yet.</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {(bundle?.pricing ?? []).map((p) => {
+                    const d = pricingDrafts[p.profile_id] ?? p;
+                    return (
+                      <div key={p.profile_id} className="space-y-2.5 rounded-md border bg-muted/15 p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="text-xs font-medium">{p.profile_name}</span>
+                            <Badge variant="outline" className="ml-1.5 text-[10px]">
+                              {p.format}
+                            </Badge>
+                            <span className="ml-2 font-mono text-[11px] text-muted-foreground">{p.model}</span>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2.5 text-xs"
+                            disabled={savingPricingId === p.profile_id}
+                            onClick={() => void handleSavePricing(p.profile_id)}
+                          >
+                            {savingPricingId === p.profile_id ? "Saving..." : "Save"}
+                          </Button>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                          <div className="space-y-1">
+                            <Label className="text-[11px] text-muted-foreground">Input / 1M</Label>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={d.price_input_per_m}
+                              onChange={(e) => updateDraftField(p.profile_id, "price_input_per_m", e.target.value)}
+                              className="h-7 font-mono text-xs"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[11px] text-muted-foreground">Output / 1M</Label>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={d.price_output_per_m}
+                              onChange={(e) => updateDraftField(p.profile_id, "price_output_per_m", e.target.value)}
+                              className="h-7 font-mono text-xs"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[11px] text-muted-foreground">Cache Read / 1M</Label>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={d.price_cache_read_per_m}
+                              onChange={(e) => updateDraftField(p.profile_id, "price_cache_read_per_m", e.target.value)}
+                              className="h-7 font-mono text-xs"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[11px] text-muted-foreground">Cache Write / 1M</Label>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={d.price_cache_write_per_m}
+                              onChange={(e) => updateDraftField(p.profile_id, "price_cache_write_per_m", e.target.value)}
+                              className="h-7 font-mono text-xs"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Section B: Optional OTLP/HTTP Export */}
+            <div className="space-y-3 border-t pt-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-medium">External OTLP/HTTP Export</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Optionally forward spans as OTLP/HTTP JSON (Jaeger, Tempo, OTel Collector). Off by default for offline use.
+                  </p>
+                </div>
+                <Switch id="obs-otlp-enabled" checked={otlpEnabled} onCheckedChange={setOtlpEnabled} />
+              </div>
+
               <div className="flex gap-2">
                 <Input
                   id="obs-otlp-url"
@@ -330,6 +407,9 @@ export function ObservabilitySettingsTab({
                 <Button size="sm" variant="outline" className="h-8 shrink-0 text-xs" disabled={testingOTLP} onClick={handleTestOTLP}>
                   {testingOTLP ? "Testing..." : "Test Endpoint"}
                 </Button>
+                <Button size="sm" className="h-8 shrink-0 text-xs" disabled={saving} onClick={handleSaveSettings}>
+                  Save
+                </Button>
               </div>
               {otlpTestResult && (
                 <p className={`flex items-center gap-1.5 text-xs ${otlpTestResult.ok ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}>
@@ -337,192 +417,15 @@ export function ObservabilitySettingsTab({
                   {otlpTestResult.msg}
                 </p>
               )}
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 rounded-md border bg-muted/20 p-2.5 text-xs">
-              <div>
-                <div className="text-[11px] text-muted-foreground">Exported</div>
-                <div className="font-mono font-medium tabular-nums">{otlpStatus?.exported ?? 0}</div>
-              </div>
-              <div>
-                <div className="text-[11px] text-muted-foreground">Dropped</div>
-                <div className="font-mono font-medium tabular-nums">{otlpStatus?.dropped ?? 0}</div>
-              </div>
-              <div>
-                <div className="text-[11px] text-muted-foreground">Last Sent</div>
-                <div className="truncate font-mono text-[11px]">{fmtTimestamp(otlpStatus?.last_sent)}</div>
+              <div className="flex flex-wrap gap-4 text-[11px] text-muted-foreground">
+                <span>Exported: <strong className="font-mono text-foreground">{otlpStatus?.exported ?? 0}</strong></span>
+                <span>Dropped: <strong className="font-mono text-foreground">{otlpStatus?.dropped ?? 0}</strong></span>
+                {otlpStatus?.last_error && <span className="text-destructive">Last error: {otlpStatus.last_error}</span>}
               </div>
             </div>
-            {otlpStatus?.last_error && (
-              <p className="text-xs text-destructive">Last export error: {otlpStatus.last_error}</p>
-            )}
-
-            <div className="flex justify-end">
-              <Button size="sm" disabled={saving} onClick={handleSaveSettings}>
-                <SaveIcon className="size-3.5" />
-                {saving ? "Saving..." : "Save OTLP Settings"}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Card 3: PostgreSQL Storage & Retention Cleanup */}
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <DatabaseIcon className="size-4 text-muted-foreground" />
-              Telemetry Storage &amp; Cleanup
-            </CardTitle>
-            <CardDescription>
-              PostgreSQL footprint across observability and audit tables (Total: {fmtBytes(storage?.total_bytes ?? 0)}
-              {storage?.oldest_span_ts ? ` · Oldest span: ${fmtTimestamp(storage.oldest_span_ts)}` : ""}).
-            </CardDescription>
           </div>
-          <Button size="sm" variant="outline" disabled={pruning} onClick={handlePrune}>
-            <Trash2Icon className="size-3.5" />
-            {pruning ? "Pruning..." : `Prune Spans Older Than ${retentionDays}d`}
-          </Button>
-        </CardHeader>
-        <CardContent className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Table</TableHead>
-                <TableHead className="text-right">Rows</TableHead>
-                <TableHead className="text-right">Disk Size</TableHead>
-                <TableHead>Policy</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(storage?.tables ?? []).map((t) => (
-                <TableRow key={t.table}>
-                  <TableCell className="text-xs font-medium">
-                    {t.label}{" "}
-                    <code className="ml-1 rounded bg-muted px-1 py-0.5 font-mono text-[11px] text-muted-foreground">
-                      {t.table}
-                    </code>
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">{t.rows.toLocaleString()}</TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">{fmtBytes(t.size_bytes)}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {t.protected && (
-                      <Badge variant="outline" className="mr-1.5 border-emerald-500/40 text-[10px] text-emerald-600 dark:text-emerald-400">
-                        Protected
-                      </Badge>
-                    )}
-                    {t.note}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
-      {/* Card 4: Model Pricing (Estimated Cost per 1M tokens) */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <DollarSignIcon className="size-4 text-muted-foreground" />
-            Model Pricing (Estimated Cost)
-          </CardTitle>
-          <CardDescription>
-            Optional per-1M-token rates per LLM profile (USD/EUR unit-agnostic display). Leave all zeros for free local Ollama models to display <code className="font-mono">N/A</code> instead of $0.00.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Profile</TableHead>
-                <TableHead>Model</TableHead>
-                <TableHead className="w-28 text-right">Input / 1M</TableHead>
-                <TableHead className="w-28 text-right">Output / 1M</TableHead>
-                <TableHead className="w-32 text-right">Cache Read / 1M</TableHead>
-                <TableHead className="w-32 text-right">Cache Write / 1M</TableHead>
-                <TableHead className="w-20 text-right">Action</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(bundle?.pricing ?? []).length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="py-6 text-center text-xs text-muted-foreground">
-                    No LLM profiles configured yet.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                (bundle?.pricing ?? []).map((p) => {
-                  const d = pricingDrafts[p.profile_id] ?? p;
-                  return (
-                    <TableRow key={p.profile_id}>
-                      <TableCell className="text-xs font-medium">
-                        {p.profile_name}
-                        <Badge variant="outline" className="ml-1.5 text-[10px]">
-                          {p.format}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">{p.model}</TableCell>
-                      <TableCell className="text-right">
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={d.price_input_per_m}
-                          onChange={(e) => updateDraftField(p.profile_id, "price_input_per_m", e.target.value)}
-                          className="ml-auto h-7 w-24 text-right font-mono text-xs"
-                        />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={d.price_output_per_m}
-                          onChange={(e) => updateDraftField(p.profile_id, "price_output_per_m", e.target.value)}
-                          className="ml-auto h-7 w-24 text-right font-mono text-xs"
-                        />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={d.price_cache_read_per_m}
-                          onChange={(e) => updateDraftField(p.profile_id, "price_cache_read_per_m", e.target.value)}
-                          className="ml-auto h-7 w-24 text-right font-mono text-xs"
-                        />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={d.price_cache_write_per_m}
-                          onChange={(e) => updateDraftField(p.profile_id, "price_cache_write_per_m", e.target.value)}
-                          className="ml-auto h-7 w-24 text-right font-mono text-xs"
-                        />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2.5 text-xs"
-                          disabled={savingPricingId === p.profile_id}
-                          onClick={() => void handleSavePricing(p.profile_id)}
-                        >
-                          {savingPricingId === p.profile_id ? "..." : "Save"}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+        )}
+      </div>
     </div>
   );
 }
