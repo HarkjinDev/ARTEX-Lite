@@ -36,6 +36,16 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { api } from "@/lib/api";
 import { useTr } from "@/lib/i18n";
 import type { Agent, Tool } from "@/lib/types";
@@ -593,13 +603,19 @@ function CustomToolDialog({
   const [deferred, setDeferred] = React.useState(false);
   const [enabled, setEnabled] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
   const [paramsText, setParamsText] = React.useState("");
   const [testing, setTesting] = React.useState(false);
   const [testResult, setTestResult] = React.useState<{ output: string; is_error: boolean } | null>(null);
 
   // (re)load form state when opening.
   React.useEffect(() => {
-    if (!edit) return;
+    if (!edit) {
+      setDeleteOpen(false);
+      return;
+    }
+    setDeleteOpen(false);
     setParamsText(""); setTestResult(null);
     if (edit === "new") {
       setKey(""); setDescription(""); setKind("shell");
@@ -686,13 +702,17 @@ function CustomToolDialog({
     }
   }
   async function del() {
-    if (!tool) return;
+    if (!tool || deleting) return;
+    setDeleting(true);
     try {
       await api.deleteCustomTool(tool.key);
       toast.success(tr("Deleted", "삭제했습니다"));
+      setDeleteOpen(false);
       onSaved();
     } catch (e) {
       toast.error(tr("Delete failed: ", "삭제 실패: ") + (e as Error).message);
+    } finally {
+      setDeleting(false);
     }
   }
   // runTest dry-runs the CURRENT form (unsaved) with the sample params, so a
@@ -719,6 +739,7 @@ function CustomToolDialog({
   }
 
   return (
+    <>
     <Sheet open={!!edit} onOpenChange={(o) => !o && onClose()}>
       <SheetContent
         side="right"
@@ -927,12 +948,42 @@ function CustomToolDialog({
             <SaveIcon /> {isNew ? tr("Create", "추가") : tr("Save", "저장")}
           </Button>
           {!isNew && (
-            <Button size="sm" variant="outline" className="text-destructive" onClick={del}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-destructive"
+              onClick={() => setDeleteOpen(true)}
+            >
               <Trash2Icon /> {tr("Delete", "삭제")}
             </Button>
           )}
         </div>
       </SheetContent>
     </Sheet>
+    <AlertDialog open={deleteOpen} onOpenChange={(o) => { if (!deleting) setDeleteOpen(o); }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {tr(
+              `Delete custom tool "${tool?.key}"?`,
+              `사용자 정의 도구 "${tool?.key}"을(를) 삭제할까요?`,
+            )}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {tr(
+              "This permanently removes the custom tool and all agent bindings. This action cannot be undone.",
+              "이 사용자 정의 도구와 모든 Agent 바인딩이 영구 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
+            )}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={deleting}>{tr("Cancel", "취소")}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" disabled={deleting} onClick={del}>
+            {deleting ? tr("Deleting…", "삭제 중…") : tr("Delete", "삭제")}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }
