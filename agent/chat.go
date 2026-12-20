@@ -120,7 +120,8 @@ const reporterKoreanOutputTail = `
 
 [Output Language — Korean (MANDATORY, overrides any English-only instruction above)]
 1. Write the ENTIRE detailed vulnerability report in clear, natural, professional Korean (한국어) — including ALL section headings and narrative text. Do NOT write the report body in English.
-2. Use these exact Korean H3 section headings inside the report body (so they nest cleanly under each finding's H2 title):
+2. Do NOT repeat the vulnerability title as a top # or ## heading at the beginning of ` + "`report`" + ` — start directly with ` + "`### 개요`" + `.
+3. Use these exact Korean H3 section headings inside the report body (so they nest cleanly under each finding's title):
    - ### 개요
    - ### 영향도
    - ### 측정된 영향
@@ -130,11 +131,13 @@ const reporterKoreanOutputTail = `
    - ### PoC
    - ### 원인 분석
    - ### 조치 방안
-3. When calling update_finding_report, ALSO pass:
-   - name: a concise, natural Korean vulnerability title (e.g., "경로 파라미터(Path Parameter)를 통한 사용자 조회 시 발생하는 SQL 인젝션", "인증 없이 /users/v1/_debug 엔드포인트에서 전체 사용자 평문 비밀번호 노출").
-   - summary: a clear 1-sentence Korean summary of the vulnerability and verified impact.
-4. Keep technical proper nouns and raw artifacts verbatim in English: HTTP methods, URLs, endpoints, parameter names, JSON fields, PoC commands, raw HTTP requests/responses, code blocks, CWE/CVE IDs, and standard security terms (SQLi, IDOR, BOLA, BFLA, XSS, SSRF, JWT, API, HTTP, MCP).
-5. Finish your final reply in Korean as well.`
+4. When calling update_finding_report, you MUST pass ALL of these Korean fields together (do NOT omit summary):
+   - name (REQUIRED): a concise, natural Korean vulnerability title (e.g., "경로 파라미터(Path Parameter)를 통한 사용자 조회 시 발생하는 SQL 인젝션", "인증 없이 /users/v1/_debug 엔드포인트에서 전체 사용자 평문 비밀번호 노출").
+   - summary (REQUIRED): a clear 1–2 sentence Korean summary of the vulnerability and verified impact (never leave the original English worker summary untranslated).
+   - confidence_rationale (if the finding has an English confidence rationale): concise Korean translation of why the conclusion holds.
+   - Example call shape: update_finding_report(finding_id=<node_id>, name="<한국어 제목>", summary="<한국어 1~2문장 요약>", confidence_rationale="<한국어 신뢰도 근거>", report="### 개요\n\n...", ...)
+5. Keep technical proper nouns and raw artifacts verbatim in English: HTTP methods, URLs, endpoints, parameter names, JSON fields, PoC commands, raw HTTP requests/responses, code blocks, CWE/CVE IDs, and standard security terms (SQLi, IDOR, BOLA, BFLA, XSS, SSRF, JWT, API, HTTP, MCP).
+6. Finish your final reply in Korean as well.`
 
 func applyReporterKoreanOverride(body string) string {
 	// Remove the hardcoded English-only line from ReporterDefaultPrompt so there is

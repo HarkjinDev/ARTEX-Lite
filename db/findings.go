@@ -866,6 +866,11 @@ func (d *DB) SetFindingSummary(id int64, summary string) (int64, error) {
 	return d.setFindingCol(id, "summary", "summary", summary)
 }
 
+// SetFindingConfidenceRationale updates one finding's confidence_rationale (+ node payload sync).
+func (d *DB) SetFindingConfidenceRationale(id int64, rationale string) (int64, error) {
+	return d.setFindingCol(id, "confidence_rationale", "confidence_rationale", rationale)
+}
+
 // SetFindingVulnClass updates one finding's vulnerability class (+ node payload sync).
 func (d *DB) SetFindingVulnClass(id int64, vulnclass string) (int64, error) {
 	return d.setFindingCol(id, "vulnclass", "vulnclass", vulnclass)

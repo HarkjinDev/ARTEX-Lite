@@ -453,21 +453,23 @@ func (s *Server) toolUpdateFindingReport() actool.CoreTool {
 		objSchema(map[string]any{
 			"finding_id":       map[string]any{"type": "integer", "description": "target vulnerability id (the id returned by report_finding)"},
 			"report":           strParam("full report text, Markdown format"),
-			"name":             strParam("optional localized/refined vulnerability title to update on the finding record (keep empty to leave unchanged)"),
-			"summary":          strParam("optional localized/refined one-sentence summary to update on the finding record (keep empty to leave unchanged)"),
-			"evidence_version": map[string]any{"type": "integer", "description": "evidence version returned by get_finding_traffic; prevents the report from overwriting newer evidence changes"},
-			"poe_level":        map[string]any{"type": "integer", "description": "proof-of-exploitation level 0-4: 1 error/timing/response variation, 2 structural manipulation, 3 actual data extracted, 4 critical impact. L3 is the minimum for verified. Omit or 0 when not proven."},
-			"evidence_quotes":  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "exact lines copied from a bound proof/verification response body (get_finding_traffic). Never from memory; the server checks each one verbatim after whitespace normalization."},
+			"name":                 strParam("localized/refined vulnerability title to update on the finding record (provide when writing a localized report; leave empty to keep unchanged)"),
+			"summary":              strParam("localized/refined 1-2 sentence summary to update on the finding record (provide alongside name when writing a localized report; leave empty to keep unchanged)"),
+			"confidence_rationale": strParam("optional localized/refined confidence rationale to update on the finding record (provide when translating an existing confidence rationale; leave empty to keep unchanged)"),
+			"evidence_version":     map[string]any{"type": "integer", "description": "evidence version returned by get_finding_traffic; prevents the report from overwriting newer evidence changes"},
+			"poe_level":            map[string]any{"type": "integer", "description": "proof-of-exploitation level 0-4: 1 error/timing/response variation, 2 structural manipulation, 3 actual data extracted, 4 critical impact. L3 is the minimum for verified. Omit or 0 when not proven."},
+			"evidence_quotes":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "exact lines copied from a bound proof/verification response body (get_finding_traffic). Never from memory; the server checks each one verbatim after whitespace normalization."},
 		}, "finding_id", "report"),
 		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
-				EvidenceVersion *int64          `json:"evidence_version"`
-				FindingID       json.RawMessage `json:"finding_id"`
-				Report          string          `json:"report"`
-				Name            string          `json:"name"`
-				Summary         string          `json:"summary"`
-				PoELevel        *int            `json:"poe_level"`
-				EvidenceQuotes  []string        `json:"evidence_quotes"`
+				EvidenceVersion     *int64          `json:"evidence_version"`
+				FindingID           json.RawMessage `json:"finding_id"`
+				Report              string          `json:"report"`
+				Name                string          `json:"name"`
+				Summary             string          `json:"summary"`
+				ConfidenceRationale string          `json:"confidence_rationale"`
+				PoELevel            *int            `json:"poe_level"`
+				EvidenceQuotes      []string        `json:"evidence_quotes"`
 			}
 			_ = json.Unmarshal(in, &a)
 			nodeID := parseProfileID(a.FindingID) // reuses the "number or numeric string" parser
@@ -496,7 +498,7 @@ func (s *Server) toolUpdateFindingReport() actool.CoreTool {
 			if n == 0 {
 				return notFound, nil
 			}
-			// Optional localized/refined title & summary update (syncs both findings row and exploration node payload).
+			// Optional localized/refined title, summary, and confidence rationale update (syncs both findings row and exploration node payload).
 			if trimmedName := strings.TrimSpace(a.Name); trimmedName != "" {
 				if _, err := s.m.pg.SetFindingName(findingID, trimmedName); err != nil {
 					log.Printf("[report] set finding name id=%d: %v", findingID, err)
@@ -505,6 +507,11 @@ func (s *Server) toolUpdateFindingReport() actool.CoreTool {
 			if trimmedSummary := strings.TrimSpace(a.Summary); trimmedSummary != "" {
 				if _, err := s.m.pg.SetFindingSummary(findingID, trimmedSummary); err != nil {
 					log.Printf("[report] set finding summary id=%d: %v", findingID, err)
+				}
+			}
+			if trimmedRationale := strings.TrimSpace(a.ConfidenceRationale); trimmedRationale != "" {
+				if _, err := s.m.pg.SetFindingConfidenceRationale(findingID, trimmedRationale); err != nil {
+					log.Printf("[report] set finding confidence_rationale id=%d: %v", findingID, err)
 				}
 			}
 			// The report is saved above; verification only decides the status. A

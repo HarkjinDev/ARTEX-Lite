@@ -157,7 +157,7 @@ func qualityBullets(q Quality, alwaysProof, ko bool) string {
 	}
 	if note := oneLine(q.VerificationNote); note != "" {
 		if ko {
-			fmt.Fprintf(&b, "- **검증 메모**: %s\n", note)
+			fmt.Fprintf(&b, "- **검증 메모**: %s\n", localizeVerificationNote(note))
 		} else {
 			fmt.Fprintf(&b, "- **Verification note**: %s\n", note)
 		}
@@ -261,12 +261,15 @@ func detailedReportLimit(body, heading string, limit int, ko bool) string {
 // heading starts at minTargetLevel (e.g. 4 = "####"), preventing inlined detailed
 // reports from competing visually with the enclosing "### **N. [SEV] Title**"
 // finding heading. Lines inside fenced code blocks (```) are left untouched.
+// If the reporter emitted a redundant top-level title heading right before a
+// standard "### 개요" / "### Overview" section, it is stripped first so subsection
+// depth stays uniform across all findings.
 func shiftReportHeadings(body string, minTargetLevel int) string {
 	s := strings.TrimSpace(body)
 	if s == "" {
 		return ""
 	}
-	lines := strings.Split(s, "\n")
+	lines := stripLeadingDuplicateTitle(strings.Split(s, "\n"))
 	minLevel := 0
 	inFence := false
 	for _, line := range lines {
@@ -317,6 +320,69 @@ func atxHeadingLevel(trimmed string) int {
 		return 0
 	}
 	return n
+}
+
+func stripLeadingDuplicateTitle(lines []string) []string {
+	if len(lines) < 2 {
+		return lines
+	}
+	first := strings.TrimSpace(lines[0])
+	lvl := atxHeadingLevel(first)
+	if lvl != 1 && lvl != 2 {
+		return lines
+	}
+	titleText := strings.ToLower(strings.TrimSpace(first[lvl:]))
+	switch titleText {
+	case "overview", "개요", "summary", "요약", "impact", "영향도", "evidence", "증적", "reproduction", "재현 단계":
+		return lines
+	}
+	// Only strip if the very next non-empty line is a deeper standard Overview/개요 heading.
+	for i := 1; i < len(lines); i++ {
+		t := strings.TrimSpace(lines[i])
+		if t == "" {
+			continue
+		}
+		nextLvl := atxHeadingLevel(t)
+		if nextLvl > lvl {
+			nextText := strings.ToLower(strings.TrimSpace(t[nextLvl:]))
+			if nextText == "개요" || nextText == "overview" {
+				return lines[i:]
+			}
+		}
+		break
+	}
+	return lines
+}
+
+// localizeVerificationNote translates standard system-generated verification notes
+// from server/finding_verification.go into Korean for Korean Markdown reports.
+func localizeVerificationNote(note string) string {
+	switch note {
+	case "no proof traffic bound":
+		return "연결된 트래픽 증적 없음"
+	case "no evidence quotes provided":
+		return "증적 인용문 미제공"
+	case "evidence quote too short":
+		return "증적 인용문이 너무 짧음"
+	case "non-text evidence":
+		return "비텍스트 증적(바이너리 응답)"
+	case "quote not found within read cap of bound evidence":
+		return "증적 읽기 한도 내에서 인용문을 찾지 못함"
+	}
+	if strings.HasPrefix(note, "POE L") && strings.HasSuffix(note, " below L3") {
+		lvl := strings.TrimSuffix(strings.TrimPrefix(note, "POE L"), " below L3")
+		return fmt.Sprintf("PoE L%s (자동 검증 기준 L3 미만)", lvl)
+	}
+	if rest, ok := strings.CutPrefix(note, "quote not found in bound evidence: "); ok {
+		return "연결된 증적에서 인용문을 찾지 못함: " + rest
+	}
+	if rest, ok := strings.CutPrefix(note, "binding read error: "); ok {
+		return "증적 바인딩 조회 오류: " + rest
+	}
+	if rest, ok := strings.CutPrefix(note, "evidence body unreadable: "); ok {
+		return "증적 본문 읽기 오류: " + rest
+	}
+	return note
 }
 
 // unbalancedFence reports whether s ends inside an open fenced code block, i.e.

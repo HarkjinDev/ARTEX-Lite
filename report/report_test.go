@@ -332,6 +332,8 @@ func TestMarkdownKoreanAndFormatting(t *testing.T) {
 			FindingMeta:        db.FindingMeta{ID: 12, Status: db.FindingPending},
 			PoeLevel:           1,
 			VerificationStatus: db.VerificationUnverified,
+			VerificationNote:   "no proof traffic bound",
+			Report:             "## 중복 제목 라인\n\n### 개요\n\n중복 제목 제거 확인\n\n### 조치 방안\n\n헤더 제거",
 		},
 	}
 	md := Markdown(Input{
@@ -360,9 +362,14 @@ func TestMarkdownKoreanAndFormatting(t *testing.T) {
 		"# shell comment must stay intact",
 		"- **검증 상태**: 미검증",
 		"- **증적 트래픽**: 연결된 트래픽 증적 없음",
+		"- **검증 메모**: 연결된 트래픽 증적 없음",
+		"**상세 보고서:**\n\n#### 개요\n\n중복 제목 제거 확인",
 	} {
 		if !strings.Contains(md, want) {
 			t.Errorf("missing %q in\n%s", want, md)
 		}
+	}
+	if strings.Contains(md, "중복 제목 라인") {
+		t.Errorf("redundant leading title heading should have been stripped\n%s", md)
 	}
 }
