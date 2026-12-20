@@ -22,12 +22,14 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
+import { useLocale, useTr } from "@/lib/i18n";
 import { statusMeta } from "@/lib/status";
 import type { Finding, FindingReportState, FindingStatus, Severity } from "@/lib/types";
 
 import {
   FINDING_REPORT_STATES,
   REPORT_STATE_META,
+  reportStateLabel,
   ReportStateBadge,
   VerificationBadge,
 } from "../_components/findings-table";
@@ -46,8 +48,8 @@ const FINDING_STATUSES: FindingStatus[] = [
   "risk_accepted",
 ];
 
-function fmtTime(ts: string) {
-  return new Date(ts).toLocaleString("zh-CN");
+function fmtTime(ts: string, ko: boolean) {
+  return new Date(ts).toLocaleString(ko ? "ko-KR" : "en-US");
 }
 
 // FieldRow is one label/value line in the right-hand status panel.
@@ -61,6 +63,8 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
 }
 
 function FindingDetailInner() {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const searchParams = useSearchParams();
   const id = searchParams.get("id") ?? "";
   const contextTaskId = searchParams.get("context_task") ?? "";
@@ -137,11 +141,13 @@ function FindingDetailInner() {
   if (!finding) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-center">
-        <p className="text-muted-foreground">{loaded ? `Finding ${id} not found` : "Loading…"}</p>
+        <p className="text-muted-foreground">
+          {loaded ? tr(`Finding ${id} not found`, `취약점 ${id}을(를) 찾을 수 없습니다`) : tr("Loading…", "불러오는 중…")}
+        </p>
         {loaded && (
           <Button asChild variant="outline">
             <Link href="/function/findings">
-              <ArrowLeftIcon /> Back to findings
+              <ArrowLeftIcon /> {tr("Back to findings", "취약점 목록으로 돌아가기")}
             </Link>
           </Button>
         )}
@@ -149,7 +155,7 @@ function FindingDetailInner() {
     );
   }
 
-  const title = finding.name || finding.vulnclass || "Uncategorized";
+  const title = finding.name || finding.vulnclass || tr("Uncategorized", "미분류");
 
   return (
     <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col gap-0">
@@ -173,12 +179,14 @@ function FindingDetailInner() {
           <ReportStateBadge state={finding.report_state} />
           <VerificationBadge finding={finding} />
           {finding.inherited && finding.source_task_id && (
-            <Badge variant="outline">Source task #{finding.source_task_id} · read-only</Badge>
+            <Badge variant="outline">
+              {tr(`Source task #${finding.source_task_id} · read-only`, `출처 작업 #${finding.source_task_id} · 읽기 전용`)}
+            </Badge>
           )}
         </div>
         <TabsList>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="lineage">Exploration graph</TabsTrigger>
+          <TabsTrigger value="overview">{tr("Overview", "개요")}</TabsTrigger>
+          <TabsTrigger value="lineage">{tr("Exploration graph", "탐색 그래프")}</TabsTrigger>
         </TabsList>
       </header>
 
@@ -191,16 +199,18 @@ function FindingDetailInner() {
             <div className="flex flex-col gap-4 lg:col-span-2">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-sm">Digest</CardTitle>
+                  <CardTitle className="text-sm">{tr("Digest", "요약")}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-sm leading-relaxed whitespace-pre-wrap">{finding.summary || "(no digest)"}</p>
+                  <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                    {finding.summary || tr("(no digest)", "(요약 없음)")}
+                  </p>
                 </CardContent>
               </Card>
               <FindingRetestPanel key={id} findingId={id} readOnly={finding.inherited} onCompleted={load} />
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-sm">Evidence / PoC</CardTitle>
+                  <CardTitle className="text-sm">{tr("Evidence / PoC", "증거 / PoC")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   {finding.evidence ? (
@@ -208,14 +218,14 @@ function FindingDetailInner() {
                       {finding.evidence}
                     </pre>
                   ) : (
-                    <p className="text-sm text-muted-foreground">(no evidence)</p>
+                    <p className="text-sm text-muted-foreground">{tr("(no evidence)", "(증거 없음)")}</p>
                   )}
                 </CardContent>
               </Card>
               {finding.counterevidence?.trim() && (
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-sm">Counterevidence</CardTitle>
+                    <CardTitle className="text-sm">{tr("Counterevidence", "반증 자료")}</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <p className="text-sm leading-relaxed whitespace-pre-wrap">{finding.counterevidence}</p>
@@ -225,7 +235,7 @@ function FindingDetailInner() {
               {finding.confidence_rationale?.trim() && (
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-sm">Confidence rationale</CardTitle>
+                    <CardTitle className="text-sm">{tr("Confidence rationale", "신뢰도 근거")}</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <p className="text-sm leading-relaxed whitespace-pre-wrap">{finding.confidence_rationale}</p>
@@ -242,19 +252,24 @@ function FindingDetailInner() {
               {/* Below evidence: detailed report (rendered Markdown) */}
               <Card>
                 <CardHeader className="flex-row items-center justify-between">
-                  <CardTitle className="text-sm">Detailed report</CardTitle>
-                  {finding.report && <CopyButton text={finding.report} successMessage="Detailed report copied" />}
+                  <CardTitle className="text-sm">{tr("Detailed report", "상세 보고서")}</CardTitle>
+                  {finding.report && <CopyButton text={finding.report} successMessage={tr("Detailed report copied", "상세 보고서를 복사했습니다")} />}
                 </CardHeader>
                 <CardContent>
                   {finding.report_stale ? (
                     <Alert>
-                      <AlertDescription>Traffic evidence has changed; the detailed report is pending an update.</AlertDescription>
+                      <AlertDescription>
+                        {tr(
+                          "Traffic evidence has changed; the detailed report is pending an update.",
+                          "트래픽 증거가 변경되어 상세 보고서 업데이트가 대기 중입니다.",
+                        )}
+                      </AlertDescription>
                     </Alert>
                   ) : null}
                   {finding.report ? (
                     <Markdown text={finding.report} />
                   ) : (
-                    <p className="text-sm text-muted-foreground">No detailed report yet.</p>
+                    <p className="text-sm text-muted-foreground">{tr("No detailed report yet.", "상세 보고서가 아직 없습니다.")}</p>
                   )}
                 </CardContent>
               </Card>
@@ -263,18 +278,18 @@ function FindingDetailInner() {
             {/* Right column: status panel */}
             <Card className="h-fit lg:sticky lg:top-24">
               <CardHeader>
-                <CardTitle className="text-sm">Status</CardTitle>
+                <CardTitle className="text-sm">{tr("Status", "상태 정보")}</CardTitle>
               </CardHeader>
               <CardContent className="divide-y">
                 {/* Vulnerability ID */}
-                <FieldRow label="Vulnerability ID">
+                <FieldRow label={tr("Vulnerability ID", "취약점 ID")}>
                   <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                     #{finding.id}
                   </code>
                 </FieldRow>
 
                 {/* Severity */}
-                <FieldRow label="Severity">
+                <FieldRow label={tr("Severity", "심각도")}>
                   {finding.inherited ? (
                     <StatusBadge domain="severity" value={finding.severity} dot />
                   ) : (
@@ -296,7 +311,7 @@ function FindingDetailInner() {
                 </FieldRow>
 
                 {/* Triage status */}
-                <FieldRow label="Triage status">
+                <FieldRow label={tr("Triage status", "분류 상태")}>
                   {finding.inherited ? (
                     <StatusBadge domain="finding" value={finding.status} dot />
                   ) : (
@@ -317,7 +332,7 @@ function FindingDetailInner() {
                   )}
                 </FieldRow>
 
-                <FieldRow label="Report stage">
+                <FieldRow label={tr("Report stage", "보고 단계")}>
                   {finding.inherited ? (
                     <ReportStateBadge state={finding.report_state} />
                   ) : (
@@ -332,7 +347,7 @@ function FindingDetailInner() {
                         <SelectGroup>
                           {FINDING_REPORT_STATES.map((st) => (
                             <SelectItem key={st} value={st}>
-                              {REPORT_STATE_META[st].label}
+                              {reportStateLabel(st, ko)}
                             </SelectItem>
                           ))}
                         </SelectGroup>
@@ -343,7 +358,7 @@ function FindingDetailInner() {
 
                 {/* Verification: automated outcome; the note explains any state other than verified */}
                 {finding.verification_status && (
-                  <FieldRow label="Verification">
+                  <FieldRow label={tr("Verification", "검증 상태")}>
                     <VerificationBadge finding={finding} />
                     {finding.verification_status !== "verified" && finding.verification_note?.trim() && (
                       <p className="whitespace-pre-wrap break-words text-muted-foreground text-xs">
@@ -354,7 +369,7 @@ function FindingDetailInner() {
                 )}
 
                 {/* Vulnerability type */}
-                <FieldRow label="Vulnerability type">
+                <FieldRow label={tr("Vulnerability type", "취약점 유형")}>
                   {finding.vulnclass ? (
                     <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{finding.vulnclass}</code>
                   ) : (
@@ -363,7 +378,7 @@ function FindingDetailInner() {
                 </FieldRow>
 
                 {/* Assets */}
-                <FieldRow label="Assets">
+                <FieldRow label={tr("Assets", "관련 자산")}>
                   {finding.assets && finding.assets.length > 0 ? (
                     <div className="flex flex-wrap justify-end gap-1">
                       {finding.assets.map((a) => (
@@ -382,7 +397,7 @@ function FindingDetailInner() {
                 </FieldRow>
 
                 {/* Task */}
-                <FieldRow label="Task">
+                <FieldRow label={tr("Task", "작업")}>
                   {finding.task_id ? (
                     <Link
                       href={`/function/tasks/detail?id=${finding.task_id}`}
@@ -393,13 +408,13 @@ function FindingDetailInner() {
                       <ArrowUpRightIcon className="size-3 shrink-0" />
                     </Link>
                   ) : (
-                    <span className="text-muted-foreground">— (task deleted)</span>
+                    <span className="text-muted-foreground">{tr("— (task deleted)", "— (작업 삭제됨)")}</span>
                   )}
                 </FieldRow>
 
                 {/* Found at */}
-                <FieldRow label="Found at">
-                  <span className="tabular-nums">{fmtTime(finding.ts)}</span>
+                <FieldRow label={tr("Found at", "발견 시각")}>
+                  <span className="tabular-nums">{fmtTime(finding.ts, ko)}</span>
                 </FieldRow>
               </CardContent>
             </Card>

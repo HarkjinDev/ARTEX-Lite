@@ -15,6 +15,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { useTr } from "@/lib/i18n";
 import type { Finding, FindingsPage } from "@/lib/types";
 
 const PAGE_SIZE = 20;
@@ -24,6 +25,7 @@ function findingLabel(finding: Finding) {
 }
 
 export function RetestsTab({ taskId }: { taskId: string }) {
+  const tr = useTr();
   const [page, setPage] = React.useState(1);
   const [data, setData] = React.useState<FindingsPage | null>(null);
   const [selectedId, setSelectedId] = React.useState("");
@@ -73,9 +75,9 @@ export function RetestsTab({ taskId }: { taskId: string }) {
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>
-            Failed to load task vulnerabilities: {error}
+            {tr("Failed to load task vulnerabilities:", "작업 취약점 로드 실패:")} {error}
             <Button variant="outline" size="sm" onClick={refresh}>
-              Retry
+              {tr("Retry", "다시 시도")}
             </Button>
           </AlertDescription>
         </Alert>
@@ -83,8 +85,8 @@ export function RetestsTab({ taskId }: { taskId: string }) {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
         <Card className="min-w-0">
           <CardHeader>
-            <CardTitle>Select a vulnerability{data ? ` · ${data.total}` : ""}</CardTitle>
-            <CardDescription>View retest history for this task's vulnerabilities, or start a new retest.</CardDescription>
+            <CardTitle>{tr("Select a vulnerability", "취약점 선택")}{data ? ` · ${data.total}` : ""}</CardTitle>
+            <CardDescription>{tr("View retest history for this task's vulnerabilities, or start a new retest.", "이 작업의 취약점 재검증 이력을 확인하거나 새 재검증을 시작합니다.")}</CardDescription>
           </CardHeader>
           <CardContent className="flex max-h-[32rem] flex-col overflow-y-auto">
             {!loaded && !error ? <Skeleton className="h-24 w-full" /> : null}
@@ -109,8 +111,8 @@ export function RetestsTab({ taskId }: { taskId: string }) {
             {loaded && findings.length === 0 ? (
               <Empty>
                 <EmptyHeader>
-                  <EmptyTitle>No vulnerabilities to retest</EmptyTitle>
-                  <EmptyDescription>Once this task discovers vulnerabilities, you can manually start a retest here.</EmptyDescription>
+                  <EmptyTitle>{tr("No vulnerabilities to retest", "재검증할 취약점이 없습니다")}</EmptyTitle>
+                  <EmptyDescription>{tr("Once this task discovers vulnerabilities, you can manually start a retest here.", "이 작업에서 취약점이 발견되면 여기서 수동으로 재검증을 시작할 수 있습니다.")}</EmptyDescription>
                 </EmptyHeader>
               </Empty>
             ) : null}
@@ -127,7 +129,7 @@ export function RetestsTab({ taskId }: { taskId: string }) {
                 <ChevronLeftIcon />
               </Button>
               <span className="text-muted-foreground text-xs">
-                Page {page} / {Math.ceil(data.total / PAGE_SIZE)}
+                {tr("Page", "페이지")} {page} / {Math.ceil(data.total / PAGE_SIZE)}
               </span>
               <Button
                 variant="outline"
@@ -148,7 +150,7 @@ export function RetestsTab({ taskId }: { taskId: string }) {
                 <h2 className="min-w-0 flex-1 break-words font-medium">{findingLabel(selected)}</h2>
                 <Button asChild variant="ghost" size="sm">
                   <Link href={`/function/findings/detail?id=${selected.finding_id || selected.id}`}>
-                    Vulnerability details <ArrowUpRightIcon data-icon="inline-end" />
+                    {tr("Vulnerability details", "취약점 상세")} <ArrowUpRightIcon data-icon="inline-end" />
                   </Link>
                 </Button>
               </div>

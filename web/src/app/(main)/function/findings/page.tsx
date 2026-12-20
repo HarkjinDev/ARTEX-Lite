@@ -41,6 +41,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api } from "@/lib/api";
+import { useLocale, useTr } from "@/lib/i18n";
 import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
 import { statusMeta } from "@/lib/status";
 import type {
@@ -67,9 +68,11 @@ import {
   fmtTime,
   isSameFinding,
   REPORT_STATE_META,
+  reportStateLabel,
   SEVERITIES,
   UNASSIGNED_TASK,
   VERIFICATION_META,
+  verificationLabel,
   VERIFICATION_STATUSES,
 } from "./_components/findings-table";
 import { setVisibleInterval } from "@/lib/polling";
@@ -140,6 +143,8 @@ const EMPTY_STATS: FindingStats = {
 };
 
 export default function FindingsPage() {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const [view, setView] = React.useState<FindingView>("flat");
   const [severity, setSeverity] = React.useState<"all" | Severity>("all");
   const [status, setStatus] = React.useState<"all" | FindingStatus>("all");
@@ -902,10 +907,10 @@ export default function FindingsPage() {
   }
 
   const statCards = [
-    { label: "Total findings", value: stats.total, icon: BugIcon },
-    { label: "Pending", value: stats.pending, tone: "text-amber-500", icon: ClockIcon },
-    { label: "Submitted", value: stats.submitted, tone: "text-amber-500", icon: FileUpIcon },
-    { label: "Accepted", value: stats.accepted, tone: "text-emerald-500", icon: CircleCheckIcon },
+    { label: tr("Total findings", "전체 취약점"), value: stats.total, icon: BugIcon },
+    { label: tr("Pending", "대기 중"), value: stats.pending, tone: "text-amber-500", icon: ClockIcon },
+    { label: tr("Submitted", "제출됨"), value: stats.submitted, tone: "text-amber-500", icon: FileUpIcon },
+    { label: tr("Accepted", "수락됨"), value: stats.accepted, tone: "text-emerald-500", icon: CircleCheckIcon },
     { label: "Critical", value: stats.critical, tone: "text-rose-600", icon: ShieldAlertIcon },
     { label: "High", value: stats.high, tone: "text-red-500", icon: TriangleAlertIcon },
     { label: "Medium", value: stats.medium, tone: "text-amber-500", icon: TriangleAlertIcon },
@@ -971,14 +976,14 @@ export default function FindingsPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Findings</h1>
-          <p className="text-muted-foreground text-sm">Cross-task vulnerability overview</p>
+          <h1 className="text-xl font-semibold tracking-tight">{tr("Findings", "취약점 목록")}</h1>
+          <p className="text-muted-foreground text-sm">{tr("Cross-task vulnerability overview", "전체 작업 취약점 통합 현황")}</p>
         </div>
         <Tabs value={view} onValueChange={(v) => setView(v as FindingView)}>
           <TabsList>
-            <TabsTrigger value="flat">All findings</TabsTrigger>
-            <TabsTrigger value="grouped">By task</TabsTrigger>
-            <TabsTrigger value="asset">By asset</TabsTrigger>
+            <TabsTrigger value="flat">{tr("All findings", "전체 목록")}</TabsTrigger>
+            <TabsTrigger value="grouped">{tr("By task", "작업별 보기")}</TabsTrigger>
+            <TabsTrigger value="asset">{tr("By asset", "자산별 보기")}</TabsTrigger>
           </TabsList>
         </Tabs>
       </div>
@@ -1006,8 +1011,8 @@ export default function FindingsPage() {
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search findings"
-              aria-label="Search findings"
+              placeholder={tr("Search findings", "취약점 검색")}
+              aria-label={tr("Search findings", "취약점 검색")}
             />
             <InputGroupAddon>
               <SearchIcon aria-hidden="true" />
@@ -1024,7 +1029,7 @@ export default function FindingsPage() {
           >
             {(
               [
-                ["all", "All"],
+                ["all", tr("All", "전체")],
                 ["critical", "Critical"],
                 ["high", "High"],
                 ["medium", "Medium"],
@@ -1039,10 +1044,10 @@ export default function FindingsPage() {
 
           <Select value={status} onValueChange={(v) => setStatus(v as "all" | FindingStatus)}>
             <SelectTrigger size="sm" className="w-32">
-              <SelectValue placeholder="Status" />
+              <SelectValue placeholder={tr("Status", "상태")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="all">{tr("All statuses", "전체 상태")}</SelectItem>
               {FINDING_STATUSES.map((st) => (
                 <SelectItem key={st} value={st}>
                   {statusMeta("finding", st).label}
@@ -1053,13 +1058,13 @@ export default function FindingsPage() {
 
           <Select value={reportState} onValueChange={(v) => setReportState(v as "all" | FindingReportState)}>
             <SelectTrigger size="sm" className="w-40">
-              <SelectValue placeholder="Report stage" />
+              <SelectValue placeholder={tr("Report stage", "보고 단계")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All report stages</SelectItem>
+              <SelectItem value="all">{tr("All report stages", "전체 보고 단계")}</SelectItem>
               {FINDING_REPORT_STATES.map((st) => (
                 <SelectItem key={st} value={st}>
-                  {REPORT_STATE_META[st].label}
+                  {reportStateLabel(st, ko)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -1070,13 +1075,13 @@ export default function FindingsPage() {
             onValueChange={(v) => setVerificationStatus(v as "all" | VerificationStatus)}
           >
             <SelectTrigger size="sm" className="w-48">
-              <SelectValue placeholder="Verification" />
+              <SelectValue placeholder={tr("Verification", "검증 상태")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All verification states</SelectItem>
+              <SelectItem value="all">{tr("All verification states", "전체 검증 상태")}</SelectItem>
               {VERIFICATION_STATUSES.map((st) => (
                 <SelectItem key={st} value={st}>
-                  {VERIFICATION_META[st].label}
+                  {verificationLabel(st, ko)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -1084,10 +1089,10 @@ export default function FindingsPage() {
 
           <Select value={vulnclass} onValueChange={setVulnclass}>
             <SelectTrigger size="sm" className="w-40">
-              <SelectValue placeholder="Vulnerability type" />
+              <SelectValue placeholder={tr("Vulnerability type", "취약점 유형")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All types</SelectItem>
+              <SelectItem value="all">{tr("All types", "전체 유형")}</SelectItem>
               {stats.vulnclasses.map((vc) => (
                 <SelectItem key={vc} value={vc}>
                   {vc}
@@ -1098,14 +1103,14 @@ export default function FindingsPage() {
 
           <Select value={task} onValueChange={setTask}>
             <SelectTrigger size="sm" className="w-48">
-              <SelectValue placeholder="Task" />
+              <SelectValue placeholder={tr("Task", "작업")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All tasks</SelectItem>
-              <SelectItem value={UNASSIGNED_TASK}>Unlinked / task deleted</SelectItem>
+              <SelectItem value="all">{tr("All tasks", "전체 작업")}</SelectItem>
+              <SelectItem value={UNASSIGNED_TASK}>{tr("Unlinked / task deleted", "미연결 / 삭제된 작업")}</SelectItem>
               {(stats.tasks ?? []).map((t) => {
                 const id = String(t.id);
-                const label = t.name || t.description || `Task #${id} (deleted)`;
+                const label = t.name || t.description || tr(`Task #${id} (deleted)`, `작업 #${id} (삭제됨)`);
                 return (
                   <SelectItem key={id} value={id}>
                     <span className="flex w-full items-center gap-2">
@@ -1128,15 +1133,17 @@ export default function FindingsPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="severity">By severity</SelectItem>
-              <SelectItem value="time">By time</SelectItem>
+              <SelectItem value="severity">{tr("By severity", "심각도순")}</SelectItem>
+              <SelectItem value="time">{tr("By time", "최신순")}</SelectItem>
             </SelectContent>
           </Select>
 
           <div className="ml-auto flex items-center gap-3">
             {selectedIds.size > 0 && (
               <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground tabular-nums">{selectedIds.size} selected</span>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {tr(`${selectedIds.size} selected`, `${selectedIds.size}개 선택됨`)}
+                </span>
                 <Select
                   value=""
                   onValueChange={(v) => {
@@ -1145,7 +1152,7 @@ export default function FindingsPage() {
                   disabled={bulkBusy}
                 >
                   <SelectTrigger size="sm" className="w-40" aria-label="Set the status of the selected findings">
-                    <SelectValue placeholder={bulkBusy ? "Updating…" : "Set status"} />
+                    <SelectValue placeholder={bulkBusy ? tr("Updating…", "적용 중…") : tr("Set status", "상태 일괄 변경")} />
                   </SelectTrigger>
                   <SelectContent>
                     {FINDING_STATUSES.map((st) => (
@@ -1163,12 +1170,12 @@ export default function FindingsPage() {
                   disabled={bulkBusy}
                 >
                   <SelectTrigger size="sm" className="w-44" aria-label="Set the report stage of the selected findings">
-                    <SelectValue placeholder={bulkBusy ? "Updating…" : "Set report stage"} />
+                    <SelectValue placeholder={bulkBusy ? tr("Updating…", "적용 중…") : tr("Set report stage", "보고 단계 변경")} />
                   </SelectTrigger>
                   <SelectContent>
                     {FINDING_REPORT_STATES.map((st) => (
                       <SelectItem key={st} value={st}>
-                        {REPORT_STATE_META[st].label}
+                        {reportStateLabel(st, ko)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -1176,7 +1183,7 @@ export default function FindingsPage() {
               </div>
             )}
             <Button size="sm" variant="outline" onClick={openExport}>
-              <DownloadIcon /> Export
+              <DownloadIcon /> {tr("Export", "내보내기")}
             </Button>
           </div>
         </div>
@@ -1212,7 +1219,7 @@ export default function FindingsPage() {
                   className={cn("hover:text-foreground", assetScope === null && "font-medium text-foreground")}
                   onClick={() => setAssetScope(null)}
                 >
-                  All assets
+                  {tr("All assets", "전체 자산")}
                 </button>
                 {assetPath.map((node) => (
                   <React.Fragment key={node.key}>
@@ -1230,7 +1237,9 @@ export default function FindingsPage() {
                     </button>
                   </React.Fragment>
                 ))}
-                <span className="ml-auto shrink-0 text-xs tabular-nums">{flat.total} in total</span>
+                <span className="ml-auto shrink-0 text-xs tabular-nums">
+                  {tr(`${flat.total} in total`, `총 ${flat.total}건`)}
+                </span>
               </div>
               {flatListCard}
             </div>
@@ -1269,13 +1278,13 @@ export default function FindingsPage() {
                         <div className="flex min-w-0 flex-col gap-1">
                           <CardTitle className="truncate text-sm">
                             {group.task_id === null
-                              ? "Unlinked / task deleted"
+                              ? tr("Unlinked / task deleted", "미연결 / 삭제된 작업")
                               : group.task_name
-                                ? `${group.task_name} (task #${group.task_id})`
-                                : `Task #${group.task_id}`}
+                                ? `${group.task_name} (${tr(`task #${group.task_id}`, `작업 #${group.task_id}`)})`
+                                : tr(`Task #${group.task_id}`, `작업 #${group.task_id}`)}
                           </CardTitle>
                           <CardDescription className="truncate" title={group.task_description}>
-                            {group.task_description || "Source task unavailable"}
+                            {group.task_description || tr("Source task unavailable", "원본 작업 정보 없음")}
                           </CardDescription>
                         </div>
                       </button>
@@ -1292,7 +1301,7 @@ export default function FindingsPage() {
                           );
                         })}
                         <span className="text-xs tabular-nums text-muted-foreground">
-                          {fmtTime(group.last_found_at)}
+                          {fmtTime(group.last_found_at, ko)}
                         </span>
                         {group.task_id !== null && (
                           <Button size="icon-sm" variant="ghost" asChild>
@@ -1332,7 +1341,9 @@ export default function FindingsPage() {
             })}
             {groups.length === 0 && (
               <Card>
-                <CardContent className="py-12 text-center text-sm text-muted-foreground">No matching findings.</CardContent>
+                <CardContent className="py-12 text-center text-sm text-muted-foreground">
+                  {tr("No matching findings.", "조건에 맞는 취약점이 없습니다.")}
+                </CardContent>
               </Card>
             )}
             <TablePagination
@@ -1381,25 +1392,31 @@ export default function FindingsPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Deepen exploitation</DialogTitle>
+            <DialogTitle>{tr("Deepen exploitation", "심층 검증 실행")}</DialogTitle>
             <DialogDescription className="break-words">
-              A priority-10 worker intent will be created in the original task #{deepenFinding?.task_id} to run secondary verification based on this vulnerability:
+              {tr(
+                `A priority-10 worker intent will be created in the original task #${deepenFinding?.task_id} to run secondary verification based on this vulnerability:`,
+                `원본 작업 #${deepenFinding?.task_id}에 우선순위 10의 Worker Intent를 생성하여 이 취약점을 심층 검증합니다:`,
+              )}{" "}
               {deepenFinding?.name || deepenFinding?.vulnclass || deepenFinding?.summary}
             </DialogDescription>
           </DialogHeader>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="finding-deepen-description">Exploitation description</FieldLabel>
+              <FieldLabel htmlFor="finding-deepen-description">{tr("Exploitation description", "검증 시나리오 설명")}</FieldLabel>
               <Textarea
                 id="finding-deepen-description"
                 value={deepenDescription}
                 onChange={(event) => setDeepenDescription(event.target.value)}
                 maxLength={4000}
-                placeholder="Describe the exploitation path to verify, boundary conditions, targets, or expected evidence"
+                placeholder={tr(
+                  "Describe the exploitation path to verify, boundary conditions, targets, or expected evidence",
+                  "검증할 공격 경로, 경계 조건, 대상 또는 기대 증거를 입력하세요",
+                )}
                 disabled={deepening}
               />
               <FieldDescription className="flex justify-between gap-3">
-                <span>The new intent inherits this vulnerability's asset anchors.</span>
+                <span>{tr("The new intent inherits this vulnerability's asset anchors.", "새 Intent는 이 취약점의 자산 정보를 상속합니다.")}</span>
                 <span className="shrink-0 tabular-nums">{deepenDescription.length} / 4000</span>
               </FieldDescription>
             </Field>
@@ -1413,11 +1430,11 @@ export default function FindingsPage() {
               }}
               disabled={deepening}
             >
-              Cancel
+              {tr("Cancel", "취소")}
             </Button>
             <Button onClick={submitDeepen} disabled={deepening || !deepenDescription.trim()}>
               {deepening && <Spinner data-icon="inline-start" />}
-              Create deepen intent
+              {tr("Create deepen intent", "심층 Intent 생성")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1426,42 +1443,49 @@ export default function FindingsPage() {
       <Dialog open={exportOpen} onOpenChange={setExportOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Export findings</DialogTitle>
-            <DialogDescription>Choose the export scope and format; the browser downloads the file automatically once generated.</DialogDescription>
+            <DialogTitle>{tr("Export findings", "취약점 내보내기")}</DialogTitle>
+            <DialogDescription>
+              {tr(
+                "Choose the export scope and format; the browser downloads the file automatically once generated.",
+                "내보낼 범위와 형식을 선택하세요. 생성이 완료되면 브라우저에서 자동으로 다운로드됩니다.",
+              )}
+            </DialogDescription>
           </DialogHeader>
 
           <div className="flex flex-col gap-5 py-1">
             <div className="flex flex-col gap-2">
-              <span className="text-xs text-muted-foreground">Export scope</span>
+              <span className="text-xs text-muted-foreground">{tr("Export scope", "내보내기 범위")}</span>
               <RadioGroup value={exportScope} onValueChange={(v) => setExportScope(v as typeof exportScope)}>
                 <label htmlFor="export-scope-filtered" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-scope-filtered" value="filtered" /> Export the current filter results ({filteredTotal}{" "}
-                  items)
+                  <RadioGroupItem id="export-scope-filtered" value="filtered" />{" "}
+                  {tr(`Export the current filter results (${filteredTotal} items)`, `현재 필터 결과 내보내기 (${filteredTotal}건)`)}
                 </label>
                 <label htmlFor="export-scope-all" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-scope-all" value="all" /> Export all
+                  <RadioGroupItem id="export-scope-all" value="all" /> {tr("Export all", "전체 내보내기")}
                 </label>
                 <label
                   htmlFor="export-scope-selected"
                   className={cn("flex items-center gap-2 text-sm", selectedIds.size === 0 && "text-muted-foreground")}
                 >
                   <RadioGroupItem id="export-scope-selected" value="selected" disabled={selectedIds.size === 0} />
-                  Export the {selectedIds.size} selected items
+                  {tr(`Export the ${selectedIds.size} selected items`, `선택한 ${selectedIds.size}건 내보내기`)}
                 </label>
               </RadioGroup>
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-xs text-muted-foreground">Export format</span>
+              <span className="text-xs text-muted-foreground">{tr("Export format", "내보내기 형식")}</span>
               <RadioGroup value={exportFormat} onValueChange={(v) => setExportFormat(v as typeof exportFormat)}>
                 <label htmlFor="export-format-md-single" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-format-md-single" value="md-single" /> Markdown summary report (a single .md file)
+                  <RadioGroupItem id="export-format-md-single" value="md-single" />{" "}
+                  {tr("Markdown summary report (a single .md file)", "Markdown 통합 보고서 (단일 .md 파일)")}
                 </label>
                 <label htmlFor="export-format-md-zip" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-format-md-zip" value="md-zip" /> Markdown per finding (one .md per vulnerability, packaged as .zip)
+                  <RadioGroupItem id="export-format-md-zip" value="md-zip" />{" "}
+                  {tr("Markdown per finding (one .md per vulnerability, packaged as .zip)", "취약점별 Markdown (.zip 압축)")}
                 </label>
                 <label htmlFor="export-format-csv" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-format-csv" value="csv" /> CSV table (.csv)
+                  <RadioGroupItem id="export-format-csv" value="csv" /> {tr("CSV table (.csv)", "CSV 표 (.csv)")}
                 </label>
                 <label htmlFor="export-format-json" className="flex items-center gap-2 text-sm">
                   <RadioGroupItem id="export-format-json" value="json" /> JSON (.json)
@@ -1472,10 +1496,10 @@ export default function FindingsPage() {
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setExportOpen(false)} disabled={exporting}>
-              Cancel
+              {tr("Cancel", "취소")}
             </Button>
             <Button onClick={doExport} disabled={exporting || (exportScope === "selected" && selectedIds.size === 0)}>
-              <DownloadIcon /> {exporting ? "Exporting…" : "Export"}
+              <DownloadIcon /> {exporting ? tr("Exporting…", "내보내는 중…") : tr("Export", "내보내기")}
             </Button>
           </DialogFooter>
         </DialogContent>

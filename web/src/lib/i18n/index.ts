@@ -39,3 +39,12 @@ export function useT() {
     [locale],
   );
 }
+
+/**
+ * Lightweight inline EN/KO selector backed by the global locale preference.
+ * Ideal for page-local copy where keeping EN and KO side-by-side prevents drift.
+ */
+export function useTr() {
+  const locale = usePreferencesStore((s) => s.locale);
+  return useCallback((enText: string, koText: string) => (locale === "ko" ? koText : enText), [locale]);
+}

@@ -18,6 +18,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { useLocale, useTr } from "@/lib/i18n";
 import type { FindingAssetKind, FindingAssetNode } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +32,17 @@ const KIND_ICON: Record<FindingAssetKind, LucideIcon> = {
   service: LayoutTemplateIcon,
   endpoint: LinkIcon,
   none: CircleDashedIcon,
+};
+
+const KIND_LABEL_KO: Record<FindingAssetKind, string> = {
+  company: "회사",
+  root_domain: "루트 도메인",
+  subdomain: "서브도메인",
+  ip: "IP",
+  app: "앱",
+  service: "서비스",
+  endpoint: "엔드포인트",
+  none: "미연결",
 };
 
 const KIND_LABEL: Record<FindingAssetKind, string> = {
@@ -192,6 +204,9 @@ export function AssetTree({
   findingTotal,
   onRefresh,
 }: AssetTreeProps) {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
+  const kindLabels = ko ? KIND_LABEL_KO : KIND_LABEL;
   const [keyword, setKeyword] = React.useState("");
   const [expanded, setExpanded] = React.useState<Set<string>>(() => new Set());
   // Remember nodes the user collapsed manually, so "expand the top level by default" doesn't reopen them after every refresh.
@@ -233,9 +248,9 @@ export function AssetTree({
     [isExpanded],
   );
 
-  let emptyHint = "No findings are linked to assets under the current filters.";
-  if (loading) emptyHint = "Loading…";
-  else if (searching) emptyHint = "No matching assets.";
+  let emptyHint = tr("No findings are linked to assets under the current filters.", "현재 필터 조건에서 자산에 연결된 취약점이 없습니다.");
+  if (loading) emptyHint = tr("Loading…", "불러오는 중…");
+  else if (searching) emptyHint = tr("No matching assets.", "일치하는 자산이 없습니다.");
 
   const rows: React.ReactNode[] = [];
   const pushRows = (list: TreeNode[]) => {
@@ -264,8 +279,8 @@ export function AssetTree({
             type="search"
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
-            placeholder="Filter assets"
-            aria-label="Filter assets"
+            placeholder={tr("Filter assets", "자산 필터링")}
+            aria-label={tr("Filter assets", "자산 필터링")}
           />
           <InputGroupAddon>
             <SearchIcon aria-hidden="true" />
@@ -278,8 +293,8 @@ export function AssetTree({
             className="size-8 shrink-0 text-muted-foreground"
             onClick={onRefresh}
             disabled={loading}
-            aria-label="Refresh asset tree"
-            title="Refresh asset tree"
+            aria-label={tr("Refresh asset tree", "자산 트리 새로고침")}
+            title={tr("Refresh asset tree", "자산 트리 새로고침")}
           >
             <RefreshCwIcon className={cn("size-4", loading && "animate-spin")} />
           </Button>
@@ -294,7 +309,7 @@ export function AssetTree({
           selected === null ? "bg-accent font-medium" : "hover:bg-accent/50",
         )}
       >
-        <span>All assets</span>
+        <span>{tr("All assets", "전체 자산")}</span>
         <span className="text-xs tabular-nums text-muted-foreground">{findingTotal}</span>
       </button>
 
@@ -307,8 +322,9 @@ export function AssetTree({
 
       {truncated && (
         <p className="px-1 text-xs text-muted-foreground">
-          Too many assets; the {(droppedKinds ?? []).map((k) => KIND_LABEL[k as FindingAssetKind] ?? k).join(" / ")}
-          levels are hidden (their counts still roll up into the parents). Narrow with the filters or the filter box to see the full hierarchy.
+          {ko
+            ? `자산 수가 많아 ${(droppedKinds ?? []).map((k) => kindLabels[k as FindingAssetKind] ?? k).join(" / ")} 계층이 숨겨졌습니다(하위 건수는 상위 노드에 합산됨). 필터를 좁혀 전체 계층을 확인하세요.`
+            : `Too many assets; the ${(droppedKinds ?? []).map((k) => KIND_LABEL[k as FindingAssetKind] ?? k).join(" / ")} levels are hidden (their counts still roll up into the parents). Narrow with the filters or the filter box to see the full hierarchy.`}
         </p>
       )}
     </div>

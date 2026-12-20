@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { api } from "@/lib/api";
+import { useLocale, useTr } from "@/lib/i18n";
 import { useStoredSortPreference } from "@/lib/sort-preference";
 import { statusMeta } from "@/lib/status";
 import type { Finding, FindingStatus } from "@/lib/types";
@@ -50,6 +51,8 @@ function Row({
   contextTaskId: string;
   onStatus: (f: Finding, next: FindingStatus) => void;
 }) {
+  const tr = useTr();
+  const locale = useLocale();
   const [open, setOpen] = React.useState(false);
   return (
     <div className="border-b last:border-b-0">
@@ -68,7 +71,7 @@ function Row({
               <span className="truncate font-medium">{findingLabel(f)}</span>
               {f.inherited && f.source_task_id && (
                 <Badge variant="outline" className="shrink-0">
-                  Source #{f.source_task_id} · read-only
+                  {tr(`Source #${f.source_task_id} · read-only`, `출처 #${f.source_task_id} · 읽기 전용`)}
                 </Badge>
               )}
             </div>
@@ -76,7 +79,7 @@ function Row({
           </div>
         </button>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <Badge variant="outline">Traffic evidence {f.traffic_count ?? 0}</Badge>
+          <Badge variant="outline">{tr(`Traffic evidence ${f.traffic_count ?? 0}`, `트래픽 증거 ${f.traffic_count ?? 0}`)}</Badge>
           {f.assets && f.assets.length > 0 && (
             <div className="hidden shrink-0 flex-wrap justify-end gap-1.5 sm:flex">
               {f.assets.slice(0, 2).map((a) => (
@@ -110,7 +113,7 @@ function Row({
             <StatusBadge domain="finding" value={f.status} dot />
           )}
           <span className="hidden shrink-0 text-xs text-muted-foreground md:block">
-            {new Date(f.ts).toLocaleString("en-US")}
+            {new Date(f.ts).toLocaleString(locale === "ko" ? "ko-KR" : "en-US")}
           </span>
           {f.finding_id && (
             <Link
@@ -120,9 +123,9 @@ function Row({
                   : `/function/findings/detail?id=${f.finding_id}`
               }
               className="text-muted-foreground hover:text-primary inline-flex shrink-0 items-center gap-0.5 text-xs"
-              title="View vulnerability details"
+              title={tr("View vulnerability details", "취약점 상세 보기")}
             >
-              Details
+              {tr("Details", "상세")}
               <ArrowUpRightIcon className="size-3" />
             </Link>
           )}
@@ -130,7 +133,7 @@ function Row({
       </div>
       {open && (
         <div className="bg-muted/30 px-4 pb-4 pl-11">
-          <div className="mb-1 text-xs font-medium text-muted-foreground">Evidence / PoC</div>
+          <div className="mb-1 text-xs font-medium text-muted-foreground">{tr("Evidence / PoC", "증거 / PoC")}</div>
           <pre className="overflow-auto rounded-md border bg-background p-3 font-mono text-xs whitespace-pre-wrap">
             {f.evidence}
           </pre>
@@ -141,6 +144,7 @@ function Row({
 }
 
 export function FindingsTab({ taskId }: { taskId: string }) {
+  const tr = useTr();
   const [findings, setFindings] = React.useState<Finding[]>([]);
   const [sortPreference, setSortPreference] = useStoredSortPreference(
     FINDING_SORT_PREFERENCE_KEY,
@@ -194,7 +198,7 @@ export function FindingsTab({ taskId }: { taskId: string }) {
     <Card className="overflow-hidden py-0">
       <CardContent className="px-0">
         <div className="flex items-center border-b px-4 py-2 text-xs text-muted-foreground">
-          <span className="min-w-0 flex-1">Vulnerabilities</span>
+          <span className="min-w-0 flex-1">{tr("Vulnerabilities", "취약점")}</span>
           <button
             type="button"
             className="inline-flex items-center gap-1 outline-none focus-visible:underline"
@@ -206,7 +210,7 @@ export function FindingsTab({ taskId }: { taskId: string }) {
               }))
             }
           >
-            <span>Discovery time</span>
+            <span>{tr("Discovery time", "발견 시각")}</span>
             {sortPreference.direction === "asc" ? (
               <ArrowUpIcon className="size-3.5" />
             ) : (
@@ -218,7 +222,12 @@ export function FindingsTab({ taskId }: { taskId: string }) {
           <Row key={f.id} f={f} contextTaskId={taskId} onStatus={onStatus} />
         ))}
         {items.length === 0 && (
-          <p className="px-4 py-8 text-center text-sm text-muted-foreground">No confirmed findings yet for this task or its directly linked tasks.</p>
+          <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+            {tr(
+              "No confirmed findings yet for this task or its directly linked tasks.",
+              "이 작업 또는 연결된 작업에서 확인된 취약점이 아직 없습니다.",
+            )}
+          </p>
         )}
       </CardContent>
     </Card>

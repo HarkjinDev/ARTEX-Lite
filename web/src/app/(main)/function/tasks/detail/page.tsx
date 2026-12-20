@@ -38,6 +38,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
+import { useTr } from "@/lib/i18n";
 import type { LLMProfile, Task } from "@/lib/types";
 
 import { AssetsTab } from "./_tabs/assets-tab";
@@ -53,17 +54,17 @@ import { SessionsTab } from "./_tabs/sessions-tab";
 import { setVisibleInterval } from "@/lib/polling";
 
 const TABS = [
-  { value: "sessions", label: "Sessions" },
-  { value: "overview", label: "Overview" },
-  { value: "graph", label: "Exploration graph" },
-  { value: "broadcast", label: "Broadcast" },
-  { value: "findings", label: "Findings" },
-  { value: "retests", label: "Retests" },
-  { value: "assets", label: "Test assets" },
-  { value: "credentials", label: "Credentials" },
-  { value: "coverage", label: "Asset coverage" },
-  { value: "guardrail", label: "Guardrail Audit" },
-  { value: "report", label: "Report" },
+  { value: "sessions", label: "Sessions", ko: "세션" },
+  { value: "overview", label: "Overview", ko: "개요" },
+  { value: "graph", label: "Exploration graph", ko: "탐색 그래프" },
+  { value: "broadcast", label: "Broadcast", ko: "브로드캐스트" },
+  { value: "findings", label: "Findings", ko: "취약점" },
+  { value: "retests", label: "Retests", ko: "재검증" },
+  { value: "assets", label: "Test assets", ko: "점검 자산" },
+  { value: "credentials", label: "Credentials", ko: "테스트 계정" },
+  { value: "coverage", label: "Asset coverage", ko: "자산 커버리지" },
+  { value: "guardrail", label: "Guardrail Audit", ko: "Guardrail 감사" },
+  { value: "report", label: "Report", ko: "보고서" },
 ];
 
 function taskProfileIDs(task: Task): string[] {
@@ -74,6 +75,7 @@ function taskProfileIDs(task: Task): string[] {
 }
 
 function TaskLLMControl({ task, profiles, onUpdated }: { task: Task; profiles: LLMProfile[]; onUpdated: () => void }) {
+  const tr = useTr();
   const [open, setOpen] = React.useState(false);
   const [profileIDs, setProfileIDs] = React.useState<string[]>(() => taskProfileIDs(task));
   const [llmRotate, setLLMRotate] = React.useState(task.llm_rotate ?? false);
@@ -96,20 +98,23 @@ function TaskLLMControl({ task, profiles, onUpdated }: { task: Task; profiles: L
   if (task.active_llm_profile_id) activeID = String(task.active_llm_profile_id);
   const activeProfile = profiles.find((profile) => profile.id === activeID);
   const currentLabel = exhausted
-    ? "Configuration chain exhausted"
+    ? tr("Configuration chain exhausted", "LLM 체인 소진")
     : task.llm_rotate
-      ? `Worker rotation (${chain.length})`
-      : (activeProfile?.name ?? (activeID ? `Config #${activeID}` : "Follow default config"));
+      ? tr(`Worker rotation (${chain.length})`, `Worker 순환 (${chain.length})`)
+      : (activeProfile?.name ?? (activeID ? tr(`Config #${activeID}`, `설정 #${activeID}`) : tr("Follow default config", "기본 LLM 설정")));
   const activeIndex = chain.indexOf(activeID);
   const backupCount = activeIndex >= 0 ? Math.max(0, chain.length - activeIndex - 1) : 0;
-  const currentTitle = [currentLabel, activeProfile?.model, backupCount > 0 ? `${backupCount} backups` : ""]
+  const currentTitle = [currentLabel, activeProfile?.model, backupCount > 0 ? tr(`${backupCount} backups`, `백업 ${backupCount}개`) : ""]
     .filter(Boolean)
     .join(" · ");
-  let editorDescription = "Rotation changes apply to new worker intents. Profile changes apply to subsequent LLM calls; in-flight calls keep their provider. Saving resets exhausted profiles.";
-  if (terminal) editorDescription = "The task has ended; changes only affect subsequent main agent conversations.";
-  let saveLabel = "Save";
-  if (exhausted) saveLabel = "Save and reset";
-  if (saving) saveLabel = "Saving";
+  let editorDescription = tr(
+    "Rotation changes apply to new worker intents. Profile changes apply to subsequent LLM calls; in-flight calls keep their provider. Saving resets exhausted profiles.",
+    "순환 설정은 새 Worker 작업부터 적용됩니다. 프로필 변경은 이후 LLM 호출부터 반영되며, 저장 시 소진된 프로필이 초기화됩니다.",
+  );
+  if (terminal) editorDescription = tr("The task has ended; changes only affect subsequent main agent conversations.", "종료된 작업입니다. 변경 사항은 이후 Main Agent 대화에만 적용됩니다.");
+  let saveLabel = tr("Save", "저장");
+  if (exhausted) saveLabel = tr("Save and reset", "저장 및 초기화");
+  if (saving) saveLabel = tr("Saving", "저장 중");
 
   const syncDraft = React.useCallback(() => {
     const next = taskProfileIDs(task);
@@ -213,6 +218,7 @@ function TaskLLMControl({ task, profiles, onUpdated }: { task: Task; profiles: L
 }
 
 function TaskDetailInner() {
+  const tr = useTr();
   const router = useRouter();
   const searchParams = useSearchParams();
   const id = searchParams.get("id") ?? "";
@@ -293,11 +299,13 @@ function TaskDetailInner() {
   if (!task) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-center">
-        <p className="text-muted-foreground">{loaded ? `Task ${id} was deleted, archived, or does not exist` : "Loading…"}</p>
+        <p className="text-muted-foreground">
+          {loaded ? tr(`Task ${id} was deleted, archived, or does not exist`, `작업 #${id}이(가) 삭제·보관되었거나 존재하지 않습니다`) : tr("Loading…", "불러오는 중…")}
+        </p>
         {loaded && (
           <Button asChild variant="outline">
             <Link href="/function/tasks">
-              <ArrowLeftIcon /> Back to task list
+              <ArrowLeftIcon /> {tr("Back to task list", "작업 목록으로")}
             </Link>
           </Button>
         )}
@@ -309,29 +317,34 @@ function TaskDetailInner() {
   const terminal = ["done", "failed", "timeout"].includes(task.status);
   const archiveLifecycleEligible = terminal || paused || task.status === "paused";
   const canArchive = archiveLifecycleEligible && !task.archive_blocked_by_task_id;
-  let archiveDisabledReason = task.queued ? "Queued tasks must be paused first" : "Running tasks must be paused first";
+  let archiveDisabledReason = task.queued
+    ? tr("Queued tasks must be paused first", "대기 중인 작업은 먼저 일시정지해야 합니다")
+    : tr("Running tasks must be paused first", "실행 중인 작업은 먼저 일시정지해야 합니다");
   if (archiveLifecycleEligible && task.archive_blocked_by_task_id) {
-    archiveDisabledReason = `The task is directly inherited by unarchived task #${task.archive_blocked_by_task_id}; archive the dependent task first`;
+    archiveDisabledReason = tr(
+      `The task is directly inherited by unarchived task #${task.archive_blocked_by_task_id}; archive the dependent task first`,
+      `보관되지 않은 작업 #${task.archive_blocked_by_task_id}이(가) 이 작업을 참조 중입니다. 해당 작업을 먼저 보관하세요`,
+    );
   }
   const engineMode = paused ? "paused" : (task.engine_mode ?? "idle");
   let controlVariant: "default" | "secondary" | "outline" = "outline";
   let controlIcon = <PauseIcon data-icon="inline-start" />;
-  let controlLabel = "Pause";
+  let controlLabel = tr("Pause", "일시정지");
   if (terminal) {
     controlVariant = "secondary";
     controlIcon = <CheckIcon data-icon="inline-start" />;
-    controlLabel = completed ? "Completed" : "Ended";
+    controlLabel = completed ? tr("Completed", "완료") : tr("Ended", "종료");
   } else if (paused) {
     controlVariant = "default";
     controlIcon = <PlayIcon data-icon="inline-start" />;
-    controlLabel = "Resume";
+    controlLabel = tr("Resume", "재개");
   }
   const archiveTrigger = (
     <Button
       size="icon-sm"
       variant="ghost"
       disabled={!canArchive || archiving}
-      aria-label={canArchive ? "Archive task" : archiveDisabledReason}
+      aria-label={canArchive ? tr("Archive task", "작업 보관") : archiveDisabledReason}
     >
       {archiving ? <Spinner /> : <ArchiveIcon />}
     </Button>
@@ -368,15 +381,17 @@ function TaskDetailInner() {
               <AlertDialogTrigger asChild>{archiveTrigger}</AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Archive task #{task.id}?</AlertDialogTitle>
+                  <AlertDialogTitle>{tr(`Archive task #${task.id}?`, `작업 #${task.id}을(를) 보관할까요?`)}</AlertDialogTitle>
                   <AlertDialogDescription>
-                    The task graph, related records, exclusive assets and traffic, working files, and LLM
-                    history will be compressed into cold storage. Once archiving completes, restore it from the "Archived" tab of the task list.
+                    {tr(
+                      'The task graph, related records, exclusive assets and traffic, working files, and LLM history will be compressed into cold storage. Once archiving completes, restore it from the "Archived" tab of the task list.',
+                      '작업 그래프, 관련 기록, 전용 자산·트래픽, 작업 파일 및 LLM 이력이 압축 보관됩니다. 보관 완료 후 작업 목록의 "보관됨" 탭에서 복원할 수 있습니다.',
+                    )}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => void archiveTask()}>Confirm archive</AlertDialogAction>
+                  <AlertDialogCancel>{tr("Cancel", "취소")}</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => void archiveTask()}>{tr("Confirm archive", "보관 확인")}</AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
@@ -398,7 +413,7 @@ function TaskDetailInner() {
           <TabsList variant="default" className="min-w-max">
             {TABS.map((t) => (
               <TabsTrigger key={t.value} value={t.value}>
-                {t.label}
+                {tr(t.label, t.ko)}
               </TabsTrigger>
             ))}
           </TabsList>

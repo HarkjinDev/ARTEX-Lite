@@ -22,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Progress } from "@/components/ui/progress";
 import { api } from "@/lib/api";
+import { useLocale, useTr } from "@/lib/i18n";
 import type {
   Activity,
   Agent,
@@ -52,16 +53,17 @@ const dailyTrendConfig = {
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
-function fmtRel(ts?: string | number): string {
+function fmtRel(ts?: string | number, ko = false): string {
   if (!ts) return "—";
   const ms = Date.now() - (typeof ts === "number" ? ts * 1000 : Date.parse(ts as string));
   const s = Math.floor(ms / 1000);
-  if (s < 60) return `${s}s ago`;
+  if (s < 60) return ko ? `${s}초 전` : `${s}s ago`;
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ago`;
+  if (m < 60) return ko ? `${m}분 전` : `${m}m ago`;
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
+  if (h < 24) return ko ? `${h}시간 전` : `${h}h ago`;
+  const d = Math.floor(h / 24);
+  return ko ? `${d}일 전` : `${d}d ago`;
 }
 
 function fmtTokens(n: number): string {
@@ -131,6 +133,8 @@ function SectionTitle({
 // ── page ─────────────────────────────────────────────────────────────────────
 
 export default function DashboardPage() {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   // data state
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [findings, setFindings] = React.useState<Finding[]>([]);
@@ -497,8 +501,8 @@ export default function DashboardPage() {
       {/* ── Header ── */}
       <div>
         <div>
-          <h1 className="text-lg font-semibold tracking-tight">Overview</h1>
-          <p className="text-xs text-muted-foreground">System-wide status · live refresh</p>
+          <h1 className="text-lg font-semibold tracking-tight">{tr("Overview", "대시보드 개요")}</h1>
+          <p className="text-xs text-muted-foreground">{tr("System-wide status · live refresh", "시스템 전체 현황 · 실시간 갱신")}</p>
         </div>
       </div>
 
@@ -508,7 +512,7 @@ export default function DashboardPage() {
         <Card className="gap-1">
           <CardHeader className="pb-0">
             <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-              <TargetIcon className="size-3" /> Active tasks
+              <TargetIcon className="size-3" /> {tr("Active tasks", "활성 작업")}
             </div>
             <div className="flex items-baseline gap-1.5">
               <span className="text-2xl font-semibold tabular-nums">{tasksByStatus.running ?? 0}</span>
@@ -516,10 +520,10 @@ export default function DashboardPage() {
             </div>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[10px]">
-            {(tasksByStatus.running ?? 0) > 0 && <span className="text-blue-400">Exploring {tasksByStatus.running}</span>}
-            {(tasksByStatus.paused ?? 0) > 0 && <span className="text-amber-400">Paused {tasksByStatus.paused}</span>}
-            {(tasksByStatus.done ?? 0) > 0 && <span className="text-emerald-400">Completed {tasksByStatus.done}</span>}
-            {tasks.length === 0 && <span className="text-muted-foreground">No tasks</span>}
+            {(tasksByStatus.running ?? 0) > 0 && <span className="text-blue-400">{tr("Exploring", "탐색 중")} {tasksByStatus.running}</span>}
+            {(tasksByStatus.paused ?? 0) > 0 && <span className="text-amber-400">{tr("Paused", "일시정지")} {tasksByStatus.paused}</span>}
+            {(tasksByStatus.done ?? 0) > 0 && <span className="text-emerald-400">{tr("Completed", "완료")} {tasksByStatus.done}</span>}
+            {tasks.length === 0 && <span className="text-muted-foreground">{tr("No tasks", "작업 없음")}</span>}
           </CardContent>
         </Card>
 
@@ -527,7 +531,7 @@ export default function DashboardPage() {
         <Card className="gap-1">
           <CardHeader className="pb-0">
             <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-              <BugIcon className="size-3" /> Confirmed findings
+              <BugIcon className="size-3" /> {tr("Confirmed findings", "확인된 취약점")}
             </div>
             <div className="text-2xl font-semibold tabular-nums">{findings.length}</div>
           </CardHeader>
@@ -543,18 +547,18 @@ export default function DashboardPage() {
         <Card className="gap-1">
           <CardHeader className="pb-0">
             <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-              <NetworkIcon className="size-3" /> Asset nodes
+              <NetworkIcon className="size-3" /> {tr("Asset nodes", "자산 노드")}
             </div>
             <div className="text-2xl font-semibold tabular-nums">{totalAssets}</div>
           </CardHeader>
-          <CardContent className="text-[10px] text-muted-foreground">Shared across tasks</CardContent>
+          <CardContent className="text-[10px] text-muted-foreground">{tr("Shared across tasks", "작업 간 공유됨")}</CardContent>
         </Card>
 
         {/* Traffic exchanges */}
         <Card className="gap-1">
           <CardHeader className="pb-0">
             <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-              <ActivityIcon className="size-3" /> Traffic exchanges
+              <ActivityIcon className="size-3" /> {tr("Traffic exchanges", "트래픽 요청")}
             </div>
             <div className="text-2xl font-semibold tabular-nums">{traffic.length}</div>
           </CardHeader>
@@ -562,10 +566,10 @@ export default function DashboardPage() {
             {settings?.traffic_capture ? (
               <>
                 <LiveDot />
-                <span>Recording</span>
+                <span>{tr("Recording", "기록 중")}</span>
               </>
             ) : (
-              <span>Capture is off</span>
+              <span>{tr("Capture is off", "캡처 꺼짐")}</span>
             )}
           </CardContent>
         </Card>
@@ -574,14 +578,14 @@ export default function DashboardPage() {
         <Card className="gap-1">
           <CardHeader className="pb-0">
             <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-              <ZapIcon className="size-3" /> Token usage
+              <ZapIcon className="size-3" /> {tr("Token usage", "토큰 사용량")}
             </div>
             <div className="text-2xl font-semibold tabular-nums">
               {fmtTokens(displayedTokens.input + displayedTokens.output) || "—"}
             </div>
           </CardHeader>
           <CardContent className="text-[10px] text-muted-foreground">
-            In {fmtTokens(displayedTokens.input)} (incl. cache {fmtTokens(displayedTokens.cacheRead)}) · Out{" "}
+            {tr("In", "입력")} {fmtTokens(displayedTokens.input)} ({tr("incl. cache", "캐시 포함")} {fmtTokens(displayedTokens.cacheRead)}) · {tr("Out", "출력")}{" "}
             {fmtTokens(displayedTokens.output)}
           </CardContent>
         </Card>
@@ -593,13 +597,13 @@ export default function DashboardPage() {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold">
             <ZapIcon className="size-3.5 text-muted-foreground" />
-            LLM token usage
+            {tr("LLM token usage", "LLM 토큰 사용량")}
             {/* Data source toggle: old = activity stats (includes historical tasks), new = the llm_usage metering ledger (more accurate, only covers data since it was enabled) */}
             <div className="ml-1 flex gap-0.5 rounded-md border bg-muted/30 p-0.5">
               {(
                 [
-                  { v: "old", label: "Old" },
-                  { v: "new", label: "New" },
+                  { v: "old", label: tr("Old", "기존") },
+                  { v: "new", label: tr("New", "신규") },
                 ] as const
               ).map(({ v, label }) => (
                 <button
@@ -608,8 +612,14 @@ export default function DashboardPage() {
                   onClick={() => setTokenVersion(v)}
                   title={
                     v === "new"
-                      ? "New: from the llm_usage metering ledger, exact per call and including aborted runs; only covers data since it was enabled"
-                      : "Old: from activity stats (includes historical tasks); aborted runs are not counted and it cannot break down by model"
+                      ? tr(
+                          "New: from the llm_usage metering ledger, exact per call and including aborted runs; only covers data since it was enabled",
+                          "신규: llm_usage 계측 원장 기준(호출별 정확 집계, 중단된 실행 포함)",
+                        )
+                      : tr(
+                          "Old: from activity stats (includes historical tasks); aborted runs are not counted and it cannot break down by model",
+                          "기존: 활동 통계 기준(과거 작업 포함, 중단된 실행 및 모델별 구분 제외)",
+                        )
                   }
                   className={cn(
                     "rounded px-2 py-0.5 text-[9px] font-medium transition-colors",
@@ -638,7 +648,7 @@ export default function DashboardPage() {
                   : "bg-muted/30 text-muted-foreground hover:text-foreground",
               )}
             >
-              All
+              {tr("All", "전체")}
             </button>
             {llmProfiles.map((p) => {
               const key = Number(p.id);
@@ -667,7 +677,7 @@ export default function DashboardPage() {
                           : "bg-emerald-500/20 text-emerald-400",
                       )}
                     >
-                      Default
+                      {tr("Default", "기본")}
                     </span>
                   )}
                 </button>
@@ -682,11 +692,13 @@ export default function DashboardPage() {
           <div className="flex flex-col gap-4">
             {/* Total */}
             <div>
-              <div className="text-[10px] text-muted-foreground">Total (input+output)</div>
+              <div className="text-[10px] text-muted-foreground">{tr("Total (input+output)", "합계 (입력+출력)")}</div>
               <div className="mt-0.5 text-3xl font-bold tabular-nums tracking-tight">
                 {fmtTokens(displayedTokens.input + displayedTokens.output) || "—"}
               </div>
-              <div className="mt-0.5 text-[10px] text-muted-foreground">{displayedTokens.taskCount} tasks</div>
+              <div className="mt-0.5 text-[10px] text-muted-foreground">
+                {ko ? `작업 ${displayedTokens.taskCount}건` : `${displayedTokens.taskCount} tasks`}
+              </div>
             </div>
 
             {/* Per-type bars */}
@@ -696,19 +708,19 @@ export default function DashboardPage() {
                 const total = displayedTokens.input + displayedTokens.output;
                 return [
                   {
-                    label: "Input (uncached)",
+                    label: tr("Input (uncached)", "입력 (미캐시)"),
                     value: displayedTokens.input - displayedTokens.cacheRead,
                     barColor: dailyTrendConfig.input.color!,
                     text: "text-blue-400",
                   },
                   {
-                    label: "Cache hits",
+                    label: tr("Cache hits", "캐시 히트"),
                     value: displayedTokens.cacheRead,
                     barColor: dailyTrendConfig.cacheRead.color!,
                     text: "text-emerald-400",
                   },
                   {
-                    label: "Output",
+                    label: tr("Output", "출력"),
                     value: displayedTokens.output,
                     barColor: dailyTrendConfig.output.color!,
                     text: "text-violet-400",
@@ -740,7 +752,7 @@ export default function DashboardPage() {
               const hitPct = denominator > 0 ? Math.round((displayedTokens.cacheRead / denominator) * 100) : 0;
               return (
                 <div className="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2 text-[10px]">
-                  <span className="text-muted-foreground">Cache hit rate</span>
+                  <span className="text-muted-foreground">{tr("Cache hit rate", "캐시 적중률")}</span>
                   <span
                     className={cn("font-semibold tabular-nums", hitPct > 50 ? "text-emerald-400" : "text-amber-400")}
                   >
@@ -761,18 +773,18 @@ export default function DashboardPage() {
                       className="inline-block size-2 rounded-sm"
                       style={{ background: dailyTrendConfig[k].color }}
                     />
-                    {dailyTrendConfig[k].label}
+                    {k === "input" ? tr("Input", "입력") : k === "output" ? tr("Output", "출력") : tr("Cache read", "캐시 읽기")}
                   </span>
                 ))}
               </div>
               <div className="flex gap-0.5 rounded-md border bg-muted/30 p-0.5">
                 {(
                   [
-                    { days: 7, label: "7d" },
-                    { days: 30, label: "30d" },
-                    { days: 90, label: "3mo" },
-                    { days: 180, label: "6mo" },
-                    { days: 365, label: "1y" },
+                    { days: 7, label: ko ? "7일" : "7d" },
+                    { days: 30, label: ko ? "30일" : "30d" },
+                    { days: 90, label: ko ? "3개월" : "3mo" },
+                    { days: 180, label: ko ? "6개월" : "6mo" },
+                    { days: 365, label: ko ? "1년" : "1y" },
                   ] as const
                 ).map(({ days, label }) => (
                   <button
@@ -797,7 +809,7 @@ export default function DashboardPage() {
                 className="flex flex-1 items-center justify-center rounded-lg border bg-muted/10 text-xs text-muted-foreground"
                 style={{ minHeight: 180 }}
               >
-                No data
+                {tr("No data", "데이터 없음")}
               </div>
             ) : (
               <ChartContainer config={dailyTrendConfig} className="h-[200px] w-full">
@@ -852,17 +864,19 @@ export default function DashboardPage() {
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-semibold">
               <ActivityIcon className="size-3.5 text-muted-foreground" />
-              Activity feed
+              {tr("Activity feed", "활동 피드")}
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[10px] text-muted-foreground">
-                {activity.filter((a) => a.kind !== "usage").length} events
+                {ko
+                  ? `${activity.filter((a) => a.kind !== "usage").length}건`
+                  : `${activity.filter((a) => a.kind !== "usage").length} events`}
               </span>
               <Link
                 href="/function/tasks"
                 className="flex items-center gap-0.5 text-[10px] text-muted-foreground hover:text-foreground"
               >
-                View tasks <ArrowUpRightIcon className="size-3" />
+                {tr("View tasks", "작업 보기")} <ArrowUpRightIcon className="size-3" />
               </Link>
             </div>
           </div>
@@ -881,7 +895,7 @@ export default function DashboardPage() {
 
           <div className="divide-y">
             {recentActivity.length === 0 ? (
-              <div className="py-4 text-center text-xs text-muted-foreground">No activity records</div>
+              <div className="py-4 text-center text-xs text-muted-foreground">{tr("No activity records", "활동 기록이 없습니다")}</div>
             ) : (
               recentActivity.map((a) => (
                 <div key={a.seq} className="flex gap-2.5 py-2">
@@ -901,7 +915,7 @@ export default function DashboardPage() {
                     <Badge variant="outline" className="px-1.5 py-0 text-[9px] text-muted-foreground">
                       {a.kind}
                     </Badge>
-                    <div className="mt-0.5 text-[9px] tabular-nums text-muted-foreground">{fmtRel(a.ts)}</div>
+                    <div className="mt-0.5 text-[9px] tabular-nums text-muted-foreground">{fmtRel(a.ts, ko)}</div>
                   </div>
                 </div>
               ))
@@ -914,19 +928,19 @@ export default function DashboardPage() {
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-semibold">
               <BugIcon className="size-3.5 text-muted-foreground" />
-              Findings
+              {tr("Findings", "취약점")}
             </div>
             <Link
               href="/function/findings"
               className="flex items-center gap-0.5 text-[10px] text-muted-foreground hover:text-foreground"
             >
-              All <ArrowUpRightIcon className="size-3" />
+              {tr("All", "전체")} <ArrowUpRightIcon className="size-3" />
             </Link>
           </div>
 
           <div className="divide-y">
             {recentFindings.length === 0 ? (
-              <div className="py-4 text-center text-xs text-muted-foreground">No findings</div>
+              <div className="py-4 text-center text-xs text-muted-foreground">{tr("No findings", "발견된 취약점이 없습니다")}</div>
             ) : (
               recentFindings.map((f) => (
                 <div key={f.id} className="flex items-start gap-2 py-2">
@@ -946,7 +960,7 @@ export default function DashboardPage() {
                       {f.summary}
                     </div>
                   </div>
-                  <span className="shrink-0 text-[9px] tabular-nums text-muted-foreground">{fmtRel(f.ts)}</span>
+                  <span className="shrink-0 text-[9px] tabular-nums text-muted-foreground">{fmtRel(f.ts, ko)}</span>
                 </div>
               ))
             )}
@@ -959,22 +973,29 @@ export default function DashboardPage() {
         <div className="flex items-center justify-between border-b px-4 py-3">
           <div className="flex items-center gap-1.5 text-xs font-semibold">
             <ClockIcon className="size-3.5 text-muted-foreground" />
-            Tasks
+            {tr("Tasks", "최근 작업")}
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] text-muted-foreground">{tasks.length} tasks</span>
+            <span className="text-[10px] text-muted-foreground">{ko ? `작업 ${tasks.length}건` : `${tasks.length} tasks`}</span>
             <Link
               href="/function/tasks"
               className="flex items-center gap-0.5 text-[10px] text-muted-foreground hover:text-foreground"
             >
-              All <ArrowUpRightIcon className="size-3" />
+              {tr("All", "전체")} <ArrowUpRightIcon className="size-3" />
             </Link>
           </div>
         </div>
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="border-b">
-              {["Task", "Status", "Engine", "Goal progress", "In flight", "Last activity"].map((h) => (
+              {[
+                tr("Task", "작업"),
+                tr("Status", "상태"),
+                tr("Engine", "엔진"),
+                tr("Goal progress", "목표 진행률"),
+                tr("In flight", "실행 중"),
+                tr("Last activity", "최근 활동"),
+              ].map((h) => (
                 <th
                   key={h}
                   className="px-4 py-2 text-left text-[9px] font-semibold uppercase tracking-widest text-muted-foreground first:pl-4"
@@ -988,7 +1009,7 @@ export default function DashboardPage() {
             {sortedTasks.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-4 py-6 text-center text-xs text-muted-foreground">
-                  No tasks
+                  {tr("No tasks", "작업 없음")}
                 </td>
               </tr>
             ) : (
@@ -1032,7 +1053,7 @@ export default function DashboardPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 tabular-nums text-muted-foreground">
-                      {fmtRel(t.last_activity_unix ?? t.created_unix)}
+                      {fmtRel(t.last_activity_unix ?? t.created_unix, ko)}
                     </td>
                   </tr>
                 );
@@ -1046,12 +1067,12 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {/* Asset distribution */}
         <Card className="p-4">
-          <SectionTitle icon={NetworkIcon} sub="By type">
-            Asset distribution
+          <SectionTitle icon={NetworkIcon} sub={tr("By type", "유형별")}>
+            {tr("Asset distribution", "자산 분포")}
           </SectionTitle>
 
           {assetByType.length === 0 ? (
-            <div className="py-6 text-center text-xs text-muted-foreground">No asset data</div>
+            <div className="py-6 text-center text-xs text-muted-foreground">{tr("No asset data", "자산 데이터 없음")}</div>
           ) : (
             <div className="flex flex-col gap-2">
               {assetByType.map(([type, count]) => (
@@ -1071,18 +1092,20 @@ export default function DashboardPage() {
             </div>
           )}
 
-          <div className="mt-3 border-t pt-3 text-[10px] text-muted-foreground">{totalAssets} nodes in total</div>
+          <div className="mt-3 border-t pt-3 text-[10px] text-muted-foreground">
+            {ko ? `총 ${totalAssets}개 노드` : `${totalAssets} nodes in total`}
+          </div>
         </Card>
 
         {/* Traffic status codes */}
         <Card className="p-4">
-          <SectionTitle icon={ActivityIcon} sub={`${traffic.length} requests`}>
-            Traffic status codes
+          <SectionTitle icon={ActivityIcon} sub={ko ? `요청 ${traffic.length}건` : `${traffic.length} requests`}>
+            {tr("Traffic status codes", "트래픽 상태 코드")}
           </SectionTitle>
 
           {/* bar chart */}
           {trafficByCodes.length === 0 ? (
-            <div className="py-6 text-center text-xs text-muted-foreground">No traffic data</div>
+            <div className="py-6 text-center text-xs text-muted-foreground">{tr("No traffic data", "트래픽 데이터 없음")}</div>
           ) : (
             <>
               <div className="mb-3 flex items-end gap-2" style={{ height: 52 }}>
@@ -1099,7 +1122,7 @@ export default function DashboardPage() {
               </div>
 
               <div className="border-t pt-2.5">
-                <div className="mb-1.5 text-[10px] text-muted-foreground">Recent requests</div>
+                <div className="mb-1.5 text-[10px] text-muted-foreground">{tr("Recent requests", "최근 요청")}</div>
                 <div className="flex flex-col gap-1.5">
                   {recentTraffic.map((e) => (
                     <div key={e.id} className="flex items-center gap-1.5 text-[10px]">
@@ -1128,11 +1151,11 @@ export default function DashboardPage() {
 
         {/* System status & pending approvals */}
         <Card className="p-4">
-          <SectionTitle icon={ShieldCheckIcon}>System status</SectionTitle>
+          <SectionTitle icon={ShieldCheckIcon}>{tr("System status", "시스템 상태")}</SectionTitle>
 
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2">
-              <div className="text-[10px] text-muted-foreground">LLM config</div>
+              <div className="text-[10px] text-muted-foreground">{tr("LLM config", "LLM 설정")}</div>
               <Badge
                 variant="outline"
                 className={cn(
@@ -1142,12 +1165,12 @@ export default function DashboardPage() {
                     : "border-red-500/30 bg-red-500/10 text-red-400",
                 )}
               >
-                {stats?.llm_configured ? "Configured" : "Not configured"}
+                {stats?.llm_configured ? tr("Configured", "설정됨") : tr("Not configured", "미설정")}
               </Badge>
             </div>
 
             <div className="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2">
-              <div className="text-[10px] text-muted-foreground">Traffic capture</div>
+              <div className="text-[10px] text-muted-foreground">{tr("Traffic capture", "트래픽 캡처")}</div>
               <Badge
                 variant="outline"
                 className={cn(
@@ -1157,13 +1180,13 @@ export default function DashboardPage() {
                     : "text-muted-foreground",
                 )}
               >
-                {settings?.traffic_capture ? "On" : "Off"}
+                {settings?.traffic_capture ? tr("On", "켜짐") : tr("Off", "꺼짐")}
               </Badge>
             </div>
 
             {activeProfile && (
               <div className="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2">
-                <div className="text-[10px] text-muted-foreground">Active model</div>
+                <div className="text-[10px] text-muted-foreground">{tr("Active model", "활성 모델")}</div>
                 <span className="font-mono text-[10px]">{activeProfile.model}</span>
               </div>
             )}
@@ -1172,7 +1195,9 @@ export default function DashboardPage() {
           {/* pending approvals */}
           {pendingCount > 0 && (
             <div className="mt-3">
-              <div className="mb-1.5 text-[10px] font-medium text-amber-400">Pending approvals ({pendingCount})</div>
+              <div className="mb-1.5 text-[10px] font-medium text-amber-400">
+                {ko ? `대기 중인 승인 (${pendingCount})` : `Pending approvals (${pendingCount})`}
+              </div>
               <div className="flex flex-col gap-1.5">
                 {pending.slice(0, 3).map((p) => (
                   <Link
@@ -1192,7 +1217,7 @@ export default function DashboardPage() {
                     href="/system/guardrail-audit"
                     className="text-center text-[10px] text-muted-foreground hover:text-foreground"
                   >
-                    {pendingCount - 3} more…
+                    {ko ? `외 ${pendingCount - 3}건…` : `${pendingCount - 3} more…`}
                   </Link>
                 )}
               </div>
@@ -1202,7 +1227,7 @@ export default function DashboardPage() {
           {pendingCount === 0 && (
             <div className="mt-3 rounded-lg border bg-muted/10 px-3 py-3 text-center text-[10px] text-muted-foreground">
               <ShieldCheckIcon className="mx-auto mb-1 size-4 text-emerald-500/50" />
-              No pending interception approvals
+              {tr("No pending interception approvals", "대기 중인 차단 승인이 없습니다")}
             </div>
           )}
         </Card>

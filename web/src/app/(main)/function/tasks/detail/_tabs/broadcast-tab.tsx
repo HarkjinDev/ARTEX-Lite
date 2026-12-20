@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { useLocale, useTr } from "@/lib/i18n";
 import { type Tone, toneClasses, toneDot } from "@/lib/status";
 import { taskAssetTypeLabel } from "@/lib/task-assets";
 import type { Edge, ExploreKind, FindingAsset, NewAssetType, TaskNode } from "@/lib/types";
@@ -433,6 +434,8 @@ function BroadcastRow({
 }
 
 export function BroadcastTab({ taskId }: { taskId: string }) {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const [kinds, setKinds] = React.useState<ExploreKind[]>([]);
   const [queryInput, setQueryInput] = React.useState("");
   const [query, setQuery] = React.useState("");
@@ -574,9 +577,9 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
           <Input
             value={queryInput}
             onChange={(e) => setQueryInput(e.target.value)}
-            placeholder="Search content / source / node id"
+            placeholder={tr("Search content / source / node id", "내용 / 출처 / 노드 ID 검색")}
             className="h-8 pl-8"
-            aria-label="Search broadcasts"
+            aria-label={tr("Search broadcasts", "브로드캐스트 검색")}
           />
         </div>
         <div className="flex flex-wrap items-center gap-1">
@@ -608,7 +611,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
                 setPage(1);
               }}
             >
-              Clear
+              {tr("Clear", "초기화")}
             </Button>
           )}
         </div>
@@ -624,7 +627,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
             aria-label={order === "desc" ? "Currently newest first; click to switch to oldest first" : "Currently oldest first; click to switch to newest first"}
           >
             {order === "desc" ? <ArrowDownIcon /> : <ArrowUpIcon />}
-            {order === "desc" ? "Newest first" : "Oldest first"}
+            {order === "desc" ? tr("Newest first", "최신순") : tr("Oldest first", "오래된순")}
           </Button>
           <Button
             variant={live ? "outline" : "secondary"}
@@ -634,7 +637,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
             aria-label={live ? "Pause auto-refresh" : "Resume auto-refresh"}
           >
             {live ? <PauseIcon /> : <PlayIcon />}
-            {live ? "Auto-refresh" : "Paused"}
+            {live ? tr("Auto-refresh", "자동 새로고침") : tr("Paused", "일시중지")}
           </Button>
         </div>
       </div>
@@ -647,7 +650,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
           className="flex w-full items-center justify-center gap-1.5 border-b bg-primary/10 py-1.5 text-xs font-medium text-primary hover:bg-primary/15"
         >
           <ArrowUpToLineIcon className="size-3.5" />
-          {pending > 99 ? "99+" : pending} new broadcasts · Back to latest
+          {ko ? `새 항목 ${pending > 99 ? "99+" : pending}건 · 최신으로 이동` : `${pending > 99 ? "99+" : pending} new broadcasts · Back to latest`}
         </button>
       )}
 
@@ -660,7 +663,9 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
           </div>
         ) : items.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted-foreground">
-            {query || kinds.length > 0 ? "No broadcasts match the filters." : "This task has not produced any exploration nodes yet."}
+            {query || kinds.length > 0
+              ? tr("No broadcasts match the filters.", "필터와 일치하는 기록이 없습니다.")
+              : tr("This task has not produced any exploration nodes yet.", "이 작업에서 생성된 탐색 노드가 아직 없습니다.")}
           </p>
         ) : (
           groups.map((group) => (

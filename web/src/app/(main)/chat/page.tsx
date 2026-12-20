@@ -55,6 +55,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useSideQuestions } from "@/hooks/use-side-questions";
 import { mergeActivities } from "@/lib/activity-merge";
 import { api } from "@/lib/api";
+import { useLocale, useTr } from "@/lib/i18n";
 import { shouldSubmitOnKey, useChatSendMode } from "@/lib/chat-send-mode";
 import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
 import { isBtwCommand } from "@/lib/side-questions";
@@ -134,10 +135,11 @@ function groupByAgent(conversations: Conversation[], agentByKey: Map<string, Age
 // LiveBadge is the small pulsing "live" chip reused from the task's main-agent
 // console — shown while a turn is streaming.
 function LiveBadge() {
+  const tr = useTr();
   return (
     <span className="inline-flex items-center gap-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
       <span className="size-1 animate-pulse rounded-full bg-blue-500" />
-      Live
+      {tr("Live", "실시간")}
     </span>
   );
 }
@@ -176,6 +178,7 @@ function Composer({
   uploading?: boolean;
   allowBtw?: boolean;
 }) {
+  const tr = useTr();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const atts = attachments ?? [];
   // The send key binding comes from system settings (localStorage); Enter sends by default.
@@ -203,7 +206,7 @@ function Composer({
                   type="button"
                   className="ml-0.5 text-muted-foreground hover:text-foreground"
                   onClick={() => onRemoveAttachment(a.path)}
-                  title="Remove"
+                  title={tr("Remove", "제거")}
                 >
                   <XIcon className="size-3" />
                 </button>
@@ -234,7 +237,7 @@ function Composer({
               variant="ghost"
               onClick={() => fileInputRef.current?.click()}
               disabled={disabled || uploading}
-              title="Upload files"
+              title={tr("Upload files", "파일 업로드")}
             >
               {uploading ? <Loader2Icon className="size-4 animate-spin" /> : <PaperclipIcon className="size-4" />}
             </Button>
@@ -250,14 +253,14 @@ function Composer({
           onKeyDown={onKeyDown}
         />
         {running && allowBtw && isBtwCommand(value) && (
-          <Button size="icon" onClick={onSend} aria-label="Send side question" title="Send side question">
+          <Button size="icon" onClick={onSend} aria-label={tr("Send side question", "보조 질문 보내기")} title={tr("Send side question", "보조 질문 보내기")}>
             <ArrowUpIcon />
           </Button>
         )}
         {running ? (
           // while a run is in flight the send button becomes a stop button —
           // aborts just this session (the trigger queue keeps going).
-          <Button size="icon" variant="destructive" onClick={onStop} disabled={stopDisabled} title="Stop this run">
+          <Button size="icon" variant="destructive" onClick={onStop} disabled={stopDisabled} title={tr("Stop this run", "실행 중지")}>
             <Square className="size-3.5 fill-current" />
           </Button>
         ) : (
@@ -265,8 +268,8 @@ function Composer({
             size="icon"
             onClick={onSend}
             disabled={disabled || (!value.trim() && atts.length === 0)}
-            title="Send message"
-            aria-label="Send message"
+            title={tr("Send message", "메시지 전송")}
+            aria-label={tr("Send message", "메시지 전송")}
           >
             <ArrowUpIcon />
           </Button>
@@ -291,10 +294,12 @@ function LLMProfileRow({
   disabled?: boolean;
   rightSlot?: React.ReactNode;
 }) {
+  const tr = useTr();
   const [open, setOpen] = React.useState(false);
   const activeDefault = profiles.find((p) => p.is_default);
   const current = selected != null ? profiles.find((p) => Number(p.id) === selected) : null;
-  const label = current ? current.name : `Default${activeDefault ? ` (${activeDefault.name})` : ""}`;
+  const defaultWord = tr("Default", "기본");
+  const label = current ? current.name : `${defaultWord}${activeDefault ? ` (${activeDefault.name})` : ""}`;
 
   return (
     <div className="flex min-w-0 shrink-0 items-center gap-1 px-1 pt-0.5 pb-1">
@@ -309,12 +314,12 @@ function LLMProfileRow({
             disabled={disabled}
             className="flex shrink-0 items-center gap-0.5 text-primary text-xs hover:underline disabled:pointer-events-none disabled:opacity-40"
           >
-            Change
+            {tr("Change", "변경")}
             <ChevronDownIcon className="size-3" />
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 p-1">
-          <p className="text-muted-foreground px-2 py-1 text-[11px] font-medium">Select an LLM profile</p>
+          <p className="text-muted-foreground px-2 py-1 text-[11px] font-medium">{tr("Select an LLM profile", "LLM 프로필 선택")}</p>
           {/* default option */}
           <button
             type="button"
@@ -327,7 +332,7 @@ function LLMProfileRow({
               selected == null && "bg-accent",
             )}
           >
-            <span className="text-sm">Default{activeDefault ? ` (${activeDefault.name})` : ""}</span>
+            <span className="text-sm">{defaultWord}{activeDefault ? ` (${activeDefault.name})` : ""}</span>
             {activeDefault && (
               <span className="text-muted-foreground text-[11px]">
                 {activeDefault.format} · {activeDefault.model}
@@ -373,6 +378,7 @@ function DraftChat({
   profiles: LLMProfile[];
   onStarted: (c: Conversation, pending?: { input?: string; attachments?: ChatAttachment[] }) => void;
 }) {
+  const tr = useTr();
   const [agentKey, setAgentKey] = React.useState("");
   const [llmProfileId, setLlmProfileId] = React.useState<number | null>(null);
   const [input, setInput] = React.useState("");
@@ -421,7 +427,7 @@ function DraftChat({
   const agentPicker = (
     <Select value={agentKey} onValueChange={setAgentKey}>
       <SelectTrigger className="w-full sm:w-40">
-        <SelectValue placeholder="Select an agent…" />
+        <SelectValue placeholder={tr("Select an agent…", "Agent 선택…")} />
       </SelectTrigger>
       <SelectContent>
         <SelectGroup>
@@ -432,7 +438,7 @@ function DraftChat({
                 {a.name}
                 {!a.builtin && (
                   <Badge variant="outline" className="px-1 py-0 text-[9px]">
-                    Custom
+                    {tr("Custom", "사용자 지정")}
                   </Badge>
                 )}
               </span>
@@ -450,7 +456,9 @@ function DraftChat({
         <div className="bg-primary/10 flex size-12 items-center justify-center rounded-full">
           <Bot className="text-primary size-6" />
         </div>
-        <div className="text-sm font-medium">Start a conversation with "{agent?.name ?? "Agent"}"</div>
+        <div className="text-sm font-medium">
+          {tr(`Start a conversation with "${agent?.name ?? "Agent"}"`, `"${agent?.name ?? "Agent"}"와 대화를 시작하세요`)}
+        </div>
         {agent?.description && <p className="text-muted-foreground max-w-md text-xs">{agent.description}</p>}
       </div>
 
@@ -459,7 +467,10 @@ function DraftChat({
         onChange={setInput}
         onSend={send}
         disabled={sending || uploading || !agentKey}
-        placeholder="Type a message, @ to reference records, Enter to send"
+        placeholder={tr(
+          "Type a message, @ to reference records, Enter to send",
+          "메시지를 입력하세요 (@로 기록 참조, Enter로 전송)",
+        )}
         leftSlot={agentPicker}
         onPickFiles={pickFiles}
         uploading={uploading}
@@ -494,6 +505,8 @@ function ChatView({
   onTitleMaybeChanged: () => void;
   onConvUpdated: () => void;
 }) {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const approvalFocus = useApprovalFocus({ conversationId: conv.id });
   const [messages, setMessages] = React.useState<Activity[]>([]);
   const [running, setRunning] = React.useState(false);
@@ -768,7 +781,7 @@ function ChatView({
         <span className="text-muted-foreground hidden shrink-0 font-mono text-xs sm:inline">{conv.agent_key}</span>
         {agent && !agent.builtin && (
           <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[10px]">
-            Custom
+            {tr("Custom", "사용자 지정")}
           </Badge>
         )}
         {agent?.description && (
@@ -778,13 +791,13 @@ function ChatView({
         <SideQuestionButton side={side} />
         <div className="text-muted-foreground ml-auto flex min-w-0 max-w-full items-center justify-end gap-x-3 gap-y-1 text-xs max-sm:w-full max-sm:flex-wrap">
           {tokenTotal.turns > 0 && (
-            <span title="Agent loop turns (model calls)" className="tabular-nums">
-              {tokenTotal.turns} turns
+            <span title={tr("Agent loop turns (model calls)", "Agent 루프 턴 수 (모델 호출)")} className="tabular-nums">
+              {ko ? `${tokenTotal.turns}턴` : `${tokenTotal.turns} turns`}
             </span>
           )}
           {tokenTotal.any && (
-            <span title="input / cache(read) / output tokens" className="min-w-0 truncate tabular-nums">
-              input {fmtTokens(tokenTotal.i)} · cache {fmtTokens(tokenTotal.cr)} · output {fmtTokens(tokenTotal.o)}
+            <span title={tr("input / cache(read) / output tokens", "입력 / 캐시(읽기) / 출력 토큰")} className="min-w-0 truncate tabular-nums">
+              {tr("input", "입력")} {fmtTokens(tokenTotal.i)} · {tr("cache", "캐시")} {fmtTokens(tokenTotal.cr)} · {tr("output", "출력")} {fmtTokens(tokenTotal.o)}
             </span>
           )}
         </div>
@@ -797,12 +810,14 @@ function ChatView({
         <div className="min-w-0 max-w-full px-4 py-3" ref={contentRef}>
           {messages.length === 0 && !running ? (
             <div className="text-muted-foreground py-10 text-center text-sm">
-              Start a conversation with "{agent?.name ?? conv.agent_key}"
+              {tr(`Start a conversation with "${agent?.name ?? conv.agent_key}"`, `"${agent?.name ?? conv.agent_key}"와 대화를 시작하세요`)}
             </div>
           ) : (
             <>
               {hasMore && (
-                <div className="text-muted-foreground/70 pb-2 text-center text-[11px]">Scroll up to load earlier messages…</div>
+                <div className="text-muted-foreground/70 pb-2 text-center text-[11px]">
+                  {tr("Scroll up to load earlier messages…", "위로 스크롤해 이전 메시지 불러오기…")}
+                </div>
               )}
               <Transcript activity={messages} live={running} chat fetchDetail={fetchDetail} focusedSeq={focusHistory.ready ? approvalFocus.state?.source?.seq : undefined} />
             </>
@@ -816,7 +831,11 @@ function ChatView({
         onSend={send}
         disabled={running || sending}
         allowBtw
-        placeholder={running ? "Agent is replying; type /btw to ask a side question…" : "Type a message, @ to reference records, Enter to send"}
+        placeholder={
+          running
+            ? tr("Agent is replying; type /btw to ask a side question…", "Agent가 응답 중입니다. /btw로 보조 질문을 할 수 있습니다…")
+            : tr("Type a message, @ to reference records, Enter to send", "메시지를 입력하세요 (@로 기록 참조, Enter로 전송)")
+        }
         running={running}
         onStop={stop}
         stopDisabled={stopping}
@@ -874,6 +893,8 @@ const ConversationItem = React.memo(function ConversationItem({
   selectedForDelete: boolean;
   onSelectedForDeleteChange: (id: number, checked: boolean) => void;
 }) {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const renameInputRef = React.useRef<HTMLInputElement>(null);
   const cancelRenameRef = React.useRef(false);
@@ -924,16 +945,16 @@ const ConversationItem = React.memo(function ConversationItem({
           type="button"
           onClick={() => onSelect(conv.id)}
           onDoubleClick={() => onStartRename(conv)}
-          title="Double-click to rename"
+          title={tr("Double-click to rename", "더블 클릭하여 이름 변경")}
           className="min-w-0 flex-1 rounded-md px-2 py-1.5 text-left"
         >
           <div className="flex min-w-0 items-center gap-1.5">
-            {pinned && <PinIcon className="text-primary size-3 shrink-0" aria-label="Pinned" />}
-            <div className="truncate text-sm">{conv.title || "New conversation"}</div>
+            {pinned && <PinIcon className="text-primary size-3 shrink-0" aria-label={tr("Pinned", "고정됨")} />}
+            <div className="truncate text-sm">{conv.title || tr("New conversation", "새 대화")}</div>
             {conv.running ? (
-              <Badge variant="secondary" className="shrink-0 gap-1" title="Agent is running">
+              <Badge variant="secondary" className="shrink-0 gap-1" title={tr("Agent is running", "Agent 실행 중")}>
                 <Spinner className="size-3" aria-hidden="true" />
-                Running
+                {tr("Running", "실행 중")}
               </Badge>
             ) : null}
           </div>
@@ -946,7 +967,7 @@ const ConversationItem = React.memo(function ConversationItem({
               </>
             )}
             <span className="shrink-0">
-              {new Date(conv.created_at).toLocaleDateString("zh-CN", {
+              {new Date(conv.created_at).toLocaleDateString(ko ? "ko-KR" : "en-US", {
                 month: "numeric",
                 day: "numeric",
                 hour: "2-digit",
@@ -972,18 +993,18 @@ const ConversationItem = React.memo(function ConversationItem({
           <DropdownMenuGroup>
             <DropdownMenuItem onSelect={() => onStartRename(conv)}>
               <PencilIcon />
-              Rename
+              {tr("Rename", "이름 변경")}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => onTogglePinned(conv)}>
               {pinned ? <PinOffIcon /> : <PinIcon />}
-              {pinned ? "Unpin" : "Pin"}
+              {pinned ? tr("Unpin", "고정 해제") : tr("Pin", "상단 고정")}
             </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
             <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
               <Trash2Icon />
-              Delete
+              {tr("Delete", "삭제")}
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>
@@ -991,12 +1012,17 @@ const ConversationItem = React.memo(function ConversationItem({
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete conversation "{conv.title || "New conversation"}"?</AlertDialogTitle>
-            <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
+            <AlertDialogTitle>
+              {tr(
+                `Delete conversation "${conv.title || "New conversation"}"?`,
+                `"${conv.title || "새 대화"}" 대화를 삭제할까요?`,
+              )}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{tr("This action cannot be undone.", "이 작업은 되돌릴 수 없습니다.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => onDelete(conv.id)}>Delete</AlertDialogAction>
+            <AlertDialogCancel>{tr("Cancel", "취소")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => onDelete(conv.id)}>{tr("Delete", "삭제")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -1043,6 +1069,8 @@ function AgentGroupHeader({
 }
 
 export default function ChatPage() {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const [agents, setAgents] = React.useState<Agent[]>([]);
   const [profiles, setProfiles] = React.useState<LLMProfile[]>([]);
   const [convs, setConvs] = React.useState<Conversation[]>([]);
@@ -1211,10 +1239,14 @@ export default function ChatPage() {
     if (agentFilter !== null) keys.add(agentFilter);
     return [...keys]
       .map((key) => ({ key, name: agentByKey.get(key)?.name || key, count: counts.get(key) ?? 0 }))
-      .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
-  }, [convs, chatAgents, agentByKey, agentFilter]);
+      .sort((a, b) => a.name.localeCompare(b.name, ko ? "ko-KR" : "en-US"));
+  }, [convs, chatAgents, agentByKey, agentFilter, ko]);
   const conversationCountLabel =
-    agentFilter === null ? `${convs.length} total` : `${filteredConversations.length} / ${convs.length}`;
+    agentFilter === null
+      ? ko
+        ? `전체 ${convs.length}건`
+        : `${convs.length} total`
+      : `${filteredConversations.length} / ${convs.length}`;
 
   function changeAgentFilter(key: string | null) {
     setAgentFilter(key);
@@ -1355,20 +1387,20 @@ export default function ChatPage() {
         <div className="bg-card flex flex-col overflow-hidden rounded-lg border">
           <div className="flex flex-col gap-2 border-b p-2">
             <Button size="sm" className="w-full" onClick={() => selectConversation(null)}>
-              <PlusIcon /> New conversation
+              <PlusIcon /> {tr("New conversation", "새 대화")}
             </Button>
             <Select
               value={agentFilter === null ? "all" : `agent:${agentFilter}`}
               onValueChange={(value) => changeAgentFilter(value === "all" ? null : value.slice(6))}
               disabled={bulkDeleting}
             >
-              <SelectTrigger size="sm" className="w-full min-w-0" aria-label="Filter conversations by agent">
+              <SelectTrigger size="sm" className="w-full min-w-0" aria-label={tr("Filter conversations by agent", "Agent별 대화 필터")}>
                 <Bot />
-                <SelectValue placeholder="All agents" />
+                <SelectValue placeholder={tr("All agents", "전체 Agent")} />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  <SelectItem value="all">All agents</SelectItem>
+                  <SelectItem value="all">{tr("All agents", "전체 Agent")}</SelectItem>
                   {agentFilterOptions.map((agent) => (
                     <SelectItem key={agent.key} value={`agent:${agent.key}`}>
                       {agent.name} ({agent.count})
@@ -1383,11 +1415,15 @@ export default function ChatPage() {
                   <Checkbox
                     checked={conversationHeaderChecked}
                     onCheckedChange={(checked) => toggleAllConversations(checked === true)}
-                    aria-label="Select all conversations matching the current filter"
+                    aria-label={tr("Select all conversations matching the current filter", "현재 필터의 대화 전체 선택")}
                     disabled={filteredConversations.length === 0 || bulkDeleting}
                   />
                   <span className="text-muted-foreground min-w-0 flex-1 text-xs tabular-nums">
-                    {selectedConversationCount > 0 ? `${selectedConversationCount} selected` : conversationCountLabel}
+                    {selectedConversationCount > 0
+                      ? ko
+                        ? `${selectedConversationCount}건 선택`
+                        : `${selectedConversationCount} selected`
+                      : conversationCountLabel}
                   </span>
                   {selectedConversationCount > 0 && (
                     <Button
@@ -1397,11 +1433,11 @@ export default function ChatPage() {
                       onClick={() => setBulkDeleteOpen(true)}
                     >
                       <Trash2Icon data-icon="inline-start" />
-                      Delete
+                      {tr("Delete", "삭제")}
                     </Button>
                   )}
                   <Button size="sm" variant="ghost" onClick={exitSelectionMode}>
-                    Done
+                    {tr("Done", "완료")}
                   </Button>
                 </div>
               ) : (
@@ -1417,7 +1453,7 @@ export default function ChatPage() {
                     disabled={filteredConversations.length === 0}
                   >
                     <ListChecksIcon data-icon="inline-start" />
-                    Select
+                    {tr("Select", "선택")}
                   </Button>
                 </div>
               ))}
@@ -1430,7 +1466,9 @@ export default function ChatPage() {
             <div className="flex min-w-0 flex-col gap-0.5 p-2">
               {filteredConversations.length === 0 && (
                 <p className="text-muted-foreground px-2 py-6 text-center text-xs">
-                  {agentFilter === null ? "No conversations yet" : "No conversations for this agent"}
+                  {agentFilter === null
+                    ? tr("No conversations yet", "아직 대화가 없습니다")
+                    : tr("No conversations for this agent", "이 Agent의 대화가 없습니다")}
                 </p>
               )}
               {pinnedConversations.map((c) => (
@@ -1496,7 +1534,7 @@ export default function ChatPage() {
                   className="mt-1 w-full"
                   onClick={() => setVisibleConversationCount((count) => count + CONVERSATION_LIST_PAGE)}
                 >
-                  Load more
+                  {tr("Load more", "더 불러오기")}
                 </Button>
               )}
             </div>
@@ -1517,7 +1555,7 @@ export default function ChatPage() {
             />
           ) : sourceRequested ? (
             <div role="status" className="p-6 text-sm text-muted-foreground">
-              {convsLoaded ? "The conversation has been deleted" : "Loading the conversation…"}
+              {convsLoaded ? tr("The conversation has been deleted", "대화가 삭제되었습니다") : tr("Loading the conversation…", "대화 불러오는 중…")}
             </div>
           ) : (
             <DraftChat
@@ -1545,11 +1583,18 @@ export default function ChatPage() {
       <AlertDialog open={bulkDeleteOpen} onOpenChange={setBulkDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {selectedConversationCount} selected conversations?</AlertDialogTitle>
-            <AlertDialogDescription>Conversation messages and execution records will be deleted with them. This action cannot be undone.</AlertDialogDescription>
+            <AlertDialogTitle>
+              {tr(`Delete ${selectedConversationCount} selected conversations?`, `선택한 대화 ${selectedConversationCount}건을 삭제할까요?`)}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {tr(
+                "Conversation messages and execution records will be deleted with them. This action cannot be undone.",
+                "대화 메시지와 실행 기록이 함께 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
+              )}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={bulkDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={bulkDeleting}>{tr("Cancel", "취소")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={bulkDeleting || selectedConversationCount === 0}
@@ -1559,7 +1604,7 @@ export default function ChatPage() {
               }}
             >
               {bulkDeleting && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
-              {bulkDeleting ? "Deleting" : "Confirm delete"}
+              {bulkDeleting ? tr("Deleting", "삭제 중") : tr("Confirm delete", "삭제 확인")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

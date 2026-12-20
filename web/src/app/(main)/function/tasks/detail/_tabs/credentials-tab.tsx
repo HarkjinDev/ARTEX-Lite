@@ -11,6 +11,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { useTr } from "@/lib/i18n";
 import type { TaskCredential } from "@/lib/types";
 import { setVisibleInterval } from "@/lib/polling";
 
@@ -18,6 +19,7 @@ import { setVisibleInterval } from "@/lib/polling";
 // accounts) and agent-recorded (accounts the workers registered themselves).
 // Passwords are masked server-side and never sent to the browser.
 export function CredentialsTab({ taskId }: { taskId: string }) {
+  const tr = useTr();
   const [items, setItems] = React.useState<TaskCredential[] | null>(null);
   const [error, setError] = React.useState("");
   const [domain, setDomain] = React.useState("");
@@ -77,9 +79,12 @@ export function CredentialsTab({ taskId }: { taskId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Test accounts</CardTitle>
+        <CardTitle>{tr("Test accounts", "테스트 계정")}</CardTitle>
         <CardDescription>
-          Test accounts for this task. Entries with an empty password mean the agent registers that account and records it. Agent-recorded accounts appear here automatically.
+          {tr(
+            "Test accounts for this task. Entries with an empty password mean the agent registers that account and records it. Agent-recorded accounts appear here automatically.",
+            "이 작업에서 사용할 테스트 계정입니다. 비밀번호를 비워 두면 Agent가 직접 가입 후 기록하며, Agent가 생성한 계정도 자동으로 표시됩니다.",
+          )}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -89,9 +94,12 @@ export function CredentialsTab({ taskId }: { taskId: string }) {
         ) : items.length === 0 ? (
           <Empty>
             <EmptyHeader>
-              <EmptyTitle>No test accounts</EmptyTitle>
+              <EmptyTitle>{tr("No test accounts", "테스트 계정이 없습니다")}</EmptyTitle>
               <EmptyDescription>
-                Add one below, or declare them when creating the task — the agent reuses them for authenticated testing.
+                {tr(
+                  "Add one below, or declare them when creating the task — the agent reuses them for authenticated testing.",
+                  "아래에서 추가하거나 작업 생성 시 지정하면 Agent가 인증 테스트에 재사용합니다.",
+                )}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -102,13 +110,13 @@ export function CredentialsTab({ taskId }: { taskId: string }) {
                 <code className="text-sm font-medium">{c.domain}</code>
                 <span className="text-muted-foreground text-sm">{c.username}</span>
                 <Badge variant={c.source === "agent" ? "secondary" : "outline"}>
-                  {c.source === "agent" ? "agent-recorded" : "declared"}
+                  {c.source === "agent" ? tr("agent-recorded", "Agent 기록") : tr("declared", "사용자 등록")}
                 </Badge>
                 <div className="ml-auto flex items-center gap-1">
                   <code className="max-w-40 truncate rounded bg-muted px-2 py-0.5 text-sm">
-                    {c.password === "" ? "— agent generates —" : "stored, hidden"}
+                    {c.password === "" ? tr("— agent generates —", "— Agent 자동 생성 —") : tr("stored, hidden", "저장됨 (숨김)")}
                   </code>
-                  <Button size="icon" variant="ghost" className="size-7" aria-label="Delete credential" onClick={() => remove(c.id)}>
+                  <Button size="icon" variant="ghost" className="size-7" aria-label={tr("Delete credential", "계정 삭제")} onClick={() => remove(c.id)}>
                     <TrashIcon />
                   </Button>
                 </div>
@@ -118,18 +126,18 @@ export function CredentialsTab({ taskId }: { taskId: string }) {
           </div>
         )}
         <div className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
-          <Input placeholder="domain (e.g. target.example.com)" value={domain} onChange={(e) => setDomain(e.target.value)} />
-          <Input placeholder="email or username" value={username} onChange={(e) => setUsername(e.target.value)} />
+          <Input placeholder={tr("domain (e.g. target.example.com)", "도메인 (예: target.example.com)")} value={domain} onChange={(e) => setDomain(e.target.value)} />
+          <Input placeholder={tr("email or username", "이메일 또는 사용자명")} value={username} onChange={(e) => setUsername(e.target.value)} />
           <Input
-            placeholder="password (empty = agent generates)"
+            placeholder={tr("password (empty = agent generates)", "비밀번호 (비워 두면 Agent 생성)")}
             type="text"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
           <Button variant="outline" disabled={adding || !domain.trim() || !username.trim()} onClick={add}>
-            <PlusIcon /> Add
+            <PlusIcon /> {tr("Add", "추가")}
           </Button>
-          <Input className="sm:col-span-4" placeholder="note (optional, e.g. program alias account)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <Input className="sm:col-span-4" placeholder={tr("note (optional, e.g. program alias account)", "메모 (선택)")} value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
       </CardContent>
     </Card>

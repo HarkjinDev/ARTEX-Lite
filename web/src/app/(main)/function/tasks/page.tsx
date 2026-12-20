@@ -120,6 +120,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { setVisibleInterval } from "@/lib/polling";
 import { api } from "@/lib/api";
+import { useLocale, useTr } from "@/lib/i18n";
 import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
 import { type SortDirection, useStoredSortPreference } from "@/lib/sort-preference";
 import type {
@@ -228,14 +229,14 @@ function fmtDateTime(unix?: number): string {
   return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
-  { value: "created", label: "Created" },
-  { value: "queued", label: "Queued" },
-  { value: "running", label: "Running" },
-  { value: "paused", label: "Paused" },
-  { value: "done", label: "Completed" },
-  { value: "failed", label: "Failed" },
-  { value: "timeout", label: "Timed out" },
+const STATUS_OPTIONS: { value: TaskStatus; label: string; ko: string }[] = [
+  { value: "created", label: "Created", ko: "생성됨" },
+  { value: "queued", label: "Queued", ko: "대기열" },
+  { value: "running", label: "Running", ko: "실행 중" },
+  { value: "paused", label: "Paused", ko: "일시정지" },
+  { value: "done", label: "Completed", ko: "완료" },
+  { value: "failed", label: "Failed", ko: "실패" },
+  { value: "timeout", label: "Timed out", ko: "시간 초과" },
 ];
 
 // Select does not accept an empty-string value, so "no category" in the filter, the create form, and the bulk move
@@ -303,6 +304,8 @@ function compareTasks(left: Task, right: Task, field: TaskSortField, direction: 
 }
 
 export default function TasksPage() {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const [activeTab, setActiveTab] = React.useState("current");
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [categories, setCategories] = React.useState<TaskCategory[]>([]);
@@ -780,8 +783,8 @@ export default function TasksPage() {
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-4">
       <TabsList className="mx-4 lg:mx-6">
-        <TabsTrigger value="current">Current tasks</TabsTrigger>
-        <TabsTrigger value="archived">Archived</TabsTrigger>
+        <TabsTrigger value="current">{tr("Current tasks", "현재 작업")}</TabsTrigger>
+        <TabsTrigger value="archived">{tr("Archived", "보관됨")}</TabsTrigger>
       </TabsList>
       <TabsContent value="current">
         <Card>
@@ -790,7 +793,7 @@ export default function TasksPage() {
               <div className="relative w-full sm:max-w-xs">
                 <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
                 <Input
-                  placeholder="Search description / goal / ID"
+                  placeholder={tr("Search description / goal / ID", "설명 / 목표 / ID 검색")}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   className="pl-8"
@@ -799,7 +802,7 @@ export default function TasksPage() {
                   <button
                     type="button"
                     onClick={() => setQuery("")}
-                    aria-label="Clear search"
+                    aria-label={tr("Clear search", "검색어 지우기")}
                     className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2"
                   >
                     <XIcon className="size-4" />
@@ -808,14 +811,14 @@ export default function TasksPage() {
               </div>
               <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as TaskStatus | "all")}>
                 <SelectTrigger className="w-36">
-                  <SelectValue placeholder="Status" />
+                  <SelectValue placeholder={tr("Status", "상태")} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="all">All statuses</SelectItem>
+                    <SelectItem value="all">{tr("All statuses", "전체 상태")}</SelectItem>
                     {STATUS_OPTIONS.map((s) => (
                       <SelectItem key={s.value} value={s.value}>
-                        {s.label}
+                        {ko ? s.ko : s.label}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -823,12 +826,12 @@ export default function TasksPage() {
               </Select>
               <Select value={categoryFilter} onValueChange={setCategoryFilter}>
                 <SelectTrigger className="w-40">
-                  <SelectValue placeholder="Task category" />
+                  <SelectValue placeholder={tr("Task category", "작업 카테고리")} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="all">All categories</SelectItem>
-                    <SelectItem value={UNCATEGORIZED_VALUE}>Uncategorized</SelectItem>
+                    <SelectItem value="all">{tr("All categories", "전체 카테고리")}</SelectItem>
+                    <SelectItem value={UNCATEGORIZED_VALUE}>{tr("Uncategorized", "미분류")}</SelectItem>
                     {categories.map((category) => (
                       <SelectItem key={category.id} value={String(category.id)}>
                         {category.name}
@@ -838,13 +841,13 @@ export default function TasksPage() {
                 </SelectContent>
               </Select>
               <span className="text-muted-foreground text-xs tabular-nums">
-                {filtered.length}/{tasks.length} tasks
+                {ko ? `${filtered.length}/${tasks.length}건` : `${filtered.length}/${tasks.length} tasks`}
               </span>
               {selectedIds.size > 0 && (
                 <>
-                  <span className="text-xs tabular-nums">{selectedIds.size} selected</span>
+                  <span className="text-xs tabular-nums">{ko ? `${selectedIds.size}건 선택` : `${selectedIds.size} selected`}</span>
                   <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())}>
-                    Clear selection
+                    {tr("Clear selection", "선택 해제")}
                   </Button>
                   {pausableTaskIDs.length > 0 && (
                     <Button
@@ -858,7 +861,7 @@ export default function TasksPage() {
                       ) : (
                         <PauseIcon data-icon="inline-start" />
                       )}
-                      Pause {pausableTaskIDs.length}
+                      {tr(`Pause ${pausableTaskIDs.length}`, `${pausableTaskIDs.length}건 일시정지`)}
                     </Button>
                   )}
                   {resumableTaskIDs.length > 0 && (
@@ -873,7 +876,7 @@ export default function TasksPage() {
                       ) : (
                         <PlayIcon data-icon="inline-start" />
                       )}
-                      Resume {resumableTaskIDs.length}
+                      {tr(`Resume ${resumableTaskIDs.length}`, `${resumableTaskIDs.length}건 재개`)}
                     </Button>
                   )}
                   {archivableTaskIDs.length > 0 && (
@@ -883,7 +886,7 @@ export default function TasksPage() {
                       trigger={
                         <Button size="sm" variant="outline">
                           <ArchiveIcon data-icon="inline-start" />
-                          Archive {archivableTaskIDs.length}
+                          {tr(`Archive ${archivableTaskIDs.length}`, `${archivableTaskIDs.length}건 보관`)}
                         </Button>
                       }
                     />
@@ -914,11 +917,11 @@ export default function TasksPage() {
 
             {tasks.length === 0 ? (
               <div className="text-muted-foreground mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-sm lg:mx-6">
-                No tasks yet. Click "New task" at the top right to start.
+                {tr('No tasks yet. Click "New task" at the top right to start.', '아직 작업이 없습니다. 우측 상단의 "새 작업" 버튼을 눌러 시작하세요.')}
               </div>
             ) : filtered.length === 0 ? (
               <div className="text-muted-foreground mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-sm lg:mx-6">
-                No matching tasks.
+                {tr("No matching tasks.", "일치하는 작업이 없습니다.")}
               </div>
             ) : (
               <Table className="**:data-[slot='table-cell']:px-4 **:data-[slot='table-head']:px-4">
@@ -928,7 +931,7 @@ export default function TasksPage() {
                       <Checkbox
                         checked={headerChecked}
                         onCheckedChange={(checked) => toggleSelectedPage(checked === true)}
-                        aria-label="Select all tasks on this page"
+                        aria-label={tr("Select all tasks on this page", "이 페이지의 모든 작업 선택")}
                       />
                     </TableHead>
                     <SortableTaskHead
@@ -939,24 +942,24 @@ export default function TasksPage() {
                       className="font-mono"
                       onSort={sortTasksBy}
                     />
-                    <TableHead>Name</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead>Goal</TableHead>
+                    <TableHead>{tr("Name", "이름")}</TableHead>
+                    <TableHead>{tr("Description", "설명")}</TableHead>
+                    <TableHead>{tr("Goal", "목표")}</TableHead>
                     <SortableTaskHead
                       field="status"
-                      label="Status"
+                      label={tr("Status", "상태")}
                       activeField={sortField}
                       direction={sortDirection}
                       onSort={sortTasksBy}
                     />
-                    <TableHead className="text-center">Goal progress</TableHead>
+                    <TableHead className="text-center">{tr("Goal progress", "목표 진행률")}</TableHead>
                     <TableHead className="text-center" title="Critical / High / Medium / Low">
-                      Findings <span className="text-muted-foreground font-normal">C/H/M/L</span>
+                      {tr("Findings", "취약점")} <span className="text-muted-foreground font-normal">C/H/M/L</span>
                     </TableHead>
-                    <TableHead className="text-center">Running workers</TableHead>
+                    <TableHead className="text-center">{tr("Running workers", "실행 Worker")}</TableHead>
                     <SortableTaskHead
                       field="created"
-                      label="Created at"
+                      label={tr("Created at", "생성 시각")}
                       activeField={sortField}
                       direction={sortDirection}
                       align="right"
@@ -964,7 +967,7 @@ export default function TasksPage() {
                     />
                     <SortableTaskHead
                       field="duration"
-                      label="Duration"
+                      label={tr("Duration", "소요 시간")}
                       activeField={sortField}
                       direction={sortDirection}
                       align="right"
@@ -972,7 +975,7 @@ export default function TasksPage() {
                     />
                     <TableHead className="text-right">Token</TableHead>
                     <TableHead className="sticky right-0 z-10 bg-card text-right shadow-[-1px_0_0_0_hsl(var(--border))]">
-                      Actions
+                      {tr("Actions", "동작")}
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -1067,6 +1070,7 @@ function SortableTaskHead({
 }
 
 function ConcurrencySettingsDialog() {
+  const tr = useTr();
   const [enabled, setEnabled] = React.useState(false);
   const [limit, setLimit] = React.useState("5");
   const [savedLimit, setSavedLimit] = React.useState(5);
@@ -1149,7 +1153,7 @@ function ConcurrencySettingsDialog() {
         ) : (
           <SlidersHorizontalIcon className={cn(!enabled && "text-muted-foreground/70")} />
         )}
-        Concurrency
+        {tr("Concurrency", "동시 실행")}
         <Badge
           variant="outline"
           className={cn(
@@ -1168,7 +1172,7 @@ function ConcurrencySettingsDialog() {
             htmlFor="task-concurrency-limit"
             className="text-muted-foreground cursor-pointer text-xs font-normal select-none"
           >
-            Max
+            {tr("Max", "최대")}
           </label>
           <input
             id="task-concurrency-limit"
@@ -2705,6 +2709,7 @@ function CategoryManagementSheet({
   onChanged: () => void;
   onTaskMoved: (taskID: string, category: TaskCategory | null) => void;
 }) {
+  const tr = useTr();
   const [open, setOpen] = React.useState(false);
   const [selectedView, setSelectedView] = React.useState<CategoryManagementView>("new");
   const [draftName, setDraftName] = React.useState("");
@@ -2856,13 +2861,18 @@ function CategoryManagementSheet({
         <SheetTrigger asChild>
           <Button size="sm" variant="outline">
             <TagsIcon data-icon="inline-start" />
-            Category management
+            {tr("Category management", "카테고리 관리")}
           </Button>
         </SheetTrigger>
         <SheetContent className="grid h-full w-full! max-w-none! grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:w-[48rem]! sm:max-w-[48rem]!">
           <SheetHeader className="border-b px-6 py-5">
-            <SheetTitle>Task category management</SheetTitle>
-            <SheetDescription>Categories are used for task filtering and archiving; edits never affect task execution, and deletion moves tasks to Uncategorized.</SheetDescription>
+            <SheetTitle>{tr("Task category management", "작업 카테고리 관리")}</SheetTitle>
+            <SheetDescription>
+              {tr(
+                "Categories are used for task filtering and archiving; edits never affect task execution, and deletion moves tasks to Uncategorized.",
+                "카테고리는 작업 필터링과 보관에 사용되며, 수정해도 작업 실행에는 영향을 주지 않습니다. 삭제 시 작업은 미분류로 이동합니다.",
+              )}
+            </SheetDescription>
           </SheetHeader>
           <DndContext
             sensors={sensors}
@@ -3028,6 +3038,7 @@ function CreateTaskSheet({
   onCreated: () => void;
   onCategoriesChanged: () => void;
 }) {
+  const tr = useTr();
   const [open, setOpen] = React.useState(false);
   const [name, setName] = React.useState("");
   const [categoryID, setCategoryID] = React.useState<number | undefined>(undefined);
@@ -3139,7 +3150,7 @@ function CreateTaskSheet({
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button size="sm">
-          <PlusIcon /> New task
+          <PlusIcon /> {tr("New task", "새 작업")}
         </Button>
       </SheetTrigger>
       {/* A 45vw-wide right drawer: full-height and scrollable, so long forms are no longer bound by dialog height. Narrow screens fall back to full width.
@@ -3150,8 +3161,8 @@ function CreateTaskSheet({
         className="w-full! max-w-none! gap-0 p-0 sm:w-[45vw]! sm:max-w-[45vw]!"
       >
         <SheetHeader className="border-b p-6">
-          <SheetTitle>New task</SheetTitle>
-          <SheetDescription>Fill in the test target and goal; advanced parameters can be expanded as needed.</SheetDescription>
+          <SheetTitle>{tr("New task", "새 작업")}</SheetTitle>
+          <SheetDescription>{tr("Fill in the test target and goal; advanced parameters can be expanded as needed.", "점검 대상과 목표를 입력하세요. 필요 시 고급 설정을 펼칠 수 있습니다.")}</SheetDescription>
         </SheetHeader>
 
         <div className="flex-1 overflow-y-auto p-6">
@@ -3172,16 +3183,16 @@ function CreateTaskSheet({
               portalContainer={sheetContentRef}
             />
             <div className="grid gap-2">
-              <Label htmlFor="name">Name (optional)</Label>
+              <Label htmlFor="name">{tr("Name (optional)", "이름 (선택)")}</Label>
               <Input
                 id="name"
-                placeholder="A recognizable name for the task, e.g. Acme website penetration test"
+                placeholder={tr("A recognizable name for the task, e.g. Acme website penetration test", "작업을 구분할 이름 (예: VAmPI API 보안 점검)")}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
             <Field>
-              <FieldLabel htmlFor="task-category">Task category</FieldLabel>
+              <FieldLabel htmlFor="task-category">{tr("Task category", "작업 카테고리")}</FieldLabel>
               <CategoryPicker
                 categories={categories}
                 value={categoryID}
@@ -3189,14 +3200,14 @@ function CreateTaskSheet({
                 onCategoryCreated={onCategoriesChanged}
                 portalContainer={sheetContentRef}
               />
-              <FieldDescription>Optional, single category; used for task list filtering and archiving, never affecting agent execution.</FieldDescription>
+              <FieldDescription>{tr("Optional, single category; used for task list filtering and archiving, never affecting agent execution.", "선택 사항(단일 선택). 작업 목록 필터링과 보관에만 사용되며 Agent 실행에는 영향을 주지 않습니다.")}</FieldDescription>
             </Field>
             <div className="grid gap-2">
-              <Label htmlFor="description">Description</Label>
+              <Label htmlFor="description">{tr("Description", "설명")}</Label>
               <Textarea
                 id="description"
                 className="min-h-32"
-                placeholder="Test target and background, e.g. test the example.com site"
+                placeholder={tr("Test target and background, e.g. test the example.com site", "점검 대상과 배경 정보를 입력하세요 (예: http://host.docker.internal:5002 REST API 점검)")}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
@@ -3217,21 +3228,21 @@ function CreateTaskSheet({
                   disabled={uploading}
                 >
                   {uploading ? <Loader2Icon className="animate-spin" /> : <PaperclipIcon />}
-                  Upload files
+                  {tr("Upload files", "파일 업로드")}
                 </Button>
                 <span className="text-muted-foreground text-xs">
                   {uploadCount > 0
-                    ? `${uploadCount} file(s) attached; container paths appended to Description (editable)`
-                    : "Attach API specs, architecture docs, or source files for agents to read inside Docker"}
+                    ? tr(`${uploadCount} file(s) attached; container paths appended to Description (editable)`, `파일 ${uploadCount}개 첨부됨. 컨테이너 경로가 설명에 추가되었습니다 (편집 가능)`)
+                    : tr("Attach API specs, architecture docs, or source files for agents to read inside Docker", "Docker 내부 Agent가 읽을 API 명세서, 구성도, 소스 파일 등을 첨부할 수 있습니다")}
                 </span>
               </div>
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="goal">Goal</Label>
+              <Label htmlFor="goal">{tr("Goal", "목표")}</Label>
               <Textarea
                 id="goal"
                 className="min-h-32"
-                placeholder="What to achieve, e.g. gain admin panel access or server privileges"
+                placeholder={tr("What to achieve, e.g. gain admin panel access or server privileges", "달성할 점검 목표를 입력하세요 (예: BOLA/IDOR, SQLi, 인증 우회 취약점 검증)")}
                 value={goal}
                 onChange={(e) => setGoal(e.target.value)}
               />
@@ -3240,29 +3251,29 @@ function CreateTaskSheet({
             <Collapsible>
               <CollapsibleTrigger className="group flex w-full items-center gap-2 border-t pt-4 text-sm font-medium">
                 <ChevronRightIcon className="text-muted-foreground size-4 transition-transform group-data-[state=open]:rotate-90" />
-                Advanced settings
+                {tr("Advanced settings", "고급 설정")}
                 <span className="text-muted-foreground ml-auto text-xs font-normal">
-                  Test accounts · Linked tasks · LLM chain · Timeout · Heartbeat · First intent
+                  {tr("Test accounts · Linked tasks · LLM chain · Timeout · Heartbeat · First intent", "테스트 계정 · 연결 작업 · LLM 체인 · 타임아웃 · 하트비트 · 즉시 실행")}
                 </span>
               </CollapsibleTrigger>
               <CollapsibleContent className="grid gap-5 pt-5">
                 <Field>
-                  <FieldLabel htmlFor="task-credentials">Test accounts (optional)</FieldLabel>
+                  <FieldLabel htmlFor="task-credentials">{tr("Test accounts (optional)", "테스트 계정 (선택)")}</FieldLabel>
                   <div className="grid gap-2">
                     {credentials.map((c, i) => (
                       <div key={i} className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
                         <Input
-                          placeholder="domain (e.g. target.example.com)"
+                          placeholder={tr("domain (e.g. target.example.com)", "도메인 (예: target.example.com)")}
                           value={c.domain}
                           onChange={(e) => setCredentials((prev) => prev.map((x, j) => (j === i ? { ...x, domain: e.target.value } : x)))}
                         />
                         <Input
-                          placeholder="email or username"
+                          placeholder={tr("email or username", "이메일 또는 사용자명")}
                           value={c.username}
                           onChange={(e) => setCredentials((prev) => prev.map((x, j) => (j === i ? { ...x, username: e.target.value } : x)))}
                         />
                         <Input
-                          placeholder="password (empty = agent generates)"
+                          placeholder={tr("password (empty = agent generates)", "비밀번호 (비워두면 Agent가 생성)")}
                           value={c.password}
                           onChange={(e) => setCredentials((prev) => prev.map((x, j) => (j === i ? { ...x, password: e.target.value } : x)))}
                         />
@@ -3270,14 +3281,14 @@ function CreateTaskSheet({
                           type="button"
                           variant="ghost"
                           size="icon"
-                          aria-label="Remove account"
+                          aria-label={tr("Remove account", "계정 삭제")}
                           onClick={() => setCredentials((prev) => prev.filter((_, j) => j !== i))}
                         >
                           <TrashIcon />
                         </Button>
                         <Input
                           className="sm:col-span-4"
-                          placeholder="note (optional, e.g. program alias account)"
+                          placeholder={tr("note (optional, e.g. program alias account)", "메모 (선택, 예: 일반 사용자 계정)")}
                           value={c.note ?? ""}
                           onChange={(e) => setCredentials((prev) => prev.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)))}
                         />
@@ -3290,17 +3301,18 @@ function CreateTaskSheet({
                       className="w-fit"
                       onClick={() => setCredentials((prev) => [...prev, { domain: "", username: "", password: "", note: "" }])}
                     >
-                      <PlusIcon className="size-4" /> Add account
+                      <PlusIcon className="size-4" /> {tr("Add account", "계정 추가")}
                     </Button>
                   </div>
                   <FieldDescription>
-                    Test accounts reused by the agent for authenticated testing. Leave the password empty to have the agent register that
-                    account itself and record the password it chose. Use dedicated test accounts only — anything declared here is sent to
-                    the configured LLM provider during the task.
+                    {tr(
+                      "Test accounts reused by the agent for authenticated testing. Leave the password empty to have the agent register that account itself and record the password it chose. Use dedicated test accounts only — anything declared here is sent to the configured LLM provider during the task.",
+                      "인증이 필요한 점검 시 Agent가 재사용할 테스트 계정입니다. 비밀번호를 비워두면 Agent가 직접 가입 후 비밀번호를 기록합니다. 전용 테스트 계정만 사용하세요.",
+                    )}
                   </FieldDescription>
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="source-tasks">Linked tasks</FieldLabel>
+                  <FieldLabel htmlFor="source-tasks">{tr("Linked tasks", "연결 작업")}</FieldLabel>
                   <SourceTaskPicker
                     tasks={tasks}
                     value={sourceTaskIDs}
@@ -3308,12 +3320,14 @@ function CreateTaskSheet({
                     portalContainer={sheetContentRef}
                   />
                   <FieldDescription>
-                    Link up to {MAX_SOURCE_TASKS}{" "}
-                    tasks. Live, read-only inheritance of the selected tasks' persistent blackboards, asset scope, and related traffic; the new task writes to its own blackboard.
+                    {tr(
+                      `Link up to ${MAX_SOURCE_TASKS} tasks. Live, read-only inheritance of the selected tasks' persistent blackboards, asset scope, and related traffic; the new task writes to its own blackboard.`,
+                      `최대 ${MAX_SOURCE_TASKS}개 작업을 연결할 수 있습니다. 선택한 작업의 탐색 그래프·자산 범위·트래픽을 읽기 전용으로 참조하며 새 작업은 독립 기록됩니다.`,
+                    )}
                   </FieldDescription>
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="llm-profiles">LLM config chain</FieldLabel>
+                  <FieldLabel htmlFor="llm-profiles">{tr("LLM config chain", "LLM 설정 체인")}</FieldLabel>
                   <TaskLLMProfileChain
                     profiles={profiles}
                     value={llmProfileIDs}
@@ -3323,37 +3337,47 @@ function CreateTaskSheet({
                     inputId="llm-profiles"
                     portalContainer={sheetContentRef}
                   />
-                  <FieldDescription>Reorder profiles to choose worker rotation order or failover priority. Saving the chain resets exhausted profiles.</FieldDescription>
+                  <FieldDescription>
+                    {tr(
+                      "Reorder profiles to choose worker rotation order or failover priority. Saving the chain resets exhausted profiles.",
+                      "프로필 순서를 조정해 Worker 순환 순서 또는 장애 조치 우선순위를 지정합니다.",
+                    )}
+                  </FieldDescription>
                 </Field>
                 <div className="grid gap-2">
-                  <Label htmlFor="timeout-min">Task timeout (minutes, optional)</Label>
+                  <Label htmlFor="timeout-min">{tr("Task timeout (minutes, optional)", "작업 타임아웃 (분, 선택)")}</Label>
                   <Input
                     id="timeout-min"
                     type="number"
                     min={0}
                     className="w-40"
-                    placeholder="Empty = no limit"
+                    placeholder={tr("Empty = no limit", "비워두면 제한 없음")}
                     value={timeoutMin}
                     onChange={(e) => setTimeoutMin(e.target.value)}
                   />
                   <p className="text-muted-foreground text-xs">
-                    When the time is up, a graceful wind-down is triggered (each agent writes back + the planner makes the final verdict) and the task enters the timeout terminal state.
+                    {tr(
+                      "When the time is up, a graceful wind-down is triggered (each agent writes back + the planner makes the final verdict) and the task enters the timeout terminal state.",
+                      "제한 시간이 지나면 각 Agent가 결과를 정리하고 Planner가 최종 판정한 뒤 타임아웃 상태로 종료됩니다.",
+                    )}
                   </p>
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="heartbeat-min">planner heartbeat (minutes)</Label>
+                  <Label htmlFor="heartbeat-min">{tr("Planner heartbeat (minutes)", "Planner 하트비트 (분)")}</Label>
                   <Input
                     id="heartbeat-min"
                     type="number"
                     min={10}
                     className="w-40"
-                    placeholder="Default 10"
+                    placeholder={tr("Default 10", "기본 10")}
                     value={heartbeatMin}
                     onChange={(e) => setHeartbeatMin(e.target.value)}
                   />
                   <p className="text-muted-foreground text-xs">
-                    When this much time has passed since the last planning round ended or the task started, with no
-                    triggers in between, a planning round fires automatically (deadlock backstop + wakes supervision of running workers). Minimum 10 minutes.
+                    {tr(
+                      "When this much time has passed since the last planning round ended or the task started, with no triggers in between, a planning round fires automatically (deadlock backstop + wakes supervision of running workers). Minimum 10 minutes.",
+                      "마지막 계획 라운드 이후 지정 시간 동안 이벤트가 없으면 자동으로 Planner가 깨어나 진행 상황을 점검합니다 (최소 10분).",
+                    )}
                   </p>
                 </div>
                 <div className="grid gap-2">
@@ -3363,11 +3387,13 @@ function CreateTaskSheet({
                       checked={seedFirstIntent}
                       onCheckedChange={(v) => setSeedFirstIntent(!!v)}
                     />
-                    Dispatch the first intent directly (description + goal)
+                    {tr("Dispatch the first intent directly (description + goal)", "첫 번째 실행 의도 즉시 배포 (설명 + 목표)")}
                   </label>
                   <p className="text-muted-foreground text-xs">
-                    When enabled, the "description + goal" is dispatched as one intent right at creation; the worker starts without waiting for the first planning round and the planner
-                    takes over afterwards to judge/follow up. Recommended for settings like CTF where one run usually solves it directly; disabled follows the standard plan-then-execute flow.
+                    {tr(
+                      'When enabled, the "description + goal" is dispatched as one intent right at creation; the worker starts without waiting for the first planning round and the planner takes over afterwards to judge/follow up. Recommended for settings like CTF where one run usually solves it directly; disabled follows the standard plan-then-execute flow.',
+                      '활성화 시 첫 계획 라운드를 기다리지 않고 Worker가 즉시 실행을 시작합니다. 비활성화 시 표준 계획→실행 흐름을 따릅니다.',
+                    )}
                   </p>
                 </div>
               </CollapsibleContent>
@@ -3377,11 +3403,11 @@ function CreateTaskSheet({
 
         <SheetFooter className="flex-row justify-end gap-2 border-t p-4">
           <SheetClose asChild>
-            <Button variant="outline">Cancel</Button>
+            <Button variant="outline">{tr("Cancel", "취소")}</Button>
           </SheetClose>
           <Button onClick={createTask} disabled={creating || uploading}>
             {creating && <Spinner data-icon="inline-start" />}
-            {creating ? "Creating" : "Create"}
+            {creating ? tr("Creating", "생성 중") : tr("Create", "생성")}
           </Button>
         </SheetFooter>
       </SheetContent>

@@ -37,6 +37,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { statusMeta, type Tone, toneClasses } from "@/lib/status";
+import { useLocale, useTr } from "@/lib/i18n";
 import type {
   ActiveFindingRetest,
   Finding,
@@ -77,15 +78,21 @@ export const FINDING_REPORT_STATES: FindingReportState[] = [
   "duplicate",
 ];
 
-export const REPORT_STATE_META: Record<FindingReportState, { label: string; tone: Tone }> = {
-  none: { label: "Not submitted", tone: "slate" },
-  submitted: { label: "Submitted", tone: "amber" },
-  accepted: { label: "Accepted", tone: "green" },
-  rejected: { label: "Rejected", tone: "red" },
-  duplicate: { label: "Duplicate report", tone: "neutral" },
+export const REPORT_STATE_META: Record<FindingReportState, { label: string; labelKo: string; tone: Tone }> = {
+  none: { label: "Not submitted", labelKo: "미제출", tone: "slate" },
+  submitted: { label: "Submitted", labelKo: "제출됨", tone: "amber" },
+  accepted: { label: "Accepted", labelKo: "수락됨", tone: "green" },
+  rejected: { label: "Rejected", labelKo: "반려됨", tone: "red" },
+  duplicate: { label: "Duplicate report", labelKo: "중복 보고", tone: "neutral" },
 };
 
+export function reportStateLabel(state: FindingReportState, ko: boolean): string {
+  const meta = REPORT_STATE_META[state] ?? REPORT_STATE_META.none;
+  return ko ? meta.labelKo : meta.label;
+}
+
 export function ReportStateBadge({ state }: { state?: FindingReportState }) {
+  const ko = useLocale() === "ko";
   const value = state ?? "none";
   const meta = REPORT_STATE_META[value] ?? REPORT_STATE_META.none;
   return (
@@ -95,30 +102,37 @@ export function ReportStateBadge({ state }: { state?: FindingReportState }) {
         toneClasses[meta.tone],
       )}
     >
-      {meta.label}
+      {ko ? meta.labelKo : meta.label}
     </span>
   );
 }
 
 // Verification outcome → label/tone, on the same tone tokens StatusBadge uses.
-export const VERIFICATION_META: Record<VerificationStatus, { label: string; tone: Tone }> = {
-  verified: { label: "Verified", tone: "green" },
-  unverified: { label: "Unverified", tone: "slate" },
-  blocked: { label: "Blocked", tone: "amber" },
-  not_assessed: { label: "Not assessed", tone: "red" },
-  false_positive: { label: "False positive", tone: "neutral" },
+export const VERIFICATION_META: Record<VerificationStatus, { label: string; labelKo: string; tone: Tone }> = {
+  verified: { label: "Verified", labelKo: "검증됨", tone: "green" },
+  unverified: { label: "Unverified", labelKo: "미검증", tone: "slate" },
+  blocked: { label: "Blocked", labelKo: "차단됨", tone: "amber" },
+  not_assessed: { label: "Not assessed", labelKo: "미평가", tone: "red" },
+  false_positive: { label: "False positive", labelKo: "오탐", tone: "neutral" },
 };
+
+export function verificationLabel(status: VerificationStatus, ko: boolean): string {
+  const meta = VERIFICATION_META[status];
+  return meta ? (ko ? meta.labelKo : meta.label) : status;
+}
 
 // VerificationBadge shows the automated verification outcome ("Verified L3" when a
 // proof-of-exploitation level is declared). It renders nothing when the finding carries
 // no verification status (in-task nodes, payloads from before the column existed).
 export function VerificationBadge({ finding }: { finding: Pick<Finding, "verification_status" | "poe_level"> }) {
+  const ko = useLocale() === "ko";
   const meta = finding.verification_status ? VERIFICATION_META[finding.verification_status] : undefined;
   if (!meta) return null;
+  const baseLabel = ko ? meta.labelKo : meta.label;
   const label =
     finding.verification_status === "verified" && finding.poe_level
-      ? `${meta.label} L${finding.poe_level}`
-      : meta.label;
+      ? `${baseLabel} L${finding.poe_level}`
+      : baseLabel;
   return (
     <span
       className={cn(
@@ -154,8 +168,8 @@ export function isSameFinding(left: Finding, right: Finding): boolean {
   return findingRowKey(left) === findingRowKey(right);
 }
 
-export function fmtTime(ts: string) {
-  return new Date(ts).toLocaleString("zh-CN", {
+export function fmtTime(ts: string, ko = false) {
+  return new Date(ts).toLocaleString(ko ? "ko-KR" : "en-US", {
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
@@ -210,6 +224,8 @@ export function FindingsTable({
   onDelete,
   selectAllLabel = "Select all on this page",
 }: FindingsTableProps) {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const selectableIds = items.map((finding) => finding.finding_id).filter((id): id is string => Boolean(id));
   const selectedCount = selectableIds.filter((id) => selectedIds.has(id)).length;
   let headerChecked: boolean | "indeterminate" = false;
@@ -232,14 +248,14 @@ export function FindingsTable({
             />
           </TableHead>
           <TableHead className="w-8" />
-          <TableHead className="w-20">Severity</TableHead>
-          <TableHead>Vulnerability</TableHead>
-          <TableHead className="w-44">Asset</TableHead>
-          <TableHead className="w-28">Status</TableHead>
-          <TableHead className="w-36">Report</TableHead>
-          <TableHead className="w-32">Task</TableHead>
-          <TableHead className="w-24">Time</TableHead>
-          <TableHead className="w-48">Actions</TableHead>
+          <TableHead className="w-20">{tr("Severity", "심각도")}</TableHead>
+          <TableHead>{tr("Vulnerability", "취약점")}</TableHead>
+          <TableHead className="w-44">{tr("Asset", "자산")}</TableHead>
+          <TableHead className="w-28">{tr("Status", "상태")}</TableHead>
+          <TableHead className="w-36">{tr("Report", "보고 상태")}</TableHead>
+          <TableHead className="w-32">{tr("Task", "작업")}</TableHead>
+          <TableHead className="w-24">{tr("Time", "시각")}</TableHead>
+          <TableHead className="w-48">{tr("Actions", "관리")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -285,16 +301,16 @@ export function FindingsTable({
                         href={`/function/findings/detail?id=${f.finding_id}`}
                         onClick={(e) => e.stopPropagation()}
                         className="truncate font-medium hover:text-primary hover:underline"
-                        title="View finding details"
+                        title={tr("View finding details", "취약점 상세 보기")}
                       >
-                        {f.name || f.vulnclass || "Uncategorized"}
+                        {f.name || f.vulnclass || tr("Uncategorized", "미분류")}
                       </Link>
                     ) : (
-                      <span className="truncate font-medium">{f.name || f.vulnclass || "Uncategorized"}</span>
+                      <span className="truncate font-medium">{f.name || f.vulnclass || tr("Uncategorized", "미분류")}</span>
                     )}
                     <span className="truncate text-xs text-muted-foreground">{f.summary}</span>
                     <div className="flex flex-wrap items-center gap-1">
-                      <Badge variant="outline">Traffic evidence: {f.traffic_count ?? 0}</Badge>
+                      <Badge variant="outline">{tr("Traffic evidence:", "트래픽 증거:")} {f.traffic_count ?? 0}</Badge>
                       <VerificationBadge finding={f} />
                     </div>
                   </div>
@@ -349,7 +365,7 @@ export function FindingsTable({
                       <SelectContent position="popper" align="end">
                         {FINDING_REPORT_STATES.map((st) => (
                           <SelectItem key={st} value={st}>
-                            {REPORT_STATE_META[st].label}
+                            {reportStateLabel(st, ko)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -373,27 +389,27 @@ export function FindingsTable({
                     <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
-                <TableCell className="text-xs text-muted-foreground tabular-nums">{fmtTime(f.ts)}</TableCell>
+                <TableCell className="text-xs text-muted-foreground tabular-nums">{fmtTime(f.ts, ko)}</TableCell>
                 <TableCell onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center gap-1">
                     {retest ? (
                       <Button asChild size="sm" variant="ghost">
-                        <Link href={`/chat?c=${retest.conversation_id}`} title="View the retest in progress">
+                        <Link href={`/chat?c=${retest.conversation_id}`} title={tr("View the retest in progress", "진행 중인 재검증 보기")}>
                           <Spinner data-icon="inline-start" />
-                          Retesting
+                          {tr("Retesting", "재검증 중")}
                         </Link>
                       </Button>
                     ) : null}
                     {!retest && f.finding_id && !f.inherited ? (
-                      <Button size="sm" variant="ghost" onClick={() => onRetest(f)} title="Retest this vulnerability in a separate conversation">
+                      <Button size="sm" variant="ghost" onClick={() => onRetest(f)} title={tr("Retest this vulnerability in a separate conversation", "별도 대화에서 이 취약점 재검증")}>
                         <RotateCcwIcon data-icon="inline-start" />
-                        Retest
+                        {tr("Retest", "재검증")}
                       </Button>
                     ) : null}
                     {f.finding_id && f.task_id && (
                       <Button size="sm" variant="ghost" onClick={() => onDeepen(f)}>
                         <FlaskConicalIcon data-icon="inline-start" />
-                        Deepen
+                        {tr("Deepen", "심층 검증")}
                       </Button>
                     )}
                     {f.finding_id && (
@@ -403,25 +419,29 @@ export function FindingsTable({
                             size="icon"
                             variant="ghost"
                             className="size-7 text-muted-foreground hover:text-destructive"
-                            aria-label="Delete vulnerability"
+                            aria-label={tr("Delete vulnerability", "취약점 삭제")}
                           >
                             <Trash2Icon className="size-4" />
                           </Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                           <AlertDialogHeader>
-                            <AlertDialogTitle>Delete this vulnerability?</AlertDialogTitle>
+                            <AlertDialogTitle>{tr("Delete this vulnerability?", "이 취약점을 삭제하시겠습니까?")}</AlertDialogTitle>
                             <AlertDialogDescription className="break-words">
-                              "
+                              &quot;
                               <span className="break-all">
                                 {f.name || f.vulnclass || f.summary || `#${f.finding_id}`}
                               </span>
-                              " will be permanently deleted and removed from the findings list, the task findings tab, and the exploration graph. This action cannot be undone.
+                              &quot;{" "}
+                              {tr(
+                                "will be permanently deleted and removed from the findings list, the task findings tab, and the exploration graph. This action cannot be undone.",
+                                "항목이 영구 삭제되며 취약점 목록, 작업 취약점 탭, 탐색 그래프에서 모두 제거됩니다. 이 작업은 되돌릴 수 없습니다.",
+                              )}
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => onDelete(f)}>Delete</AlertDialogAction>
+                            <AlertDialogCancel>{tr("Cancel", "취소")}</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => onDelete(f)}>{tr("Delete", "삭제")}</AlertDialogAction>
                           </AlertDialogFooter>
                         </AlertDialogContent>
                       </AlertDialog>
@@ -439,23 +459,23 @@ export function FindingsTable({
                       {f.finding_id && edit && (
                         <div className="flex flex-wrap items-end gap-3 rounded-md border bg-background px-3 py-2.5">
                           <div className="flex min-w-[12rem] flex-1 flex-col gap-1">
-                            <Label className="text-xs text-muted-foreground">Vulnerability</Label>
+                            <Label className="text-xs text-muted-foreground">{tr("Vulnerability", "취약점명")}</Label>
                             <Input
                               value={edit.name}
                               onChange={(e) => onEditChange((s) => (s ? { ...s, name: e.target.value } : s))}
-                              placeholder="Readable title; falls back to category when empty"
+                              placeholder={tr("Readable title; falls back to category when empty", "제목 입력 (비워 두면 분류명 사용)")}
                             />
                           </div>
                           <div className="flex min-w-[10rem] flex-col gap-1">
-                            <Label className="text-xs text-muted-foreground">Category</Label>
+                            <Label className="text-xs text-muted-foreground">{tr("Category", "분류")}</Label>
                             <Input
                               value={edit.vulnclass}
                               onChange={(e) => onEditChange((s) => (s ? { ...s, vulnclass: e.target.value } : s))}
-                              placeholder="e.g. SQL Injection"
+                              placeholder={tr("e.g. SQL Injection", "예: SQL Injection")}
                             />
                           </div>
                           <div className="flex flex-col gap-1">
-                            <Label className="text-xs text-muted-foreground">Severity</Label>
+                            <Label className="text-xs text-muted-foreground">{tr("Severity", "심각도")}</Label>
                             <Select
                               value={edit.severity}
                               onValueChange={(v) => onEditChange((s) => (s ? { ...s, severity: v as Severity } : s))}
@@ -473,23 +493,23 @@ export function FindingsTable({
                             </Select>
                           </div>
                           <Button size="sm" disabled={saving} onClick={() => onSave(f)}>
-                            {saving ? "Saving…" : "Save"}
+                            {saving ? tr("Saving…", "저장 중…") : tr("Save", "저장")}
                           </Button>
                         </div>
                       )}
                       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <ShieldAlertIcon className="size-3.5" />
-                        Evidence
+                        {tr("Evidence", "증거")}
                         {f.vulnclass && (
                           <span>
-                            · Type:
+                            · {tr("Type:", "유형:")}
                             <code className="rounded bg-muted px-1.5 py-0.5 font-mono">{f.vulnclass}</code>
                           </span>
                         )}
                         {f.param_id && <code className="rounded bg-muted px-1.5 py-0.5 font-mono">{f.param_id}</code>}
                         {f.assets && f.assets.length > 0 && (
                           <span className="flex flex-wrap items-center gap-1">
-                            · Assets:
+                            · {tr("Assets:", "자산:")}
                             {f.assets.map((a) => (
                               <code key={a.id} className="rounded bg-muted px-1.5 py-0.5 font-mono" title={a.type}>
                                 {a.label}
@@ -508,12 +528,12 @@ export function FindingsTable({
                           <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                             <span className="flex items-center gap-2">
                               <FileTextIcon className="size-3.5" />
-                              Detailed report
+                              {tr("Detailed report", "상세 보고서")}
                             </span>
                             {reports[rowKey]?.status === "done" && reports[rowKey]?.text.trim() && (
                               <CopyButton
                                 text={reports[rowKey]?.text}
-                                successMessage="Detailed report copied"
+                                successMessage={tr("Detailed report copied", "상세 보고서를 복사했습니다")}
                                 variant="ghost"
                                 className="h-6 px-2 text-xs"
                               />
@@ -522,11 +542,11 @@ export function FindingsTable({
                           {(() => {
                             const rep = reports[rowKey];
                             if (!rep || rep.status === "loading")
-                              return <p className="text-xs text-muted-foreground">Loading…</p>;
+                              return <p className="text-xs text-muted-foreground">{tr("Loading…", "불러오는 중…")}</p>;
                             if (rep.status === "error")
-                              return <p className="text-xs text-muted-foreground">Failed to load the report.</p>;
+                              return <p className="text-xs text-muted-foreground">{tr("Failed to load the report.", "보고서를 불러오지 못했습니다.")}</p>;
                             if (!rep.text.trim())
-                              return <p className="text-xs text-muted-foreground">No detailed report yet.</p>;
+                              return <p className="text-xs text-muted-foreground">{tr("No detailed report yet.", "상세 보고서가 아직 없습니다.")}</p>;
                             return (
                               // break-words inherits into paragraphs/lists; pre additionally gets
                               // whitespace-pre-wrap so code blocks wrap too — otherwise long code lines/URLs
@@ -548,7 +568,7 @@ export function FindingsTable({
         {items.length === 0 && (
           <TableRow>
             <TableCell colSpan={COLUMN_COUNT} className="py-12 text-center text-sm text-muted-foreground">
-              No matching findings.
+              {tr("No matching findings.", "조건에 맞는 취약점이 없습니다.")}
             </TableCell>
           </TableRow>
         )}

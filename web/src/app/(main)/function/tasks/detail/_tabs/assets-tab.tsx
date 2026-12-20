@@ -39,6 +39,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
+import { useLocale, useTr } from "@/lib/i18n";
 import { parseCompanyScopeText } from "@/lib/company-scope";
 import { taskAssetSourceLabel } from "@/lib/task-assets";
 import type { Asset, NewAssetType } from "@/lib/types";
@@ -55,6 +56,15 @@ const METHOD_COLOR: Record<string, string> = {
   PATCH: "bg-orange-100 text-orange-700",
   POST: "bg-blue-100 text-blue-700",
   PUT: "bg-amber-100 text-amber-700",
+};
+
+const TABS_KO: Record<NewAssetType, string> = {
+  root_domain: "루트 도메인",
+  ip: "IP",
+  subdomain: "서브도메인",
+  app: "앱",
+  service: "서비스",
+  endpoint: "엔드포인트",
 };
 
 const TABS: { key: NewAssetType; label: string; icon: LucideIcon }[] = [
@@ -174,6 +184,7 @@ function AssetCard({
   size: number;
   total: number;
 }) {
+  const tr = useTr();
   const rows = React.Children.toArray(children);
   const pageCount = Math.max(1, Math.ceil(total / size));
   const start = total === 0 ? 0 : page * size + 1;
@@ -193,7 +204,7 @@ function AssetCard({
     tableRows = (
       <TableRow>
         <TableCell colSpan={cols.length} className="py-10 text-center text-muted-foreground text-sm">
-          No test assets in this category yet
+          {tr("No test assets in this category yet", "이 카테고리에 등록된 테스트 자산이 아직 없습니다")}
         </TableCell>
       </TableRow>
     );
@@ -279,6 +290,7 @@ function AddTaskAssetsSheet({
   open: boolean;
   taskId: string;
 }) {
+  const tr = useTr();
   const [scopeText, setScopeText] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const parsedScope = React.useMemo(() => parseCompanyScopeText(scopeText), [scopeText]);
@@ -308,9 +320,12 @@ function AddTaskAssetsSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full sm:max-w-xl">
         <SheetHeader>
-          <SheetTitle>Add test assets</SheetTitle>
+          <SheetTitle>{tr("Add test assets", "테스트 자산 추가")}</SheetTitle>
           <SheetDescription>
-            Enter the test scope directly. Domains and IPs create or reuse global assets; CIDRs, ICP records, and keywords act as agent scope context.
+            {tr(
+              "Enter the test scope directly. Domains and IPs create or reuse global assets; CIDRs, ICP records, and keywords act as agent scope context.",
+              "테스트 범위를 직접 입력합니다. 도메인과 IP는 전역 자산을 생성·재사용하며, CIDR·키워드는 Agent 범위 컨텍스트로 사용됩니다.",
+            )}
           </SheetDescription>
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4">
@@ -319,20 +334,26 @@ function AddTaskAssetsSheet({
             value={scopeText}
             onValueChange={setScopeText}
             parsed={parsedScope}
-            label="Test assets and scope"
-            description="One entry per line; domains, IPs, CIDRs, ICP records, and keywords are recognized automatically."
+            label={tr("Test assets and scope", "테스트 자산 및 범위")}
+            description={tr(
+              "One entry per line; domains, IPs, CIDRs, ICP records, and keywords are recognized automatically.",
+              "한 줄에 하나씩 입력하세요. 도메인, IP, CIDR, 키워드가 자동으로 인식됩니다.",
+            )}
           />
         </div>
         <SheetFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
-            Cancel
+            {tr("Cancel", "취소")}
           </Button>
           <Button
             onClick={() => void attach()}
             disabled={saving || parsedScope.rules.length === 0 || parsedScope.errors.length > 0}
           >
             {saving ? <Spinner data-icon="inline-start" /> : <PlusIcon data-icon="inline-start" />}
-            Register {parsedScope.rules.length > 0 ? parsedScope.rules.length : ""} entries
+            {tr(
+              `Register ${parsedScope.rules.length > 0 ? parsedScope.rules.length : ""} entries`,
+              `${parsedScope.rules.length > 0 ? `${parsedScope.rules.length}개 ` : ""}항목 등록`,
+            )}
           </Button>
         </SheetFooter>
       </SheetContent>
@@ -341,6 +362,8 @@ function AddTaskAssetsSheet({
 }
 
 export function AssetsTab({ taskId }: { taskId: string }) {
+  const tr = useTr();
+  const ko = useLocale() === "ko";
   const [rows, setRows] = React.useState<Asset[]>([]);
   const [total, setTotal] = React.useState(0);
   const [counts, setCounts] = React.useState<Record<string, number>>({});
@@ -478,12 +501,14 @@ export function AssetsTab({ taskId }: { taskId: string }) {
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-medium text-sm">Test assets</h2>
-          <p className="text-muted-foreground text-xs">This task is linked to {totalAll} assets in total</p>
+          <h2 className="font-medium text-sm">{tr("Test assets", "테스트 자산")}</h2>
+          <p className="text-muted-foreground text-xs">
+            {tr(`This task is linked to ${totalAll} assets in total`, `이 작업에 총 ${totalAll}개 자산이 연결되어 있습니다`)}
+          </p>
         </div>
         <Button size="sm" onClick={() => setAddOpen(true)}>
           <PlusIcon data-icon="inline-start" />
-          Add test assets
+          {tr("Add test assets", "테스트 자산 추가")}
         </Button>
       </div>
 
@@ -497,7 +522,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
             {TABS.map((item) => (
               <TabsTrigger key={item.key} value={item.key}>
                 <item.icon data-icon="inline-start" />
-                {item.label}
+                {ko ? TABS_KO[item.key] : item.label}
                 <span className="text-muted-foreground tabular-nums">{counts[item.key] ?? 0}</span>
               </TabsTrigger>
             ))}
@@ -507,7 +532,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
         {searchBox}
 
         <TabsContent value="root_domain" className="mt-0 flex min-h-0 flex-1 flex-col">
-          <AssetCard cols={["Domain", "ICP record", "Source", "Actions"]} {...commonCardProps}>
+          <AssetCard cols={ko ? ["도메인", "ICP", "출처", "작업"] : ["Domain", "ICP record", "Source", "Actions"]} {...commonCardProps}>
             {rows.map((asset) => (
               <TableRow key={asset.id}>
                 <TableCell className="font-medium font-mono text-xs">{asset.domain}</TableCell>
@@ -522,7 +547,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
         </TabsContent>
 
         <TabsContent value="ip" className="mt-0 flex min-h-0 flex-1 flex-col">
-          <AssetCard cols={["IP", "C segment", "Bound domains", "Open ports", "Source", "Actions"]} {...commonCardProps}>
+          <AssetCard cols={ko ? ["IP", "C 대역", "연결 도메인", "열린 포트", "출처", "작업"] : ["IP", "C segment", "Bound domains", "Open ports", "Source", "Actions"]} {...commonCardProps}>
             {rows.map((asset) => (
               <TableRow key={asset.id}>
                 <TableCell className="font-medium font-mono text-xs">{asset.ip}</TableCell>
@@ -548,7 +573,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
         </TabsContent>
 
         <TabsContent value="subdomain" className="mt-0 flex min-h-0 flex-1 flex-col">
-          <AssetCard cols={["Domain", "Root domain", "Record type", "Record value", "Source", "Actions"]} {...commonCardProps}>
+          <AssetCard cols={ko ? ["도메인", "루트 도메인", "레코드 유형", "레코드 값", "출처", "작업"] : ["Domain", "Root domain", "Record type", "Record value", "Source", "Actions"]} {...commonCardProps}>
             {rows.map((asset) => (
               <TableRow key={asset.id}>
                 <TableCell className="font-medium font-mono text-xs">{asset.domain}</TableCell>
@@ -567,7 +592,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
         </TabsContent>
 
         <TabsContent value="app" className="mt-0 flex min-h-0 flex-1 flex-col">
-          <AssetCard cols={["App", "Address", "Category", "Title", "Fingerprints", "Source", "Actions"]} {...commonCardProps}>
+          <AssetCard cols={ko ? ["앱", "주소", "분류", "제목", "핑거프린트", "출처", "작업"] : ["App", "Address", "Category", "Title", "Fingerprints", "Source", "Actions"]} {...commonCardProps}>
             {rows.map((asset) => (
               <TableRow key={asset.id}>
                 <TableCell className="max-w-48 truncate font-medium text-xs">{asset.app_name || "—"}</TableCell>
@@ -590,7 +615,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
 
         <TabsContent value="service" className="mt-0 flex min-h-0 flex-1 flex-col">
           <AssetCard
-            cols={["Address / service", "Status code", "Title", "Response size", "Fingerprints", "Auth", "Source", "Actions"]}
+            cols={ko ? ["주소 / 서비스", "상태 코드", "제목", "응답 크기", "핑거프린트", "인증", "출처", "작업"] : ["Address / service", "Status code", "Title", "Response size", "Fingerprints", "Auth", "Source", "Actions"]}
             {...commonCardProps}
           >
             {rows.map((asset) => {
@@ -648,7 +673,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
         </TabsContent>
 
         <TabsContent value="endpoint" className="mt-0 flex min-h-0 flex-1 flex-col">
-          <AssetCard cols={["Method", "Full URL", "Params", "Source", "Actions"]} {...commonCardProps}>
+          <AssetCard cols={ko ? ["메서드", "전체 URL", "파라미터", "출처", "작업"] : ["Method", "Full URL", "Params", "Source", "Actions"]} {...commonCardProps}>
             {rows.map((asset) => (
               <TableRow key={asset.id}>
                 <TableCell className="w-16">
@@ -681,14 +706,22 @@ export function AssetsTab({ taskId }: { taskId: string }) {
       <AlertDialog open={Boolean(removeTarget)} onOpenChange={(open) => !open && !removing && setRemoveTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove from this task?</AlertDialogTitle>
+            <AlertDialogTitle>{tr("Remove from this task?", "이 작업에서 제거하시겠습니까?")}</AlertDialogTitle>
             <AlertDialogDescription className="[overflow-wrap:anywhere]">
-              {removeTarget ? `Remove "${assetLabel(removeTarget)}" from this task's test assets.` : ""}
-              Global assets, linked traffic, and historical blackboard anchors are kept.
+              {removeTarget
+                ? tr(
+                    `Remove "${assetLabel(removeTarget)}" from this task's test assets.`,
+                    `"${assetLabel(removeTarget)}" 자산을 이 작업의 테스트 자산에서 제거합니다.`,
+                  )
+                : ""}{" "}
+              {tr(
+                "Global assets, linked traffic, and historical blackboard anchors are kept.",
+                "전역 자산, 연결된 트래픽 및 기존 기록은 유지됩니다.",
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={removing}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={removing}>{tr("Cancel", "취소")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={removing}
@@ -698,7 +731,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
               }}
             >
               {removing ? <Spinner data-icon="inline-start" /> : <Trash2Icon data-icon="inline-start" />}
-              {removing ? "Removing" : "Remove"}
+              {removing ? tr("Removing", "제거 중") : tr("Remove", "제거")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
