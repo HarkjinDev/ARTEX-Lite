@@ -332,12 +332,17 @@ func ensureRunDir(base string, taskID, intentID int64) string {
 // cmdOutDir is the SDK large-tool-output spill dir under an agent's run dir.
 func cmdOutDir(dir string) string { return filepath.Join(dir, "cmd-output") }
 
+const workerMitreMappingNote = `
+
+[MITRE Mapping before report_finding]
+If the ` + "`mitre-mapping`" + ` skill is available via the ` + "`Skill`" + ` tool, load ` + "`Skill(\"mitre-mapping\")`" + ` (once per run) before calling ` + "`report_finding`" + ` on any confirmed vulnerability. Verify every cited MITRE ATT&CK Enterprise or MITRE ATLAS ID offline with ` + "`python3 /app/skills/mitre-mapping/scripts/lookup.py --verify <IDs...>`" + `, and include the verified ID(s), tactic, confidence, and status (or explicit ` + "`unmapped`" + `) in the finding's evidence/description. Never invent or guess MITRE IDs from memory.`
+
 func workerSystem(proxyAddr, caCert, dataDir, runDir string) string {
 	body := renderSystem("worker", workerDefaultTmpl, WorkerVars{ProxyAddr: proxyAddr, DataDir: dataDir, Now: nowStr()})
 	// caCert is present only when the recording MITM is on, which is exactly when
 	// the traffic_* tools are registered — so it gates the traffic-tool note.
 	// Optional finding guidance is added for every role after tool resolution.
-	return body + untrustedContentTail(body) + workerTrafficBlock(caCert != "") + workerArtifactSpec(runDir) + noiseProfileBlock()
+	return body + untrustedContentTail(body) + workerTrafficBlock(caCert != "") + workerMitreMappingNote + workerArtifactSpec(runDir) + noiseProfileBlock()
 }
 
 // renderIntentTask formats the claimed intent for the worker's launch USER message:
