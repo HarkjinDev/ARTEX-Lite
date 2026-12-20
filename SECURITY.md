@@ -10,22 +10,6 @@ Notes:
 - Please upgrade to the latest release before reporting a vulnerability.
 - Forks, custom builds from arbitrary commits, and modified versions are not covered by official support.
 
-## Reporting a Vulnerability
-
-**Do not open a public issue for a security vulnerability.**
-
-Report through **GitHub Security Advisories**: **Security** tab → **Report a vulnerability** in the `BaaRai/ARTEX` repository. This is the only reporting channel.
-
-Please include:
-- A description of the vulnerability and its expected impact.
-- The ARTEX version and/or commit hash.
-- Runtime environment (OS, Docker/local, PostgreSQL, LLM provider, etc.).
-- Minimal reproduction steps (PoC).
-- Logs, screenshots, or sample traffic with **sensitive data removed**.
-- Suggested remediation, if available.
-
-**Do not send** real third-party data, credentials, tokens, customer data, or unredacted sensitive content.
-
 ## Scope and Authorized Testing
 
 ARTEX is an offensive-security tool. Test only against:
@@ -34,10 +18,6 @@ ARTEX is an offensive-security tool. Test only against:
 - Targets explicitly authorized in writing (bug bounty, pentest contract, etc.).
 
 Testing, scanning, or exploiting third-party systems without explicit authorization is strictly prohibited. Reports that violate this principle may be closed without action.
-
-## What to Expect
-
-This is an open-source project maintained on a best-effort basis. We aim to acknowledge a report within about a week and keep you updated, but we cannot guarantee specific response or fix timeframes.
 
 ## If a Report Is Accepted
 

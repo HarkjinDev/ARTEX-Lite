@@ -8,6 +8,8 @@
 
 Based on upstream [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) (originally [Autumn-27/ARTEX](https://github.com/Autumn-27), AGPL-3.0).
 
+**English** | [한국어](README.ko.md)
+
 </div>
 
 ---
