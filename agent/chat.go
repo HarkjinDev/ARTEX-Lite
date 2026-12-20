@@ -87,7 +87,14 @@ func chatWorkDirSpec(workDir string) string {
 // WebFetch or Bash, so all of them get the code-owned untrusted-content tail
 // after the editable body.
 func chatSystem(agentKey, dataDir, workDir string) string {
-	body := renderSystem(agentKey, DefaultAssistantPrompt, chatVars{DataDir: dataDir, Now: nowStr()})
+	fallback := DefaultAssistantPrompt
+	if agentKey == TaskGuidelineAgentKey {
+		fallback = TaskGuidelineDefaultPrompt
+	}
+	body := renderSystem(agentKey, fallback, chatVars{DataDir: dataDir, Now: nowStr()})
+	if agentKey == TaskGuidelineAgentKey {
+		return body
+	}
 	body += untrustedContentTail(body)
 	return body + chatWorkDirSpec(workDir) + noiseProfileBlock()
 }
@@ -123,17 +130,27 @@ func (c *ChatAgent) Chat(ctx context.Context, agentKey, sessionID, message strin
 	// Pure assistant: DefaultTools as the base; AugmentTools layers in the key's
 	// visible skills/MCP and lets the DB tools table filter/override. DefaultTools
 	// have no tools-table rows, so they always pass through.
-	base := actool.DefaultTools()
+	// Exception: the conversational Task Guideline advisor runs without default
+	// shell/file/WebFetch tools so it stays fast on local Ollama models and never
+	// probes targets unless the user explicitly binds tools in Agent settings.
+	var base []actool.CoreTool
+	if agentKey != TaskGuidelineAgentKey {
+		base = actool.DefaultTools()
+	}
 	ctx = WithRunInfo(ctx, RunInfo{SessionID: sessionID})
 	tools, def, cleanup := AugmentTools(ctx, agentKey, base)
 	defer cleanup()
 
 	system, boundary := deferredSystem(chatSystem(agentKey, c.workDir, sessionWorkDir), def)
+	effectiveTools := tools
+	if agentKey != TaskGuidelineAgentKey {
+		effectiveTools = withWebFetch(ctx, tools, c.proxyAddr, c.proxyCACert) // WebFetch: routed through the recording proxy for tracing; loads the proxy CA to verify MITM-resigned HTTPS certificates; every redirect hop is gated
+	}
 	opts := agentcore.Options{
 		Provider:        c.prov,
 		SystemPrompt:    system,
 		DynamicBoundary: boundary,
-		Tools:           withWebFetch(ctx, tools, c.proxyAddr, c.proxyCACert), // WebFetch: routed through the recording proxy for tracing; loads the proxy CA to verify MITM-resigned HTTPS certificates; every redirect hop is gated
+		Tools:           effectiveTools,
 		DeferredTools:   def.Deferred,
 		UnlockSet:       def.Unlock,
 		PermissionMode:  permission.ModeBypass,

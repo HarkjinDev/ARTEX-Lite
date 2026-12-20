@@ -566,6 +566,7 @@ func (s *Server) seedOrchestrationTools() {
 	s.reseedPlannerPrompt()           // planner prompt: rewrites the "zero intents" justification rules + adds quantitative acceptance checks (one-time)
 	s.reseedWorkerPrompt()            // worker prompt: adds the evidence bar for negative conclusions (one-time)
 	s.seedReporterAgent()             // seeds the "report writer" agent + tool bindings + finding trigger (one-time)
+	s.seedTaskGuidelineAgent()        // seeds the "Task Guideline" conversational advisor agent (one-time)
 	s.upgradeReporterTriggerMessage() // backfill migration for old DBs: makes the reporter send evidence_version back (one-time)
 	s.seedFindingTrafficTools()       // adds optional evidence params and read-only evidence tools, preserving user config
 	s.seedFindingWorkflowTools()
@@ -911,6 +912,38 @@ func (s *Server) seedReporterAgent() {
 		log.Printf("[reporter] failed to create trigger: %v", err)
 	}
 	log.Printf("[reporter] seeded the 'report writer' agent + finding trigger")
+}
+
+// seedTaskGuidelineAgent presets a "Task Guideline" custom assistant agent
+// (builtin=false, editable/deletable in Agent settings and selectable in Chat)
+// that turns a few user conditions into a ready-to-use ARTEX Lite Task guideline.
+func (s *Server) seedTaskGuidelineAgent() {
+	if s.m == nil || s.m.pg == nil {
+		return
+	}
+	const flag = "task_guideline_agent_seed_v2"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+
+	if exist, _ := s.m.pg.GetAgentByKey(agent.TaskGuidelineAgentKey); exist != nil {
+		_ = s.m.pg.SetSetting(flag, "true")
+		return // key already taken (user created it) — do not overwrite
+	}
+	a, err := s.m.pg.CreateAgent(
+		agent.TaskGuidelineAgentKey,
+		"Task Guideline",
+		"Conversational Task setup advisor: turns a few conditions into a safe, copy-paste-ready ARTEX Lite Task creation guideline (Guardrail Policy allowlist, settings, Description, Goal, and checklist).",
+	)
+	if err != nil {
+		log.Printf("[task_guideline] failed to create agent: %v", err)
+		return
+	}
+	if err := s.m.pg.SeedPromptIfEmpty(a.ID, agent.TaskGuidelineDefaultPrompt); err != nil {
+		log.Printf("[task_guideline] seed prompt failed: %v", err)
+	}
+	_ = s.m.pg.SetSetting(flag, "true")
+	log.Printf("[task_guideline] seeded the 'Task Guideline' advisor agent")
 }
 
 // seedAutoReportFindingBinding adds "auto" to report_finding's binding ONCE so
