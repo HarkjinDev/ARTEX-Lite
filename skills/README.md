@@ -1,12 +1,12 @@
 # ARTEX Lite Skills Catalog
 
-This directory contains the **25** curated agent skills shipped with **ARTEX Lite**.
+This directory contains the **30** curated agent skills shipped with **ARTEX Lite**.
 
 Skills are mounted directly from the host (`./skills:/app/skills` in `docker-compose.yml`), discovered automatically by the backend at runtime, and loaded on demand by agents. Only skills explicitly enabled for an agent under **Configuration → Agent** are exposed to that agent, keeping prompt context compact for local LLMs (such as Ollama).
 
 ---
 
-## Shipped Skills (`25`)
+## Shipped Skills (`30`)
 
 | Skill | Description | Purpose | License |
 |---|---|---|---|
@@ -21,6 +21,11 @@ Skills are mounted directly from the host (`./skills:/app/skills` in `docker-com
 | `humanizer-ko` | Korean prose polish for security reports removing translationese and AI tells while preserving PoCs/code verbatim. | Dedicated `reporter` skill to produce natural Korean security reports without altering technical evidence. | MIT (adapted from `IsaacEryn/humanizer-ko`) |
 | `llm-app-security` | Direct/indirect prompt injection, tool-calling guardrails, RAG tenant isolation, and output safety review. | Security assessment of AI/LLM applications, agents, MCP servers, and RAG pipelines. | MIT (adapted from `cloudflare/security-audit-skill`) |
 | `mitre-mapping` | Unified MITRE ATT&CK Enterprise (`v20.1`) & MITRE ATLAS (`v2026.11`) mapping with offline JSON ID verification (`scripts/lookup.py`). | Map confirmed Findings/Evidence to verified MITRE techniques, confidence/status, and mitigations without hallucinated IDs. | Apache-2.0 (`mukul975/Anthropic-Cybersecurity-Skills`, `move78ai/ai-grc-skills`, MITRE data) |
+| `owasp-api` | OWASP API Security Top 10:2023 checklist for REST, GraphQL, gRPC, and WebSocket APIs (`API1`–`API10`). | Standardized API security review covering BOLA/BOPLA/BFLA, auth, rate limits, SSRF, and API inventory. | MIT (adapted from `markusweldon/claude-owasp-security-skills`) |
+| `owasp-cicd` | OWASP Top 10 CI/CD Security Risks (`CICD-SEC-1`–`10`) for pipelines, Dockerfiles, and IaC. | Audit GitHub Actions/CI workflows, credential hygiene, dependency pinning, and artifact integrity. | MIT (adapted from `markusweldon/claude-owasp-security-skills`) |
+| `owasp-llm` | OWASP Top 10 for LLM & Agentic Applications checklist covering prompt injection, tool/agent abuse, and data disclosure. | Standardized AI/LLM and agentic security review aligned with OWASP LLM/Agentic standards. | MIT (adapted from `markusweldon/claude-owasp-security-skills`) |
+| `owasp-mobile` | OWASP Mobile Top 10:2024 (`M1`–`M10`) checklist for iOS, Android, React Native, and Flutter apps. | Review mobile credential storage, TLS/pinning, deep links, exported components, and binary protections. | MIT (adapted from `markusweldon/claude-owasp-security-skills`) |
+| `owasp-web` | OWASP Top 10:2025 (`A01`–`A10`) and ASVS 5.0 security review checklist for web applications. | Standardized web application security review covering access control, crypto, injection, auth, and error handling. | MIT (adapted from `markusweldon/claude-owasp-security-skills`) |
 | `patch-diff` | Binary patch-diffing and source/PR diff security review to identify root causes and sibling bugs. | N-day vulnerability analysis from vendor fixes and security review of code diffs. | MIT (`zhaoxuya520/reverse-skill`, `cloudflare/security-audit-skill`) |
 | `playwright-cli` | Headless browser automation and UI interaction via `playwright-cli`. | Inspect JS-rendered apps, multi-step UI flows, and DOM behavior during web assessments. | AGPL-3.0 (ARTEX upstream) |
 | `rea` | Read-only static binary and package reverse engineering via the host `rea` MCP server. | Analyze compiled binaries/packages (ELF, PE, Mach-O, APK, IPA, WASM, JS bundles) when `rea` MCP is enabled. | AGPL-3.0 (ARTEX upstream) |
@@ -44,10 +49,10 @@ Manage per-agent skill visibility in **Configuration → Agent → (Agent) → S
 
 | Agent | Recommended Skills | Rationale |
 |---|---|---|
-| `worker` / `pentest` | `api-recon`, `api-security`, `auth-*`, `web-*`, `api-graphql`, `api-websocket`, `codeaudit`, `patch-diff`, `llm-app-security`, `mitre-mapping` | Primary active assessment and white-box review agents. Enable `bbot-recon`, `playwright-cli`, or `rea` only when needed. |
-| `auto` | `api-recon`, `api-security`, `auth-jwt`, `auth-oauth`, `web-idor`, `web-sqli`, `web-ssrf`, `web-cors-headers`, `codeaudit`, `patch-diff`, `llm-app-security`, `mitre-mapping` | Keeps general chat fast and focused for local LLMs. |
+| `worker` / `pentest` | `api-recon`, `api-security`, `auth-*`, `web-*`, `api-graphql`, `api-websocket`, `owasp-web`, `owasp-api`, `owasp-llm`, `codeaudit`, `patch-diff`, `llm-app-security`, `mitre-mapping` | Primary active assessment and white-box review agents. Enable `bbot-recon`, `playwright-cli`, `owasp-cicd`, `owasp-mobile`, or `rea` only when needed. |
+| `auto` | `api-recon`, `api-security`, `auth-jwt`, `auth-oauth`, `web-idor`, `web-sqli`, `web-ssrf`, `web-cors-headers`, `owasp-*`, `codeaudit`, `patch-diff`, `llm-app-security`, `mitre-mapping` | Keeps general chat fast and focused for local LLMs. |
 | `retester` | `api-security`, `auth-jwt`, `auth-oauth`, `web-idor`, `web-sqli`, `web-ssrf`, `web-cors-headers`, `web-csrf-clickjacking`, `web-xss`, `api-graphql`, `web-nosqli` | Focused on re-verifying previously reported findings. |
-| `reporter` | `mitre-mapping`, `humanizer-ko` | Maps confirmed findings to verified MITRE IDs and polishes Korean narrative prose while preserving PoCs/code verbatim. |
+| `reporter` | `mitre-mapping`, `humanizer-ko`, `owasp-web`, `owasp-api`, `owasp-llm` | Maps confirmed findings to verified MITRE/OWASP IDs and polishes Korean narrative prose while preserving PoCs/code verbatim. |
 | `goals`, `planner`, `mainagent`, `task_guideline` | *(none)* | Keeps planning, orchestration, and setup-guidance prompts clean. |
 
 ---
