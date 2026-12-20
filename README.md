@@ -12,20 +12,23 @@ Based on upstream [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) (originally [A
 
 ---
 
-ARTEX Lite keeps the core multi-agent penetration testing engine and familiar ARTEX interface, while simplifying the workflow for single-user local and offline security assessments:
+ARTEX Lite preserves the core multi-agent penetration testing engine and familiar ARTEX interface while simplifying the workflow for single-user local and offline security assessments:
 
-- **12 essential menus (3 groups)** — Removes 10 advanced/external menus so first-time operators can focus on core assessment, configuration, and safety controls.
-- **Scope-centric agent harness (`liteguard`)** — Fail-closed `TaskScope` enforcement and immutable destructive command blocks at the Go backend `PreToolUse` boundary, while preserving full autonomous testing inside authorized targets.
-- **Mandatory guardrail audit ledger** — Every tool execution, MCP call, skill load, budget exhaustion, and policy change is persisted to PostgreSQL (`guardrail_audit`) and viewable globally or per task.
-- **Loopback-only, no login** — Runs strictly on `127.0.0.1` for a single local operator (no login screen, no JWT session setup, no external reverse-proxy exposure).
-- **Local LLM (Ollama) first** — Built-in keyless Ollama preset (`http://host.docker.internal:11434/v1`) plus optional Anthropic/OpenAI-compatible providers.
-- **Offline unified Docker deployment** — Single image containing the Go binary, embedded UI, and full security toolbox (`nmap`, `nuclei`, `httpx`, `subfinder`, `katana`, `ffuf`, `dalfox`, `sqlmap`, `bbot`, Playwright MCP), plus a `docker save`/`load` offline bundle script.
+- **14 essential menus (4 groups)** — Streamlined around `Core`, `Configuration`, `Observability`, and `Safety & System`, with unified Agent-centric binding for `Skill`, `MCP`, and `Tools`.
+- **Scope-centric agent harness (`liteguard`)** — Fail-closed `TaskScope` & global allowlist enforcement (including MCP bare-hostname targets) plus immutable destructive-command, secret-exfiltration, remote-pipe, and protected-path write blocks at the Go `PreToolUse` boundary.
+- **Mandatory guardrail audit ledger** — Every tool call, MCP call, skill load, budget event, and policy change is persisted to PostgreSQL (`guardrail_audit`) with automatic secret redaction (`[REDACTED]`), viewable globally or per task.
+- **Lightweight Native Observability (0 extra containers)** — Built-in in-process OpenTelemetry-compatible span tracing (`obs_spans`), `Overview`, `LLM Analytics`, `Tools`, `MCP`, `Trace Explorer` waterfall, retention/pricing/optional OTLP export, and real-time `System Logs`.
+- **Built-in `Task Guideline` advisor agent** — Pre-seeded conversational advisor in `Chat` that turns a target and a few conditions into a copy-paste-ready ARTEX Lite Task setup guideline (allowlist, settings, Description, Goal, and checklist).
+- **English / Korean UI & Report Output** — Defaults to `English` (`en`) with one-click `한국어` (`ko`) switching via the top-right gear menu, offline-bundled `Pretendard` font, and optional Korean Markdown report generation & download (while keeping internal security-testing prompts in English for accuracy).
+- **Loopback-only, no login** — Runs strictly on `127.0.0.1` for a single local operator (no login screen, no JWT setup, no external exposure).
+- **Local LLM (Ollama) & OpenRouter ready** — Unified `+ Create` LLM profile setup with keyless Ollama (`http://host.docker.internal:11434/v1`), OpenRouter, OpenAI, and Anthropic support, plus one-click `Pool Settings` On/Off failover.
+- **Offline unified Docker deployment** — Single image containing the Go binary, embedded static UI, and full security toolbox (`nmap`, `nuclei`, `httpx`, `subfinder`, `katana`, `ffuf`, `dalfox`, `sqlmap`, `bbot`, Playwright MCP), plus a `docker save`/`load` offline bundle script.
 
 ---
 
 ## Quick Start (Docker Compose)
 
-Prerequisites: Docker (with Compose v2) and either a local [Ollama](https://ollama.com) instance on the host or an LLM API key.
+Prerequisites: Docker (with Compose v2) and either a local [Ollama](https://ollama.com) instance on the host or an LLM API key (e.g., OpenRouter, OpenAI, Anthropic).
 
 ```bash
 cp .env.example .env            # set POSTGRES_PASSWORD (and optional LLM settings)
@@ -39,23 +42,17 @@ Open **http://127.0.0.1:8787** directly — no login or setup token is required.
 
 ---
 
-## Connecting Local Ollama
+## Connecting Local Ollama or OpenRouter
 
-ARTEX Lite does not bundle an Ollama container inside `docker-compose.yml`; instead it connects to your host's Ollama service (so GPU acceleration and local model caches stay on the host).
+ARTEX Lite does not bundle an Ollama container inside `docker-compose.yml`; instead it connects to your host's Ollama service so GPU acceleration and local model caches remain on the host.
 
 1. Start Ollama on your host and pull a model (for example `ollama pull qwen2.5:14b`).
    - On **macOS / Windows (Docker Desktop)**, `host.docker.internal:11434` reaches host Ollama out of the box.
-   - On **Linux**, ensure Ollama listens on the Docker bridge (e.g., `OLLAMA_HOST=0.0.0.0:11434` or the `docker0` interface); `docker-compose.yml` already maps `host.docker.internal` via `host-gateway`.
-2. Configure the profile in either place:
-   - **Web UI**: Go to **Configuration → LLM**, click **Add Ollama (Local)** (pre-fills Format `Ollama` and Base URL `http://host.docker.internal:11434/v1`), enter your model name, and save.
-   - **`.env`**:
-     ```dotenv
-     ARTEX_LLM_PROVIDER=ollama
-     ARTEX_LLM_MODEL=qwen2.5:14b
-     ARTEX_LLM_BASE_URL=http://host.docker.internal:11434/v1
-     ```
-
-You can also add Anthropic, OpenAI, or any OpenAI-compatible endpoint in **Configuration → LLM** or `.env`.
+   - On **Linux**, ensure Ollama listens on the Docker bridge (`OLLAMA_HOST=0.0.0.0:11434` or `docker0`); `docker-compose.yml` already maps `host.docker.internal` via `host-gateway`.
+2. Add an LLM profile in **Configuration → LLM → + Create**:
+   - **Ollama (Local)**: Select Format `Ollama`, Base URL `http://host.docker.internal:11434/v1`, enter your model name, leave API key empty, and test/save.
+   - **OpenRouter**: Select Format `OpenRouter`, enter your model slug and API key (or set `OPENROUTER_API_KEY` in `.env`), and test/save.
+   - **Anthropic / OpenAI / OpenAI-compatible**: Also supported in `+ Create` or `.env`.
 
 ---
 
@@ -86,19 +83,18 @@ cp .env.example .env            # set POSTGRES_PASSWORD (and local Ollama if des
 docker compose up -d --no-build
 ```
 
-Open **http://127.0.0.1:8787**. External update checks (`ARTEX_UPDATE_CHECK=0`), external web search, external notification channels, and Asset Sync are disabled in the backend so no outbound SaaS calls are made.
+Open **http://127.0.0.1:8787**. External update checks (`ARTEX_UPDATE_CHECK=0`), external notification channels, and Asset Sync are disabled in the backend so no unsolicited outbound SaaS calls are made.
 
 ---
 
-## Simplified Menu Structure (12 Menus)
+## Simplified Menu Structure (14 Menus)
 
 | Group | Menus |
 |---|---|
-| **Core (4)** | `Dashboard`, `Chat`, `Tasks` (includes per-task `Guardrail Audit` tab), `Findings` |
+| **Core (4)** | `Dashboard`, `Chat` (includes pre-seeded `Task Guideline` advisor), `Tasks` (includes per-task `Guardrail Audit`, `Report` download, and `Trace` link), `Findings` |
 | **Configuration (5)** | `LLM`, `Agent`, `Skill`, `MCP`, `Tools` |
+| **Observability (2)** | `Observability` (`Overview`, `LLM Analytics`, `Tools`, `MCP`, `Trace Explorer`, `Settings`), `System Logs` |
 | **Safety & System (3)** | `Guardrail Policy`, `Guardrail Audit`, `System Settings` |
-
-Removed from the UI: `Traffic`, `Tool Execution`, `LLM Recording`, `Assets`, `Asset Sync`, `Workspace`, `Notifications`, legacy `Interception` pages, and `Logs`.
 
 ---
 
@@ -106,17 +102,17 @@ Removed from the UI: `Traffic`, `Tool Execution`, `LLM Recording`, `Assets`, `As
 
 ARTEX Lite enforces safety boundaries in the Go backend (`liteguard/` + `guard/`), independent of prompt instructions:
 
-1. **Immutable Hard Boundaries (cannot be weakened via API/UI)**
-   - **Out-of-scope target hard block (Fail-Closed)**: Network-touching tool calls and MCP requests must target hosts/CIDRs/domains/ports within the task's `TaskScope` or the configured global allowlist. When no scope is defined, external targets are blocked by default.
-   - **Destructive command block**: Patterns such as `rm -rf /`, `mkfs`, `dd of=/dev/...`, `shutdown`/`reboot`, and fork bombs are unconditionally blocked.
+1. **Immutable Safety Defaults (cannot be weakened via API/UI)**
+   - **Out-of-scope target hard block (Fail-Closed)**: Network-touching shell commands, HTTP tools, and MCP requests (including bare-hostname parameters) must match the task's `TaskScope` or the configured global allowlist. When no scope is defined, external targets are blocked (`HARD_SCOPE_EMPTY`).
+   - **Destructive command & secret exfiltration block**: Unconditionally blocks filesystem destruction (`rm -rf /`, bypass variants, `mkfs`, `dd of=/dev/...`, `find / -delete`, `shutil.rmtree`), container secret reads (`/app/keys/secret.key`, `/proc/*/environ`, `env`/`printenv`), remote script pipes (`curl|sh`, `wget|bash`), process/firewall teardown (`kill -9 -1`, `iptables -F`), and `Write`/`Edit` writes to protected paths (`/etc/`, `/app/keys/`, `/app/artex`, `/app/start.sh`).
    - **Loopback-only access**: Non-loopback `-addr`/`-proxy` binds are rejected at startup (only container-internal binds under `ARTEX_DOCKER_LOOPBACK_ONLY=1` with `127.0.0.1` Docker port publishing are permitted), and non-loopback HTTP `Host` headers are rejected with `403`.
-   - **Disabled external modules**: Asset Sync (`/api/sync/scopesentry/*`), external notification delivery/channels (`/api/notify/*`), external web search, and GitHub update checks return `403` or remain permanently off.
-2. **Configurable Operator Policy (**Safety & System → Guardrail Policy**)**
-   - Global allowlist (domains, IPs/CIDRs, ports)
-   - Additional blocked tools and blocked MCP servers
-   - Default task/intent token and turn budgets
-3. **Mandatory Audit Ledger (**Safety & System → Guardrail Audit** & Task Detail tab)**
-   - Records `allow`, `block`, and lifecycle `event` entries for tool calls, MCP calls, skill loads (`SKILL_LOAD`), budget exhaustion (`BUDGET_EXCEEDED`), and policy updates (`POLICY_UPDATED`) in PostgreSQL `guardrail_audit`.
+   - **Offline module blocks**: Asset Sync (`/api/sync/scopesentry/*`), external notification delivery/channels (`/api/notify/*`), and GitHub automatic update checks remain permanently disabled.
+2. **Configurable Operator Policy (Safety & System → Guardrail Policy)**
+   - **Global Scope Allowlist** (domains, IPs/CIDRs, ports)
+   - **MCP Guardrail** (block specific MCP servers)
+   - **Tools Guardrail** (block specific tools)
+3. **Mandatory Audit Ledger (Safety & System → Guardrail Audit & Task Detail tab)**
+   - Records `allow`, `block`, and lifecycle `event` entries (`SKILL_LOAD`, `BUDGET_EXCEEDED`, `POLICY_UPDATED`) in PostgreSQL `guardrail_audit` with expandable detail panels (redacted commands, matched block patterns, extracted targets, and session/intent IDs).
 
 ---
 
@@ -146,7 +142,7 @@ rm -rf server/webui/dist && cp -r web/out server/webui/dist
 CGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex
 
 # Run core Lite v2 backend tests (set ARTEX_TEST_PG_DSN for DB-backed tests)
-go test ./liteguard/... ./guard/... ./cmd/artex/...
+go test ./liteguard/... ./guard/... ./obstrace/... ./report/... ./cmd/artex/...
 ```
 
 ---
