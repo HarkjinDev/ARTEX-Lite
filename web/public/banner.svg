@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="380" viewBox="0 0 1280 380" role="img" aria-label="ARTEX Lite — Simplified, scope-locked local security testing">
+  <defs>
+    <!-- Base dark navy gradient -->
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1322" />
+      <stop offset="55%" stop-color="#0e1a2e" />
+      <stop offset="100%" stop-color="#0b1826" />
+    </linearGradient>
+
+    <!-- Subtle radial ambient glows matching reference -->
+    <radialGradient id="glowTeal" cx="84%" cy="18%" r="42%">
+      <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.22" />
+      <stop offset="60%" stop-color="#0d9488" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#0b1322" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowBlue" cx="46%" cy="92%" r="45%">
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.20" />
+      <stop offset="65%" stop-color="#1d4ed8" stop-opacity="0.05" />
+      <stop offset="100%" stop-color="#0b1322" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Blueprint grid pattern -->
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#94a3b8" stroke-opacity="0.065" stroke-width="1" />
+    </pattern>
+
+    <!-- Dashed harness gradient -->
+    <linearGradient id="dashGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.75" />
+      <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0.85" />
+    </linearGradient>
+
+    <!-- Node fills -->
+    <linearGradient id="nodeFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#173349" />
+      <stop offset="100%" stop-color="#11273a" />
+    </linearGradient>
+    <linearGradient id="nodeGuardFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1a3b52" />
+      <stop offset="100%" stop-color="#132d40" />
+    </linearGradient>
+    <linearGradient id="nodeAccentFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#15474a" />
+      <stop offset="100%" stop-color="#10363a" />
+    </linearGradient>
+    <linearGradient id="pillFill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#112d3d" />
+      <stop offset="100%" stop-color="#12323d" />
+    </linearGradient>
+
+    <!-- Clip rounded corners -->
+    <clipPath id="cardClip">
+      <rect x="0" y="0" width="1280" height="380" rx="18" ry="18" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <!-- Background layers -->
+    <rect width="1280" height="380" fill="url(#bgGrad)" />
+    <rect width="1280" height="380" fill="url(#grid)" />
+    <rect width="1280" height="380" fill="url(#glowTeal)" />
+    <rect width="1280" height="380" fill="url(#glowBlue)" />
+
+    <!-- Subtle outer border -->
+    <rect x="0.75" y="0.75" width="1278.5" height="378.5" rx="17.5" ry="17.5" fill="none" stroke="#94a3b8" stroke-opacity="0.14" stroke-width="1.5" />
+
+    <!-- Top chrome bar (3 dots + thin hairline) -->
+    <circle cx="67" cy="40" r="4.5" fill="#2dd4bf" />
+    <circle cx="84" cy="40" r="4.5" fill="#60a5fa" />
+    <circle cx="101" cy="40" r="4.5" fill="#64748b" />
+    <line x1="116" y1="40" x2="1224" y2="40" stroke="#94a3b8" stroke-opacity="0.18" stroke-width="1" />
+
+    <!-- Bottom thin hairline -->
+    <line x1="56" y1="352" x2="1224" y2="352" stroke="#94a3b8" stroke-opacity="0.16" stroke-width="1" />
+
+    <!-- ================= LEFT COLUMN: IDENTITY ================= -->
+    <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
+      <!-- Eyebrow -->
+      <text x="68" y="92" fill="#82b6d6" font-size="14" font-weight="600" letter-spacing="2.2">
+        GUARDRAIL-ENFORCED &#183; LOCAL AGENTIC SECURITY
+      </text>
+
+      <!-- Main Title -->
+      <text x="66" y="164" fill="#f8fafc" font-size="64" font-weight="800" letter-spacing="-1.2">
+        ARTEX Lite
+      </text>
+
+      <!-- Subtitle -->
+      <text x="68" y="208" fill="#a8c7dc" font-size="22" font-weight="400">
+        Simplified, scope-locked local security testing
+      </text>
+
+      <!-- Feature line -->
+      <text x="68" y="246" fill="#7d98b0" font-size="15.5" font-weight="500" letter-spacing="0.2">
+        RoE Enforcement &#183; Fail-Closed Harness &#183; Native OTel &#183; Offline Docker
+      </text>
+
+      <!-- Bottom Badge Pill -->
+      <rect x="68" y="286" width="256" height="44" rx="10" ry="10" fill="url(#pillFill)" stroke="#2c667a" stroke-width="1.2" />
+      <text x="196" y="313" fill="#8be8dc" font-size="13.5" font-weight="700" letter-spacing="1.6" text-anchor="middle">
+        FAIL-CLOSED BY DESIGN
+      </text>
+    </g>
+
+    <!-- ================= RIGHT COLUMN: PIPELINE ================= -->
+    <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
+      <!-- Pipeline Eyebrow -->
+      <text x="646" y="106" fill="#82b6d6" font-size="13.5" font-weight="600" letter-spacing="2.2">
+        AGENT HARNESS PIPELINE
+      </text>
+
+      <!-- Stage 1: GOAL -->
+      <rect x="646" y="138" width="94" height="66" rx="11" ry="11" fill="url(#nodeFill)" stroke="#3d6b87" stroke-width="1.2" />
+      <text x="693" y="177" fill="#f8fafc" font-size="16.5" font-weight="700" letter-spacing="0.5" text-anchor="middle">
+        GOAL
+      </text>
+
+      <!-- Arrow 1 -> 2 -->
+      <line x1="740" y1="171" x2="761" y2="171" stroke="#4da6b8" stroke-width="1.6" />
+      <polygon points="759,166.5 767,171 759,175.5" fill="#4da6b8" />
+
+      <!-- Stage 2: GUARD -->
+      <rect x="767" y="138" width="94" height="66" rx="11" ry="11" fill="url(#nodeGuardFill)" stroke="#4c8fb0" stroke-width="1.4" />
+      <text x="814" y="177" fill="#8be8dc" font-size="16" font-weight="700" letter-spacing="0.5" text-anchor="middle">
+        GUARD
+      </text>
+
+      <!-- Arrow 2 -> 3 -->
+      <line x1="861" y1="171" x2="882" y2="171" stroke="#4da6b8" stroke-width="1.6" />
+      <polygon points="880,166.5 888,171 880,175.5" fill="#4da6b8" />
+
+      <!-- Stage 3: PLAN -->
+      <rect x="888" y="138" width="94" height="66" rx="11" ry="11" fill="url(#nodeFill)" stroke="#3d6b87" stroke-width="1.2" />
+      <text x="935" y="177" fill="#f8fafc" font-size="16.5" font-weight="700" letter-spacing="0.5" text-anchor="middle">
+        PLAN
+      </text>
+
+      <!-- Arrow 3 -> 4 -->
+      <line x1="982" y1="171" x2="1003" y2="171" stroke="#4da6b8" stroke-width="1.6" />
+      <polygon points="1001,166.5 1009,171 1001,175.5" fill="#4da6b8" />
+
+      <!-- Stage 4: GUARD -->
+      <rect x="1009" y="138" width="94" height="66" rx="11" ry="11" fill="url(#nodeGuardFill)" stroke="#4c8fb0" stroke-width="1.4" />
+      <text x="1056" y="177" fill="#8be8dc" font-size="16" font-weight="700" letter-spacing="0.5" text-anchor="middle">
+        GUARD
+      </text>
+
+      <!-- Arrow 4 -> 5 -->
+      <line x1="1103" y1="171" x2="1124" y2="171" stroke="#4da6b8" stroke-width="1.6" />
+      <polygon points="1122,166.5 1130,171 1122,175.5" fill="#4da6b8" />
+
+      <!-- Stage 5: WORK (accent teal) -->
+      <rect x="1130" y="138" width="94" height="66" rx="11" ry="11" fill="url(#nodeAccentFill)" stroke="#2f8580" stroke-width="1.4" />
+      <text x="1177" y="177" fill="#e6fffa" font-size="16.5" font-weight="700" letter-spacing="0.5" text-anchor="middle">
+        WORK
+      </text>
+
+      <!-- Dashed feedback/harness loop underneath -->
+      <path d="M 693 204 L 693 242 L 1177 242 L 1177 204" fill="none" stroke="url(#dashGrad)" stroke-width="1.5" stroke-dasharray="5 5" />
+      <text x="938" y="263" fill="#89b5ce" font-size="12.5" font-weight="600" letter-spacing="1.4" text-anchor="middle">
+        PRE-TOOL SCOPE GATE &#183; 30 SKILLS &#183; MITRE + OWASP
+      </text>
+
+      <!-- Bottom wide pill bar -->
+      <rect x="646" y="286" width="578" height="48" rx="11" ry="11" fill="#102536" stroke="#2d556b" stroke-width="1.2" />
+      <text x="935" y="315" fill="#d8edf8" font-size="14" font-weight="700" letter-spacing="2.2" text-anchor="middle">
+        GUARDRAIL AUDIT  /  OTEL TRACE  /  OFFLINE DOCKER
+      </text>
+    </g>
+  </g>
+</svg>
