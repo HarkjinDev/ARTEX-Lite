@@ -4,6 +4,12 @@
 
 <br />
 
+<img src="web/public/logo.svg" width="84" alt="ARTEX Lite 로고" />
+
+# ARTEX Lite
+
+**ARTEX 기반의 간소화·가드레일 강제형 로컬 보안 점검 도구**
+
 원본 저장소 [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) (원작 [Autumn-27/ARTEX](https://github.com/Autumn-27), AGPL-3.0)를 기반으로 합니다.
 
 [English](README.md) | **한국어**

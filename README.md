@@ -4,6 +4,12 @@
 
 <br />
 
+<img src="web/public/logo.svg" width="84" alt="ARTEX Lite logo" />
+
+# ARTEX Lite
+
+**Simplified, guardrail-enforced local security testing built on ARTEX.**
+
 Based on upstream [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) (originally [Autumn-27/ARTEX](https://github.com/Autumn-27), AGPL-3.0).
 
 **English** | [한국어](README.ko.md)
